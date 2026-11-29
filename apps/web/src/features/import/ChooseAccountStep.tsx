@@ -1,7 +1,6 @@
 import type { AccountSummary } from 'shared-types'
 import { Button } from '../../components/Button'
-import { accountTypeLabel } from '../../lib/accountTypes'
-import { cardBackground } from '../../lib/cardBackground'
+import { AccountMark } from '../accounts/AccountMark'
 
 interface ChooseAccountStepProps {
   fileName: string
@@ -37,9 +36,7 @@ export function ChooseAccountStep({ fileName, accounts, accountIdsWithProfile, s
               className={`account-choice${selected ? ' is-selected' : ''}`}
               onClick={() => onSelect(account.id)}
             >
-              <span className="account-choice-card" style={{ background: cardBackground(account.cardColor) }} aria-hidden="true">
-                {account.cardImageUrl ? <img src={account.cardImageUrl} alt="" /> : <span>{accountTypeLabel(account.type).charAt(0)}</span>}
-              </span>
+              <AccountMark type={account.type} color={account.cardColor} imageUrl={account.cardImageUrl} />
               <span className="account-choice-text">
                 <span className="account-choice-name">{account.name}</span>
                 <span className={`account-choice-status${hasProfile ? ' has-profile' : ''}`}>

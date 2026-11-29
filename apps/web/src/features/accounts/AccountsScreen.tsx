@@ -34,7 +34,7 @@ import { AddTransactionDialog } from '../transactions/AddTransactionDialog'
 import { ReconcilePicker } from '../reconciliation/ReconcilePicker'
 import { ReconciliationGroupModal } from '../reconciliation/ReconciliationGroupModal'
 import { SplitModal } from '../month-split/SplitModal'
-import { AccountCarousel } from './AccountCarousel'
+import { AccountTiles } from './AccountTiles'
 import { nextAccountSelection } from '../../lib/accountSelection'
 import { SelectionSummary } from './SelectionSummary'
 import { AccountHeader } from './AccountHeader'
@@ -298,10 +298,11 @@ export function AccountsScreen() {
       />
       {accountsError && <Alert variant="error">{accountsError}</Alert>}
       {!accountsLoading && (
-        <AccountCarousel
+        <AccountTiles
           accounts={accounts}
           selectedIds={selectedIds}
           onToggle={handleToggleAccount}
+          onSelectAll={() => setSelectedIds([])}
         />
       )}
 

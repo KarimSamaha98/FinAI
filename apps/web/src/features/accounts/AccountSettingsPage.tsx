@@ -12,7 +12,7 @@ import { ACCOUNT_TYPE_OPTIONS } from '../../lib/accountTypes'
 import { FieldSelect } from '../../components/FieldSelect'
 import { FieldDatePicker } from '../../components/FieldDatePicker'
 import { useCurrencies } from '../../hooks/useCurrencies'
-import { CardAppearanceEditor, MAX_CARD_PHOTO_BYTES } from './CardAppearanceEditor'
+import { AccountAppearanceEditor, MAX_ACCOUNT_IMAGE_BYTES } from './AccountAppearanceEditor'
 import { UpdateBalanceModal } from './UpdateBalanceModal'
 
 export function AccountSettingsPage() {
@@ -78,8 +78,8 @@ export function AccountSettingsPage() {
   async function handleCardPhoto(file: File) {
     if (!account) return
     setError(null)
-    if (file.size > MAX_CARD_PHOTO_BYTES) {
-      setError('Card photo must be 5 MB or smaller')
+    if (file.size > MAX_ACCOUNT_IMAGE_BYTES) {
+      setError('Logo must be 5 MB or smaller')
       return
     }
     setSaving(true)
@@ -207,15 +207,16 @@ export function AccountSettingsPage() {
         />
       )}
 
-      <Card title="Card" description="How this account looks in your wallet.">
-        <CardAppearanceEditor
+      <Card title="Appearance" description="The colour and logo that mark this account in lists and pickers.">
+        <AccountAppearanceEditor
           name={account.name}
+          type={account.type}
           color={pendingColor ?? account.cardColor}
-          photoUrl={account.cardImageUrl}
+          imageUrl={account.cardImageUrl}
           busy={saving}
           onColorChange={handleColorChange}
-          onPhotoSelected={handleCardPhoto}
-          onRemovePhoto={handleRemoveCardPhoto}
+          onImageSelected={handleCardPhoto}
+          onRemoveImage={handleRemoveCardPhoto}
         />
       </Card>
 

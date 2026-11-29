@@ -7,7 +7,7 @@ import { ACCOUNT_TYPE_OPTIONS } from '../../lib/accountTypes'
 import { FieldSelect } from '../../components/FieldSelect'
 import { FieldDatePicker } from '../../components/FieldDatePicker'
 import { useCurrencies } from '../../hooks/useCurrencies'
-import { CardAppearanceEditor, MAX_CARD_PHOTO_BYTES } from './CardAppearanceEditor'
+import { AccountAppearanceEditor, MAX_ACCOUNT_IMAGE_BYTES } from './AccountAppearanceEditor'
 
 interface AccountFormProps {
   open: boolean
@@ -38,8 +38,8 @@ export function AccountForm({ open, onClose, createAccount, uploadCardImage, def
   }, [cardPhotoUrl])
 
   function handlePhotoSelected(file: File) {
-    if (file.size > MAX_CARD_PHOTO_BYTES) {
-      setError('Card photo must be 5 MB or smaller')
+    if (file.size > MAX_ACCOUNT_IMAGE_BYTES) {
+      setError('Logo must be 5 MB or smaller')
       return
     }
     setError(null)
@@ -84,12 +84,12 @@ export function AccountForm({ open, onClose, createAccount, uploadCardImage, def
           Name
           <input type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. CIBC Costco" />
         </label>
-        <div style={{ display: 'flex', gap: 'var(--space-3)' }}>
-          <label style={{ flex: 1 }}>
+        <div className="field-row">
+          <label>
             Type
             <FieldSelect<AccountType> value={type} options={ACCOUNT_TYPE_OPTIONS} onChange={setType} />
           </label>
-          <label style={{ flex: 1 }}>
+          <label>
             Currency
             <FieldSelect value={currencyCode} options={currencyOptions} onChange={setCurrencyCode} />
           </label>
@@ -98,24 +98,25 @@ export function AccountForm({ open, onClose, createAccount, uploadCardImage, def
           Institution (optional)
           <input type="text" value={institution} onChange={(e) => setInstitution(e.target.value)} placeholder="e.g. CIBC" />
         </label>
-        <div style={{ display: 'flex', gap: 'var(--space-3)' }}>
-          <label style={{ flex: 1 }}>
+        <div className="field-row">
+          <label>
             Current balance
             <input type="number" step="0.01" value={startingBalance} onChange={(e) => setStartingBalance(e.target.value)} />
           </label>
-          <label style={{ flex: 1 }}>
-            as of
+          <label>
+            Balance date
             <FieldDatePicker required value={balanceAsOf} onChange={setBalanceAsOf} />
           </label>
         </div>
-        <CardAppearanceEditor
+        <AccountAppearanceEditor
           name={name}
+          type={type}
           color={cardColor}
-          photoUrl={cardPhotoUrl}
+          imageUrl={cardPhotoUrl}
           busy={submitting}
           onColorChange={setCardColor}
-          onPhotoSelected={handlePhotoSelected}
-          onRemovePhoto={() => setCardPhoto(null)}
+          onImageSelected={handlePhotoSelected}
+          onRemoveImage={() => setCardPhoto(null)}
         />
 
         {error && <Alert variant="error">{error}</Alert>}

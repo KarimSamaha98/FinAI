@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { TransactionRow } from './TransactionRow'
-import { AccountCarousel } from './AccountCarousel'
-import { AccountCardFace } from './AccountCardFace'
+import { AccountTiles } from './AccountTiles'
+import { AccountMark } from './AccountMark'
 import { UncategorizedNotice } from './UncategorizedNotice'
 import { accounts, accountSummaries, categories, rows } from '../../stories/fixtures'
 import { Card } from '../../components/Card'
@@ -56,24 +56,28 @@ function Carousel() {
   const [selected, setSelected] = useState<string[]>([])
   return (
     <div style={{ maxWidth: 900 }}>
-      <AccountCarousel
+      <AccountTiles
         accounts={accountSummaries}
         selectedIds={selected}
+        onSelectAll={() => setSelected([])}
         onToggle={(id) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]))}
       />
     </div>
   )
 }
 
-/** The wallet: tap cards to narrow the ledger to them. */
-export const AccountWallet: Story = { render: () => <Carousel /> }
+/** The account switcher: select tiles to narrow the ledger to them. */
+export const AccountSwitcher: Story = { render: () => <Carousel /> }
 
-export const CardFaces: Story = {
+/** Account marks: the type icon on a quiet tint of the account colour, in three sizes. */
+export const AccountMarks: Story = {
   render: () => (
-    <div className="sb-row" style={{ gap: '1rem' }}>
-      {accounts.map((a) => (
-        <div key={a.id} style={{ width: 240 }}>
-          <AccountCardFace name={a.name} color={a.cardColor} photoUrl={null} />
+    <div className="sb-stack">
+      {(['sm', 'md', 'lg'] as const).map((size) => (
+        <div key={size} className="sb-row">
+          {accounts.map((a) => (
+            <AccountMark key={a.id} type={a.type} color={a.cardColor} size={size} />
+          ))}
         </div>
       ))}
     </div>

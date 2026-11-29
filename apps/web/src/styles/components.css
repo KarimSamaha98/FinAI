@@ -974,70 +974,6 @@
   outline-offset: 1px;
 }
 
-/* ── Account carousel (signature: a fanned wallet of mini cards) ──────── */
-
-.account-carousel {
-  display: flex;
-  gap: var(--space-3);
-  overflow-x: auto;
-  padding: var(--space-2) var(--space-1) var(--space-4);
-  scroll-snap-type: x proximity;
-}
-
-.account-card {
-  scroll-snap-align: start;
-  flex: 0 0 auto;
-  /* Everything is sized in em off the card's own font-size, so growing a
-     card (see .is-narrowed below) scales its text and padding with it. */
-  width: 9.5em;
-  aspect-ratio: 1.55 / 1;
-  border-radius: 0.875em;
-  border: 1px solid var(--separator);
-  background: linear-gradient(155deg, var(--surface) 0%, var(--bg) 100%);
-  padding: 0.75em;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  cursor: pointer;
-  color: var(--text);
-  text-align: left;
-  font: inherit;
-  font-size: 1rem;
-  transition: transform var(--transition), box-shadow var(--transition), border-color var(--transition), opacity var(--transition);
-  opacity: 0.75;
-}
-
-.account-card:hover {
-  opacity: 1;
-}
-
-.account-card--selected {
-  opacity: 1;
-  box-shadow: var(--shadow-sm);
-}
-
-/* Only a narrowed selection draws the ring + lift; with every card selected
-   (the default) the row stays calm. */
-.account-carousel.is-narrowed .account-card--selected {
-  box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent), var(--shadow-md);
-  transform: translateY(-3px);
-}
-
-.account-card-type {
-  font-size: 0.68em;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--text-muted);
-}
-
-.account-card-name {
-  font-weight: 700;
-  font-size: 0.95em;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 /* ── Sheet (Modal) ─────────────────────────────────────────────────────── */
 /* A centred dialog: 14px corners, solid surface, scrim behind. Title row at
    the top; a `.sheet-actions` row at the bottom becomes a footer bar with a
@@ -1572,205 +1508,209 @@ dialog::backdrop {
   color: var(--label-tertiary);
 }
 
-/* ── Account card appearance ───────────────────────────────────────────── */
-/* An account's card shows its uploaded photo on its own when there is one,
-   otherwise its chosen colour with the type and name (palette colours are all
-   dark enough for white text). Balances live in the section below the cards. */
+/* ── Accounts: mark, tiles, appearance editor ──────────────────────────── */
+/* An account is marked by a small square: its logo, or its type icon on a
+   quiet tint of its colour. Tiles are neutral; selection is an accent ring. */
 
-.account-card--branded {
-  position: relative;
+.account-mark {
+  --account-color: var(--sys-gray);
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
   overflow: hidden;
-  border-color: transparent;
-  color: #ffffff;
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--account-color) 14%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--account-color) 22%, var(--separator));
+  color: color-mix(in srgb, var(--account-color) 55%, var(--text));
 }
 
-.account-card--branded > span {
-  position: relative;
-  z-index: 1;
+.account-mark svg {
+  width: 16px;
+  height: 16px;
 }
 
-/* EMV chip: a gold contact plate drawn in CSS (contact lines over a brushed
-   gold gradient), so colour cards read as real payment cards. Photo cards
-   skip it — the photo already shows the real card's chip. */
-.account-card--branded:not(.has-photo)::before,
-.account-card-face:not(.has-photo)::before {
-  content: '';
-  position: absolute;
-  z-index: 1;
-  left: 0.75em;
-  top: 50%;
-  width: 1.45em;
-  height: 1.1em;
-  transform: translateY(-55%);
-  border-radius: 0.24em;
-  background:
-    linear-gradient(90deg, transparent 31%, rgba(92, 64, 22, 0.5) 31% 35%, transparent 35% 65%, rgba(92, 64, 22, 0.5) 65% 69%, transparent 69%),
-    linear-gradient(0deg, transparent 30%, rgba(92, 64, 22, 0.45) 30% 35%, transparent 35% 65%, rgba(92, 64, 22, 0.45) 65% 70%, transparent 70%),
-    linear-gradient(135deg, #f4e6bd 0%, #d6b46e 38%, #f7e9c2 55%, #bb914c 100%);
-  box-shadow: inset 0 0 0 0.5px rgba(80, 55, 15, 0.65), 0 1px 1.5px rgba(0, 0, 0, 0.3);
-  pointer-events: none;
+.account-mark--sm {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-sm);
 }
 
-/* The larger card preview (account form / settings) scales its chip up. */
-.account-card-face:not(.has-photo)::before {
-  left: var(--space-4);
-  top: 46%;
-  width: 2.4rem;
-  height: 1.85rem;
-  border-radius: 0.38rem;
+.account-mark--sm svg {
+  width: 14px;
+  height: 14px;
 }
 
-.account-card--branded .account-card-type {
-  color: rgba(255, 255, 255, 0.78);
+.account-mark--lg {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-lg);
 }
 
-.account-card-photo,
-.account-card-face-photo {
-  position: absolute;
-  inset: 0;
+.account-mark--lg svg {
+  width: 20px;
+  height: 20px;
+}
+
+.account-mark.has-image {
+  background: var(--surface);
+}
+
+.account-mark img {
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
 
-.account-card--branded.account-card--selected {
-  border-color: transparent;
+.account-tiles {
+  display: flex;
+  gap: var(--space-2);
+  overflow-x: auto;
+  padding: 2px 2px var(--space-1);
+  margin: -2px;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
 }
 
-/* When the selection is narrowed to some cards, those grow so they read as
-   "in focus" (all cards stay the same size while everything is selected). */
-.account-carousel {
+.account-tile {
+  flex: 0 0 auto;
+  display: flex;
   align-items: center;
+  gap: 0.625rem;
+  min-width: 11rem;
+  max-width: 15rem;
+  padding: 0.5rem 0.75rem 0.5rem 0.5rem;
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-xs);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  scroll-snap-align: start;
+  transition: border-color var(--transition), box-shadow var(--transition), background var(--transition);
 }
 
-.account-carousel.is-narrowed .account-card--branded.account-card--selected {
-  font-size: calc(1rem * 11.5 / 9.5); /* 9.5em → 11.5rem wide, text and padding in step */
+.account-tile:hover {
+  border-color: var(--stroke-control-hover);
 }
 
-.account-card--branded {
-  transition: font-size var(--transition), transform var(--transition), box-shadow var(--transition), border-color var(--transition), opacity var(--transition);
+.account-tile:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
-/* Selected cards carry the outline; the rest step back. */
-.account-card--branded:not(.account-card--selected) {
-  opacity: 0.55;
+.account-tile.is-selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent), var(--shadow-xs);
 }
 
-.account-card--branded:not(.account-card--selected):hover {
-  opacity: 0.85;
+.account-tile--all {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0;
+  min-width: 8.5rem;
+  padding-left: 0.75rem;
 }
 
-.account-card-face {
-  position: relative;
-  overflow: hidden;
-  width: 100%;
-  max-width: 17rem;
-  aspect-ratio: 1.586 / 1; /* ID-1 card proportions, like a real credit card */
-  border-radius: var(--radius-md);
-  color: #ffffff;
-  box-shadow: var(--shadow-md);
+.account-tile-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
 }
 
-.account-card-face-content {
-  position: absolute;
-  inset: auto var(--space-3) var(--space-3);
-  z-index: 1;
-}
-
-.account-card-face-name {
-  font-weight: 700;
+.account-tile-name {
+  font: var(--type-subhead);
+  font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  display: block;
 }
 
-.card-appearance {
+.account-tile-meta {
+  font: var(--type-footnote);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.account-tile-meta.is-negative {
+  color: var(--danger);
+}
+
+.account-appearance {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-4);
 }
 
-.card-appearance-preview {
-  align-self: center;
-}
-
-.card-appearance-actions {
+.account-appearance-preview {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  justify-content: center;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px dashed var(--stroke-control);
+  border-radius: var(--radius-lg);
 }
 
-.card-appearance-actions .btn {
-  cursor: pointer;
+.account-appearance-name {
+  font: var(--type-headline);
 }
 
-.card-appearance-actions .is-disabled {
-  opacity: 0.5;
-  pointer-events: none;
-}
-
-.card-appearance-note {
-  margin: 0;
-  text-align: center;
-  color: var(--text-muted);
-  font-size: 0.8rem;
-}
-
-.card-appearance-colors {
+.account-appearance-colors {
   margin: 0;
   padding: 0;
   border: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
 }
 
-.card-appearance-colors legend {
-  padding: 0;
-  margin-bottom: var(--space-2);
-  font-size: 0.85rem;
-  color: var(--text-muted);
-}
-
-.card-appearance-swatches {
+.swatches {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2);
+  gap: 0.5rem;
 }
 
-.card-swatch {
-  width: 2rem;
-  height: 2rem;
-  padding: 0;
-  border-radius: var(--radius-full);
-  border: 2px solid transparent;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.15);
-  cursor: pointer;
-}
-
-.card-swatch.is-selected {
-  border-color: var(--text);
-  box-shadow: 0 0 0 2px var(--bg) inset;
-}
-
-.card-swatch-custom {
+.swatch {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: var(--surface-raised);
-  border: 2px dashed var(--border);
+  width: 24px;
+  height: 24px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 18%, transparent);
+  cursor: pointer;
+}
+
+.swatch.is-selected {
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent);
+}
+
+.swatch--custom {
+  flex-direction: row;
+  border: 1px dashed var(--stroke-control-hover);
+  box-shadow: none;
   color: var(--text-muted);
-  font-weight: 700;
+  font: var(--type-subhead);
 }
 
-.card-swatch-custom.is-selected {
-  border-style: solid;
-  border-color: var(--text);
+.swatch:focus-visible,
+.swatch--custom:focus-within {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent);
 }
 
-.card-swatch:focus-visible,
-.card-swatch-custom:focus-within {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+.field-hint {
+  font: var(--type-footnote);
+  color: var(--text-muted);
 }
 
 /* ── Transaction rows ──────────────────────────────────────────────────── */
@@ -2320,36 +2260,10 @@ dialog::backdrop {
 }
 
 .wizard-choice {
-  display: flex;
   flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
   gap: 2px;
-  padding: var(--space-3);
-  border: 0;
-  border-radius: var(--radius-md);
-  background: var(--fill-quaternary);
-  color: var(--text);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition: background var(--transition), box-shadow var(--transition), transform var(--duration-fast) var(--ease-out);
-}
-
-.wizard-choice:hover {
-  background: var(--fill-tertiary);
-}
-
-.wizard-choice:active {
-  transform: scale(0.99);
-}
-
-.wizard-choice.is-selected {
-  background: var(--tint-soft);
-  box-shadow: inset 0 0 0 2px var(--accent);
-}
-
-.wizard-choice:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
 }
 
 .wizard-choice-title {
@@ -2472,61 +2386,42 @@ dialog::backdrop {
   gap: var(--space-2);
 }
 
-.account-choice {
+/* Option cards (account choice, wizard choices): bordered, selection is an
+   accent border + ring with a faint accent wash. */
+.account-choice,
+.wizard-choice {
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-3);
   min-height: 56px;
-  border: 0;
-  border-radius: var(--radius-md);
-  background: var(--fill-quaternary);
+  border: 1px solid var(--stroke-control);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
   color: var(--text);
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: background var(--transition), box-shadow var(--transition), transform var(--duration-fast) var(--ease-out);
+  transition: background var(--transition), border-color var(--transition), box-shadow var(--transition);
 }
 
-.account-choice:hover {
-  background: var(--fill-tertiary);
+.account-choice:hover,
+.wizard-choice:hover {
+  border-color: var(--stroke-control-hover);
+  background: var(--fill-quaternary);
 }
 
-.account-choice:active {
-  transform: scale(0.99);
+.account-choice.is-selected,
+.wizard-choice.is-selected {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 4%, var(--surface));
+  box-shadow: 0 0 0 1px var(--accent);
 }
 
-.account-choice.is-selected {
-  background: var(--tint-soft);
-  box-shadow: inset 0 0 0 2px var(--accent);
-}
-
-.account-choice:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-.account-choice-card {
-  position: relative;
-  flex: 0 0 auto;
-  width: 50px;
-  height: 31.5px;
-  overflow: hidden;
-  border-radius: var(--radius-xs);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #ffffff;
-  font-weight: 700;
-  font-size: 15px;
-}
-
-.account-choice-card img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+.account-choice:focus-visible,
+.wizard-choice:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 .account-choice-text {
