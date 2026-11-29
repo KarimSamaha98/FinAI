@@ -274,3 +274,11 @@ export function AccountIcon() {
     </Icon>
   )
 }
+
+export function PlusIcon() {
+  return (
+    <Icon strokeWidth="2.2">
+      <path d="M12 5v14M5 12h14" />
+    </Icon>
+  )
+}

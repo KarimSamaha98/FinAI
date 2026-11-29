@@ -78,7 +78,7 @@ export function ReconciliationGroupModal({
         })}
       </div>
 
-      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+      <div className="sheet-actions">
         <Button variant="danger" onClick={() => onDeleteGroup(group.id)}>
           Delete group
         </Button>

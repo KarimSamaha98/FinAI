@@ -149,7 +149,7 @@ export function TransactionForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
+    <form onSubmit={handleSubmit} className="form-stack">
       {!fixedAccountId && (
         <label>
           Account
@@ -226,7 +226,7 @@ export function TransactionForm({
         <CategorySelect categories={categories} value={values.categoryId} onChange={(categoryId) => setValues({ ...values, categoryId })} />
       </label>
       {error && <Alert variant="error">{error}</Alert>}
-      <div style={{ display: 'flex', gap: 'var(--space-2)', justifyContent: 'flex-end' }}>
+      <div className="sheet-actions">
         <Button variant="secondary" onClick={onCancel}>
           Cancel
         </Button>

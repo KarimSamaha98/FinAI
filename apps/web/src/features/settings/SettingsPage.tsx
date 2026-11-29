@@ -7,6 +7,10 @@ import { useCurrencies } from '../../hooks/useCurrencies'
 import { FieldSelect } from '../../components/FieldSelect'
 import { listCountries } from '../../lib/countries'
 import { CategoriesSection } from './CategoriesSection'
+import { Page } from '../../components/Page'
+import { PageHeader } from '../../components/PageHeader'
+import { LoadingState } from '../../components/Spinner'
+import { AppearanceSection } from './AppearanceSection'
 
 export function SettingsPage() {
   const { profile, loading, error, updateProfile, uploadAvatar } = useProfile()
@@ -33,17 +37,16 @@ export function SettingsPage() {
   }
 
   return (
-    <main style={{ padding: 'var(--space-4) var(--space-5)', maxWidth: 640, margin: '0 auto', width: '100%' }}>
-      <h1>Settings</h1>
+    <Page width="narrow">
+      <PageHeader title="Settings" />
       {error && <Alert variant="error">{error}</Alert>}
-      {loading && <p style={{ color: 'var(--text-muted)' }}>Loading…</p>}
+      {loading && <LoadingState label="Loading your profile…" />}
 
       {profile && (
-        <Card style={{ marginBottom: 'var(--space-4)', display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
-          <h2 style={{ margin: 0 }}>Profile</h2>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-4)' }}>
+        <Card title="Profile" className="form-stack">
+          <div className="settings-avatar-row">
             <Avatar url={profile.avatarUrl} name={profile.displayName} size={72} />
-            <label className="btn btn-secondary" style={{ cursor: 'pointer' }}>
+            <label className="btn btn-secondary">
               {uploading ? 'Uploading…' : profile.avatarUrl ? 'Change photo' : 'Add photo'}
               <input
                 type="file"
@@ -78,18 +81,19 @@ export function SettingsPage() {
       )}
 
       {profile && (
-        <Card>
-          <label>
-            Home currency
-            <FieldSelect value={profile.homeCurrencyCode} options={currencyOptions} onChange={(homeCurrencyCode) => updateProfile({ homeCurrencyCode })} />
-          </label>
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginTop: 'var(--space-2)', marginBottom: 0 }}>
-            Used for Insights totals and any amount converted across currencies.
-          </p>
+        <Card title="Home currency" description="Insights totals and net worth are shown in this currency. Other currencies convert at each day’s rate.">
+          <FieldSelect
+            value={profile.homeCurrencyCode}
+            options={currencyOptions}
+            aria-label="Home currency"
+            onChange={(homeCurrencyCode) => updateProfile({ homeCurrencyCode })}
+          />
         </Card>
       )}
 
+      <AppearanceSection />
+
       <CategoriesSection />
-    </main>
+    </Page>
   )
 }

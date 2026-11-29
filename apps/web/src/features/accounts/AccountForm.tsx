@@ -119,7 +119,7 @@ export function AccountForm({ open, onClose, createAccount, uploadCardImage, def
         />
 
         {error && <Alert variant="error">{error}</Alert>}
-        <div style={{ display: 'flex', gap: 'var(--space-2)', justifyContent: 'flex-end' }}>
+        <div className="sheet-actions">
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>

@@ -14,16 +14,14 @@ export function SelectionSummary({ accounts, allSelected }: SelectionSummaryProp
   const { total, homeCurrency } = useCombinedBalance(accounts)
 
   return (
-    <Card style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)', margin: 'var(--space-4) 0' }}>
-      <div style={{ minWidth: 0 }}>
-        <h2 style={{ margin: 0 }}>{allSelected ? 'All accounts' : `${accounts.length} accounts`}</h2>
-        <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: '0.85rem' }}>
-          {allSelected ? 'Every transaction, across every account.' : accounts.map((a) => a.name).join(' · ')}
-        </p>
+    <Card className="balance-card">
+      <div className="balance-card-head">
+        <h2 className="balance-card-title">{allSelected ? 'All accounts' : `${accounts.length} accounts`}</h2>
+        <span className="balance-card-meta">
+          {allSelected ? 'Every transaction, across every account' : accounts.map((a) => a.name).join(' · ')}
+        </span>
       </div>
-      <p className="mono" style={{ margin: 0, fontSize: '2rem', fontWeight: 600 }} aria-label={`Combined total ${formatCurrency(total, homeCurrency)}`}>
-        {formatCurrency(total, homeCurrency)}
-      </p>
+      <p className={`mono balance-card-amount${total < 0 ? ' is-negative' : ''}`}>{formatCurrency(total, homeCurrency)}</p>
     </Card>
   )
 }

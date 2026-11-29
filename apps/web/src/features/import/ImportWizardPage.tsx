@@ -13,7 +13,9 @@ import { CategorizationDeck, type CategorizedRow } from './CategorizationDeck'
 import { ImportReview } from './ImportReview'
 import { Alert } from '../../components/Alert'
 import { Button } from '../../components/Button'
-import { PageHeader } from '../../components/BackButton'
+import { PageHeader } from '../../components/PageHeader'
+import { Page } from '../../components/Page'
+import { LoadingState } from '../../components/Spinner'
 
 /** rowIndex → category suggested from an earlier transaction with the same name. */
 function suggestedChoices(parseResult: ParseWithProfileResult): Record<number, string | null> {
@@ -167,31 +169,31 @@ export function ImportWizardPage() {
   const autoCount = step.name === 'categorize' ? step.parseResult.rows.filter((row) => row.suggestedCategoryId).length : 0
 
   return (
-    <main style={{ padding: 'var(--space-4) var(--space-5)', maxWidth: step.name === 'build-profile' || step.name === 'review' ? 880 : 640, margin: '0 auto', width: '100%' }}>
+    <Page width={step.name === 'build-profile' || step.name === 'review' ? 'default' : 'narrow'}>
       <PageHeader
         title={step.name === 'upload' && setupAccountId ? 'Set up CSV profile' : TITLES[step.name]}
+        description={
+          step.name === 'upload'
+            ? setupAccountId
+              ? `Upload a CSV from ${accountOf(setupAccountId)?.name ?? 'this account'}’s bank. A few quick questions set up how to read it.`
+              : 'Upload a bank export, then choose which account it belongs to.'
+            : undefined
+        }
         backTo={returnAccountId ? `/accounts?selected=${returnAccountId}` : '/accounts'}
-        backPlacement="start"
+        backAlways
       />
       {error && <Alert variant="error">{error}</Alert>}
       {commitWarning && (
         <Alert variant="error">
-          <p style={{ margin: 0 }}>{commitWarning}</p>
+          <p>{commitWarning}</p>
           <Button onClick={() => commitAccountId && navigate(`/accounts?selected=${commitAccountId}`)}>Continue</Button>
         </Alert>
       )}
 
-      {step.name === 'upload' && profilesLoading && <p style={{ color: 'var(--text-muted)' }}>Loading…</p>}
+      {step.name === 'upload' && profilesLoading && <LoadingState />}
 
       {step.name === 'upload' && !profilesLoading && (
-        <>
-          <p className="wizard-hint" style={{ marginTop: 0, marginBottom: 'var(--space-3)' }}>
-            {setupAccountId
-              ? `Upload a CSV from ${accountOf(setupAccountId)?.name ?? 'this account'}’s bank — a few quick questions then set up how to read it.`
-              : 'Upload a bank export, then choose which account it belongs to.'}
-          </p>
-          <UploadDropzone uploading={uploading} onFile={handleFileSelected} />
-        </>
+        <UploadDropzone uploading={uploading} onFile={handleFileSelected} />
       )}
 
       {step.name === 'choose-account' && (
@@ -255,10 +257,10 @@ export function ImportWizardPage() {
       )}
 
       {step.name === 'categorize' && (
-        <div>
-          {skippedNote && <p style={{ color: 'var(--text-muted)' }}>{skippedNote}</p>}
+        <div className="stack">
+          {skippedNote && <p className="wizard-hint">{skippedNote}</p>}
           {autoCount > 0 && (
-            <p className="wizard-hint" style={{ marginBottom: 'var(--space-4)' }}>
+            <p className="wizard-hint">
               {autoCount === 1 ? '1 transaction was' : `${autoCount} transactions were`} categorized from earlier ones with the same name — you’ll
               see every row before importing.
             </p>
@@ -273,7 +275,7 @@ export function ImportWizardPage() {
 
       {step.name === 'review' && (
         <>
-          {skippedNote && <p style={{ color: 'var(--text-muted)' }}>{skippedNote}</p>}
+          {skippedNote && <p className="wizard-hint">{skippedNote}</p>}
           <ImportReview
             rows={step.parseResult.rows}
             categories={activeCategories}
@@ -284,6 +286,6 @@ export function ImportWizardPage() {
           />
         </>
       )}
-    </main>
+    </Page>
   )
 }

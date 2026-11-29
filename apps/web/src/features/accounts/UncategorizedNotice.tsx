@@ -1,27 +1,19 @@
-import { ChevronRightIcon, InfoIcon } from '../../components/icons'
+import { NoticeBox } from '../../components/NoticeBox'
 
 interface UncategorizedNoticeProps {
   count: number
   onOpen: () => void
 }
 
-/** "You have N uncategorized transactions" — tapping it opens the categorize deck. Hidden at zero. */
+/** "N uncategorized transactions": opens the categorize deck. Hidden at zero. */
 export function UncategorizedNotice({ count, onOpen }: UncategorizedNoticeProps) {
   if (count === 0) return null
   return (
-    <button type="button" className="notice-box notice-box--attention" onClick={onOpen}>
-      <span className="notice-box-icon">
-        <InfoIcon />
-      </span>
-      <span className="notice-box-text">
-        <strong>
-          You have {count} uncategorized {count === 1 ? 'transaction' : 'transactions'}
-        </strong>
-        <span>Tap to categorize {count === 1 ? 'it' : 'them'}</span>
-      </span>
-      <span className="notice-box-chevron">
-        <ChevronRightIcon />
-      </span>
-    </button>
+    <NoticeBox
+      tone="attention"
+      title={`${count} uncategorized ${count === 1 ? 'transaction' : 'transactions'}`}
+      description={`Categorize ${count === 1 ? 'it' : 'them'} so Insights can count ${count === 1 ? 'it' : 'them'}.`}
+      onClick={onOpen}
+    />
   )
 }

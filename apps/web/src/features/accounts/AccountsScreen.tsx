@@ -11,6 +11,11 @@ import { CategoryMultiSelect } from '../../components/CategoryMultiSelect'
 import { Button } from '../../components/Button'
 import { Alert } from '../../components/Alert'
 import { Card } from '../../components/Card'
+import { Page } from '../../components/Page'
+import { PageHeader } from '../../components/PageHeader'
+import { EmptyState } from '../../components/EmptyState'
+import { SkeletonList } from '../../components/Skeleton'
+import { InfoIcon, SearchIcon, TransactionIcon } from '../../components/icons'
 import { Modal } from '../../components/Modal'
 import { apiClient, isFxUnavailable } from '../../lib/apiClient'
 import { ActionMenu, type ActionMenuItem } from '../../components/ActionMenu'
@@ -247,11 +252,15 @@ export function AccountsScreen() {
   // fail loudly (like Home) rather than showing misleading partial totals.
   if (isFxUnavailable(accountsError) || isFxUnavailable(error) || isFxUnavailable(rowsError)) {
     return (
-      <main style={{ padding: 'var(--space-4) var(--space-5)', maxWidth: 640, margin: '0 auto', width: '100%' }}>
-        <h1>Transactions</h1>
-        <Card className="home-empty">
-          <h2>Fetching data failed</h2>
-          <p>We couldn&apos;t fetch exchange rates, so your balances and totals can&apos;t be shown right now.</p>
+      <Page>
+        <PageHeader title="Transactions" />
+        <Card>
+          <EmptyState
+            tone="error"
+            icon={<InfoIcon />}
+            title="Fetching data failed"
+            description="We couldn’t fetch exchange rates, so your balances and totals can’t be shown right now."
+            action={
           <Button
             variant="primary"
             onClick={() => {
@@ -265,24 +274,28 @@ export function AccountsScreen() {
           >
             Try again
           </Button>
+            }
+          />
         </Card>
-      </main>
+      </Page>
     )
   }
 
   return (
-    <main style={{ padding: 'var(--space-4) var(--space-5)', maxWidth: 960, margin: '0 auto', width: '100%' }}>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-3)', justifyContent: 'space-between', alignItems: 'center' }}>
-        <h1>Transactions</h1>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-2)' }}>
-          <Button variant="secondary" onClick={() => setShowAccountForm(true)}>
-            + Add Account
-          </Button>
-          <Button variant="primary" onClick={() => setShowAddForm(true)}>
-            + Add Transaction
-          </Button>
-        </div>
-      </div>
+    <Page>
+      <PageHeader
+        title="Transactions"
+        actions={
+          <>
+            <Button variant="secondary" onClick={() => setShowAccountForm(true)}>
+              Add account
+            </Button>
+            <Button variant="primary" onClick={() => setShowAddForm(true)}>
+              Add transaction
+            </Button>
+          </>
+        }
+      />
       {accountsError && <Alert variant="error">{accountsError}</Alert>}
       {!accountsLoading && (
         <AccountCarousel
@@ -305,7 +318,7 @@ export function AccountsScreen() {
       )}
 
       <UncategorizedNotice count={uncategorized.length} onOpen={openCategorizeDeck} />
-      <div className="filter-bar" style={{ margin: 'var(--space-4) 0' }}>
+      <div className="filter-bar">
         <DateRangePresetPicker value={dateRange} onChange={setDateRange} defaultPreset={urlFrom || urlTo ? 'custom' : 'current-month'} />
         <CategoryMultiSelect categories={activeCategories} selectedIds={categoryIds} onChange={setCategoryIds} />
         <SelectDropdown<TransactionView>
@@ -326,17 +339,22 @@ export function AccountsScreen() {
         <SearchInput value={search} onChange={setSearch} aria-label="Search transactions by description" />
       </div>
 
-      {(loading || rowsLoading) && <p style={{ color: 'var(--text-muted)' }}>Loading…</p>}
+      {(loading || rowsLoading) && <SkeletonList rows={8} />}
       {(error || rowsError) && <Alert variant="error">{error ?? rowsError}</Alert>}
       {!loading && !rowsLoading && rows.length === 0 && (
-        <p style={{ color: 'var(--text-muted)', textAlign: 'center', padding: 'var(--space-5) 0' }}>
-          No transactions in this range yet.
-        </p>
+        <EmptyState
+          icon={<TransactionIcon />}
+          title="No transactions in this range"
+          description="Try a longer date range, or add a transaction or import a bank export."
+          action={
+            <Button variant="tinted" onClick={() => setShowAddForm(true)}>
+              Add transaction
+            </Button>
+          }
+        />
       )}
       {!loading && !rowsLoading && rows.length > 0 && visibleRows.length === 0 && (
-        <p style={{ color: 'var(--text-muted)', textAlign: 'center', padding: 'var(--space-5) 0' }}>
-          No transactions match your search.
-        </p>
+        <EmptyState icon={<SearchIcon />} title="No matches" description="No transactions match your search or filters." />
       )}
 
       {visibleRows.length > 0 && (
@@ -471,6 +489,6 @@ export function AccountsScreen() {
           onUpdate={handleUpdateSplit}
         />
       )}
-    </main>
+    </Page>
   )
 }

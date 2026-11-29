@@ -8,7 +8,7 @@ interface BackButtonProps {
   alwaysFallback?: boolean
 }
 
-/** The large circled chevron on sub-pages: back to wherever the user came from. */
+/** The circled glass chevron on sub-pages: back to wherever the user came from. Use it through PageHeader's `backTo`. */
 export function BackButton({ fallback, alwaysFallback = false }: BackButtonProps) {
   const navigate = useNavigate()
 
@@ -23,34 +23,5 @@ export function BackButton({ fallback, alwaysFallback = false }: BackButtonProps
     <button type="button" className="back-button" aria-label="Back" onClick={goBack}>
       <ChevronLeftIcon />
     </button>
-  )
-}
-
-interface PageHeaderProps {
-  title: string
-  backTo: string
-  /**
-   * 'end' (default): back button on the right, returning to the previous page.
-   * 'start': back button on the left, always going to `backTo` — for flows
-   * like the import, where Back means leaving the whole flow.
-   */
-  backPlacement?: 'start' | 'end'
-}
-
-/** A sub-page's title with its back button. */
-export function PageHeader({ title, backTo, backPlacement = 'end' }: PageHeaderProps) {
-  if (backPlacement === 'start') {
-    return (
-      <div className="page-header page-header--back-start">
-        <BackButton fallback={backTo} alwaysFallback />
-        <h1>{title}</h1>
-      </div>
-    )
-  }
-  return (
-    <div className="page-header">
-      <h1>{title}</h1>
-      <BackButton fallback={backTo} />
-    </div>
   )
 }

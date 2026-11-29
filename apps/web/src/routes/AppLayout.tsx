@@ -9,7 +9,7 @@ import { DrawerProvider } from '../context/DrawerContext'
 
 const NAV_LINKS = [
   { to: '/', label: 'Home', icon: HomeIcon },
-  { to: '/accounts', label: 'Transaction', icon: TransactionIcon },
+  { to: '/accounts', label: 'Transactions', icon: TransactionIcon },
   { to: '/insights', label: 'Insights', icon: InsightsIcon },
   { to: '/settings', label: 'Settings', icon: SettingsIcon },
 ]

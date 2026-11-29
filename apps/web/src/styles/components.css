@@ -1,7 +1,7 @@
-/* Shared component classes — the "how things look" layer of the FinAI design
-   system, built on the tokens in index.css (Apple iOS 26 semantics). Every
-   value here references a token; see docs/design-system/ for the rules
-   behind each component. */
+/* Shared component classes: the "how things look" layer of the Frugal AI
+   design system, built on the tokens in index.css. Every value references a
+   token. Each reusable component is documented, with live examples, in
+   Storybook (`pnpm --filter web storybook`). */
 
 /* ── Buttons ───────────────────────────────────────────────────────────── */
 /* Apple button styles, capsule-shaped (iOS 26):
@@ -129,6 +129,51 @@
   padding: var(--space-4);
 }
 
+.card--flush {
+  padding: 0;
+}
+
+/* Section header: Headline title, one muted supporting line, optional
+   control on the right. The same in every card. */
+.card-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.card--flush > .card-header {
+  padding: var(--space-4) var(--space-4) 0;
+}
+
+.card-heading {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.card-title {
+  margin: 0;
+  font: var(--type-headline);
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+
+.card-description {
+  margin: 0;
+  font: var(--type-footnote);
+  color: var(--text-muted);
+}
+
+.card-action {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
 /* ── Badge ─────────────────────────────────────────────────────────────── */
 
 .badge {
@@ -158,11 +203,19 @@
    actionable moments, so inline status lives in the content instead. */
 
 .alert {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
   border-radius: var(--radius-md);
   padding: var(--space-3) var(--space-4);
-  margin: var(--space-3) 0;
+  margin: 0;
   font: var(--type-subhead);
   border: 0;
+}
+
+.alert > p {
+  margin: 0;
 }
 
 .alert-error {
@@ -178,31 +231,6 @@
 .alert-info {
   color: var(--text-muted);
   background: var(--fill-quaternary);
-}
-
-/* ── Table ─────────────────────────────────────────────────────────────── */
-
-.table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.9rem;
-}
-
-.table-row {
-  border-top: 1px solid var(--border);
-  transition: background var(--transition);
-}
-
-.table-row--clickable {
-  cursor: pointer;
-}
-
-.table-row--clickable:hover {
-  background: var(--surface);
-}
-
-.table-cell {
-  padding: var(--space-3) var(--space-2);
 }
 
 /* ── App shell / sidebar ───────────────────────────────────────────────── */
@@ -489,21 +517,78 @@
   }
 }
 
-/* ── Page header + back button (sub-pages) ─────────────────────────────── */
+/* ── Page + page header ────────────────────────────────────────────── */
+/* Every routed screen is a Page: one centred column at one of three widths,
+   sections stacked at a single rhythm, so screens line up with each other. */
+
+.page {
+  width: 100%;
+  margin: 0 auto;
+  padding: var(--space-5) var(--space-5) var(--space-7);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.page--narrow {
+  max-width: var(--page-narrow);
+}
+
+.page--default {
+  max-width: var(--page-default);
+}
+
+.page--wide {
+  max-width: var(--page-wide);
+}
+
+@media (max-width: 767px) {
+  .page {
+    padding: var(--space-4) var(--space-4) var(--space-6);
+  }
+}
 
 .page-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-4);
+  margin-bottom: var(--space-2);
 }
 
-.page-header h1 {
+.page-header-main {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
   min-width: 0;
 }
 
-.page-header--back-start {
-  justify-content: flex-start;
+.page-header-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.page-title {
+  margin: 0;
+  font: var(--type-large-title);
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.page-description {
+  margin: 0;
+  font: var(--type-subhead);
+  color: var(--text-muted);
+}
+
+.page-header-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }
 
 /* A 44pt Liquid Glass circle — the iOS 26 toolbar back button. */
@@ -1293,80 +1378,101 @@ dialog::backdrop {
 }
 
 /* ── Home (net worth) ─────────────────────────────────────────────────── */
-
-.home-hero {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  padding: var(--space-5);
-}
-
-.home-hero-label {
-  color: var(--text-muted);
-  font: var(--type-footnote);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
-}
-
-.home-hero-amount {
-  font: var(--type-large-title);
-  font-size: 2.5rem;
-  line-height: 1.1;
-  letter-spacing: -0.025em;
-  font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
-}
-
-.home-hero-asof {
-  color: var(--text-muted);
-  font-size: 0.85rem;
-}
+/* Net worth + its trend in one hero card; every account in one grouped list
+   beside it (stacked below on narrower windows). */
 
 .home-grid {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
   gap: var(--space-4);
-  margin-top: var(--space-4);
   align-items: start;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1000px) {
   .home-grid {
     grid-template-columns: 1fr;
   }
 }
 
-.home-buckets {
+.home-hero {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
+  padding: var(--space-5);
+}
+
+.home-hero-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.home-hero-figure {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
   min-width: 0;
+}
+
+.home-hero-label {
+  color: var(--text-muted);
+  font: var(--type-subhead);
+  font-weight: 500;
+}
+
+.home-hero-amount {
+  font: var(--type-large-title);
+  font-family: var(--font-display);
+  font-size: 2.75rem;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.home-hero-amount.is-negative {
+  color: var(--danger);
+}
+
+.home-hero-asof {
+  color: var(--text-muted);
+  font: var(--type-footnote);
+}
+
+.home-hero-chart {
+  min-height: 260px;
+}
+
+.home-accounts {
+  padding-bottom: var(--space-2);
+}
+
+.home-accounts > .card-header {
+  margin-bottom: var(--space-2);
 }
 
 .home-bucket {
   display: flex;
   flex-direction: column;
-  gap: 0.1rem;
+  padding: 0 var(--space-2);
 }
 
-.home-bucket h2 {
+.home-bucket-label {
+  margin: var(--space-3) 0 var(--space-1);
+  padding: 0 var(--space-2);
   font: var(--type-footnote);
   font-weight: 600;
-  margin: 0 0 var(--space-1);
-  padding-left: 0.25rem;
   color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
 }
 
 .home-account-row {
   display: flex;
-  align-items: baseline;
-  gap: var(--space-2);
-  min-height: var(--hit-min);
   align-items: center;
-  padding: 0.55rem 0.5rem;
+  gap: var(--space-3);
+  min-height: 3.25rem;
+  padding: var(--space-2);
   border-radius: var(--radius-md);
   text-decoration: none;
   color: var(--text);
@@ -1379,10 +1485,32 @@ dialog::backdrop {
   background: var(--fill-quaternary);
 }
 
-.home-account-name {
-  flex: 0 1 auto;
+.home-account-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.home-account-icon {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  background: var(--tint-soft);
+  color: var(--accent-text);
+}
+
+.home-account-text {
+  flex: 1 1 auto;
   min-width: 0;
-  font: var(--type-body);
+  display: flex;
+  flex-direction: column;
+}
+
+.home-account-name {
+  font: var(--type-callout);
   font-weight: 500;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1390,10 +1518,8 @@ dialog::backdrop {
 }
 
 .home-account-institution {
-  flex: 1 1 auto;
-  min-width: 0;
-  color: var(--text-muted);
   font: var(--type-footnote);
+  color: var(--text-muted);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1401,60 +1527,19 @@ dialog::backdrop {
 
 .home-account-balance {
   flex: 0 0 auto;
-  margin-left: auto;
-  font: var(--type-headline);
+  font: var(--type-callout);
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
 }
 
-.home-bucket-empty {
-  color: var(--text-muted);
-  font-size: 0.88rem;
-  padding: 0.2rem 0.25rem 0.3rem;
+.home-account-balance.is-negative {
+  color: var(--danger);
 }
 
-/* Roomier tap targets on touch screens */
-@media (max-width: 767px) {
-  .home-account-row {
-    padding-block: 0.7rem;
-  }
-}
-
-.home-chart {
-  min-width: 0;
-}
-
-.home-chart-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-  margin-bottom: var(--space-2);
-}
-
-.home-chart-header h2 {
-  font-size: 1rem;
-  margin: 0;
-}
-
-.home-empty {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  align-items: flex-start;
-  padding: var(--space-5);
-  max-width: 28rem;
-}
-
-.home-empty h2 {
-  font-size: 1.15rem;
-  margin: 0;
-}
-
-.home-empty p {
-  margin: 0;
-  color: var(--text-muted);
+.home-account-chevron {
+  flex: 0 0 auto;
+  display: inline-flex;
+  color: var(--label-tertiary);
 }
 
 /* ── Account card appearance ───────────────────────────────────────────── */
@@ -1662,7 +1747,9 @@ dialog::backdrop {
 /* An inset grouped list: one rounded section, rows separated by inset
    hairlines (no per-row tiles), a quaternary fill on hover. Text-first rows
    per HIG: description (body), date + meta (footnote), chips, amount
-   (headline, tabular). Positive amounts use the label color; negative are red. */
+   (headline, tabular). In a list, spending is the norm, so expenses keep the
+   label color and only income stands out in teal. Charts still draw expenses
+   in coral, where the two flows sit side by side. */
 
 .txn-list {
   --txn-bg: transparent;
@@ -1670,7 +1757,7 @@ dialog::backdrop {
   --txn-text: var(--text);
   --txn-muted: var(--text-muted);
   --txn-meta: var(--text-muted);
-  --txn-expense: var(--outflow);
+  --txn-expense: var(--text);
   --txn-income: var(--amount-positive);
 
   list-style: none;
@@ -2438,7 +2525,6 @@ dialog::backdrop {
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  margin: var(--space-3) 0;
   padding: var(--space-3) var(--space-4);
   border: 0;
   border-radius: var(--radius-lg);
@@ -2579,7 +2665,10 @@ dialog::backdrop {
   }
 }
 
-/* ── Round icon buttons (e.g. Settings → Categories) ───────────────────── */
+/* ── Icon buttons (IconButton) ─────────────────────────────────────── */
+/* Round, icon-only. filled: gray circle, for toolbars. plain: invisible
+   until hovered, for row actions that shouldn't shout. danger: plain,
+   turning red only on hover/focus, so a list of rows isn't a wall of red. */
 
 .icon-button {
   flex: 0 0 auto;
@@ -2595,15 +2684,21 @@ dialog::backdrop {
   color: var(--text);
   cursor: pointer;
   touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
   transition: background var(--transition), color var(--transition), transform var(--duration-fast) var(--ease-out);
 }
 
-.icon-button:hover {
+.icon-button:hover:not(:disabled) {
   background: var(--fill-secondary);
 }
 
-.icon-button:active {
+.icon-button:active:not(:disabled) {
   transform: scale(0.94);
+}
+
+.icon-button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
 }
 
 .icon-button:focus-visible {
@@ -2611,20 +2706,26 @@ dialog::backdrop {
   outline-offset: 2px;
 }
 
+.icon-button--plain,
+.icon-button--danger {
+  background: transparent;
+  color: var(--text-muted);
+}
+
+.icon-button--plain:hover:not(:disabled) {
+  background: var(--fill-tertiary);
+  color: var(--text);
+}
+
+.icon-button--danger:hover:not(:disabled),
+.icon-button--danger:focus-visible {
+  background: color-mix(in srgb, var(--status-negative-fill) 12%, transparent);
+  color: var(--danger);
+}
+
 .icon-button--small {
   width: 32px;
   height: 32px;
-  background: transparent;
-  color: var(--accent-text);
-}
-
-.icon-button--small:hover {
-  background: var(--fill-tertiary);
-}
-
-.icon-button--danger,
-.icon-button--danger:hover {
-  color: var(--danger);
 }
 
 @media (pointer: coarse) {
@@ -2652,6 +2753,18 @@ dialog::backdrop {
 
 .category-list-row + .category-list-row {
   border-top: 1px solid var(--separator);
+}
+
+.category-list-icon {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: var(--fill-tertiary);
+  color: var(--text);
 }
 
 /* Arranging: the grip drags (no page scroll under a finger); rows slide aside. */
@@ -2689,7 +2802,7 @@ dialog::backdrop {
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--space-3);
   overflow-wrap: anywhere;
 }
 
@@ -3222,8 +3335,8 @@ dialog::backdrop {
 }
 
 .insights-hint {
-  font: var(--type-subhead);
-  color: var(--label-tertiary);
+  font: var(--type-footnote);
+  color: var(--text-muted);
   margin: 0 0 var(--space-3) 0;
 }
 
@@ -3380,7 +3493,7 @@ dialog::backdrop {
   font-size: 0.8rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  color: var(--outflow);
+  color: var(--text);
   white-space: nowrap;
 }
 
@@ -3421,22 +3534,63 @@ dialog::backdrop {
 }
 
 /* Changes tiles (non-clickable) */
-.changes-grid {
+.stat-group {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--space-3);
 }
 
 @media (max-width: 560px) {
-  .changes-grid {
+  .stat-group {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
-.change-tile {
+/* Stat: a labelled figure on a tile one step below the card surface. */
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
   padding: var(--space-3);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   background: var(--bg-grouped);
+}
+
+.stat-label {
+  font: var(--type-footnote);
+  font-weight: 500;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stat-value {
+  font: var(--type-title-2);
+  font-family: var(--font-text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+
+.stat-caption {
+  font: var(--type-caption-1);
+  color: var(--text-muted);
+}
+
+.stat--income .stat-value,
+.stat--positive .stat-value {
+  color: var(--amount-positive);
+}
+
+.stat--expense .stat-value {
+  color: var(--outflow);
+}
+
+.stat--negative .stat-value {
+  color: var(--danger);
 }
 
 /* ── Categorize deck (import + "uncategorized" modal) ─────────────────── */
@@ -3557,4 +3711,350 @@ dialog::backdrop {
 
 .segmented.insights-flow-tabs .segmented-option {
   flex: 1;
+}
+
+/* ── Feedback: spinner, loading state, skeleton, empty state ─────────── */
+
+.spinner {
+  display: inline-block;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  border: 2.5px solid var(--fill-primary);
+  border-top-color: var(--text-muted);
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.loading-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  padding: var(--space-7) var(--space-4);
+  font: var(--type-footnote);
+  color: var(--text-muted);
+}
+
+.loading-state--fullscreen {
+  min-height: 100svh;
+}
+
+.skeleton {
+  display: block;
+  border-radius: var(--radius-xs);
+  background:
+    linear-gradient(90deg, transparent, var(--fill-quaternary), transparent) 0 0 / 200% 100% no-repeat,
+    var(--fill-tertiary);
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+
+.skeleton--text {
+  height: 0.9rem;
+  width: 100%;
+}
+
+.skeleton--block {
+  border-radius: var(--radius-sm);
+  width: 100%;
+  height: 4rem;
+}
+
+.skeleton--circle {
+  border-radius: 50%;
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 150% 0, 0 0;
+  }
+  to {
+    background-position: -50% 0, 0 0;
+  }
+}
+
+.skeleton-list {
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border-radius: var(--radius-lg);
+  padding: var(--space-2) var(--space-4);
+}
+
+.skeleton-list-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+}
+
+.skeleton-list-row + .skeleton-list-row {
+  border-top: 0.5px solid var(--separator);
+}
+
+.skeleton-list-text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: var(--space-2);
+  padding: var(--space-6) var(--space-4);
+}
+
+.empty-state-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 3rem;
+  height: 3rem;
+  margin-bottom: var(--space-1);
+  border-radius: 50%;
+  background: var(--tint-soft);
+  color: var(--accent-text);
+}
+
+.empty-state-icon svg {
+  width: 22px;
+  height: 22px;
+}
+
+.empty-state--error .empty-state-icon {
+  background: color-mix(in srgb, var(--status-negative-fill) 12%, transparent);
+  color: var(--danger);
+}
+
+.empty-state-title {
+  margin: 0;
+  font: var(--type-headline);
+  color: var(--text);
+}
+
+.empty-state-description {
+  margin: 0;
+  max-width: 26rem;
+  font: var(--type-subhead);
+  color: var(--text-muted);
+}
+
+.empty-state-action {
+  margin-top: var(--space-2);
+  display: flex;
+  gap: var(--space-2);
+}
+
+/* ── Layout utilities ────────────────────────────────────────────────── */
+/* A vertical stack at the page rhythm, for grouping inside a Page section. */
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.stack--tight {
+  gap: var(--space-2);
+}
+
+/* A wrapping row of controls (buttons, chips) at the control gap. */
+.cluster {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.cluster--between {
+  justify-content: space-between;
+}
+
+/* Forms: fields stacked at the field gap; .field-row puts fields side by
+   side at equal widths. */
+.form-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.field-row {
+  display: flex;
+  gap: var(--space-3);
+}
+
+.field-row > * {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+/* Muted supporting copy inside a section. */
+.muted {
+  margin: 0;
+  color: var(--text-muted);
+  font: var(--type-subhead);
+}
+
+/* Destructive actions at the foot of a settings page, kept apart from the
+   content so they're never hit by accident. */
+.danger-zone {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 0.5px solid var(--separator);
+}
+
+/* A sheet's button row: trailing-aligned, primary last (nearest the thumb
+   and the reading end). Wraps on narrow sheets. */
+.sheet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+/* A labelled group that isn't a single <label> (e.g. an icon picker): same
+   gap and label style as a field label. */
+.field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  min-width: 0;
+}
+
+.field-label {
+  font: var(--type-footnote);
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+/* ── Settings ────────────────────────────────────────────────────────── */
+.settings-avatar-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.settings-avatar-row .btn {
+  cursor: pointer;
+}
+
+.segmented.appearance-control {
+  display: flex;
+  max-width: 22rem;
+}
+
+/* ── Chart tooltip ───────────────────────────────────────────────────── */
+.chart-tooltip {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 8rem;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--glass-bg-strong);
+  backdrop-filter: var(--glass-filter);
+  -webkit-backdrop-filter: var(--glass-filter);
+  box-shadow: var(--glass-shadow), inset 0 0 0 0.5px var(--separator);
+  color: var(--text);
+}
+
+.chart-tooltip-title {
+  font: var(--type-caption-1);
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.chart-tooltip-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.chart-tooltip-key {
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+
+.chart-tooltip-value {
+  font: var(--type-subhead);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-tooltip-label,
+.chart-tooltip-footer {
+  font: var(--type-caption-1);
+  color: var(--text-muted);
+}
+
+.chart-tooltip-footer {
+  margin-top: 0.15rem;
+  padding-top: 0.25rem;
+  border-top: 0.5px solid var(--separator);
+}
+
+/* ── Balance card (Transactions: the selection's balance) ────────────── */
+.balance-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-4) var(--space-5);
+}
+
+.balance-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+  min-width: 0;
+}
+
+.balance-card-title {
+  margin: 0;
+  font: var(--type-headline);
+}
+
+.balance-card-meta {
+  font: var(--type-footnote);
+  color: var(--text-muted);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.balance-card-amount {
+  margin: 0;
+  font: var(--type-title-1);
+  font-family: var(--font-display);
+  font-size: 2.25rem;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.balance-card-amount.is-negative {
+  color: var(--danger);
+}
+
+.balance-card-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  margin-top: var(--space-2);
 }

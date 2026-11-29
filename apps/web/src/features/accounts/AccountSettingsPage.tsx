@@ -4,7 +4,9 @@ import { useAccounts } from '../../hooks/useAccounts'
 import { useImportProfiles } from '../../hooks/useImportProfiles'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
-import { PageHeader } from '../../components/BackButton'
+import { PageHeader } from '../../components/PageHeader'
+import { Page } from '../../components/Page'
+import { LoadingState } from '../../components/Spinner'
 import { Alert } from '../../components/Alert'
 import { ACCOUNT_TYPE_OPTIONS } from '../../lib/accountTypes'
 import { FieldSelect } from '../../components/FieldSelect'
@@ -34,7 +36,7 @@ export function AccountSettingsPage() {
     }
   }, [])
 
-  if (!account) return <p style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)' }}>Loading…</p>
+  if (!account) return <LoadingState label="Loading account…" />
 
   const profile = profiles[0] ?? null
 
@@ -137,12 +139,11 @@ export function AccountSettingsPage() {
   }
 
   return (
-    <main style={{ padding: '1.5rem', maxWidth: 480, margin: '0 auto' }}>
-      <PageHeader title={account.name} backTo={`/accounts?selected=${account.id}`} />
-      <p style={{ color: 'var(--text-muted)', marginTop: '-0.5rem' }}>Account settings</p>
+    <Page width="narrow">
+      <PageHeader title={account.name} description="Account settings" backTo={`/accounts?selected=${account.id}`} />
       {error && <Alert variant="error">{error}</Alert>}
 
-      <Card style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
+      <Card title="Details" className="form-stack">
         <label>
           Name
           <input type="text" defaultValue={account.name} disabled={saving} onBlur={(e) => handleField('name', e.target.value)} />
@@ -169,8 +170,8 @@ export function AccountSettingsPage() {
             onChange={(currencyCode) => handleField('currencyCode', currencyCode)}
           />
         </label>
-        <div key={account.balanceUpdatedAt} style={{ display: 'flex', gap: 'var(--space-3)' }}>
-          <label style={{ flex: 1, minWidth: 0 }}>
+        <div key={account.balanceUpdatedAt} className="field-row">
+          <label>
             Starting balance
             <input
               type="number"
@@ -180,7 +181,7 @@ export function AccountSettingsPage() {
               onBlur={(e) => handleField('startingBalance', e.target.value)}
             />
           </label>
-          <label style={{ flex: 1, minWidth: 0 }}>
+          <label>
             as of
             <FieldDatePicker
               required
@@ -206,8 +207,7 @@ export function AccountSettingsPage() {
         />
       )}
 
-      <Card style={{ marginTop: 'var(--space-4)' }}>
-        <h2 style={{ fontSize: '1rem', marginTop: 0 }}>Card</h2>
+      <Card title="Card" description="How this account looks in your wallet.">
         <CardAppearanceEditor
           name={account.name}
           color={pendingColor ?? account.cardColor}
@@ -219,23 +219,22 @@ export function AccountSettingsPage() {
         />
       </Card>
 
-      <Card style={{ marginTop: 'var(--space-4)' }}>
-        <h2 style={{ fontSize: '1rem', marginTop: 0 }}>Import profile</h2>
+      <Card title="Import profile" description="How Frugal AI reads this bank’s CSV files.">
         {profile ? (
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-2)', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div className="cluster cluster--between">
             <span>{profile.name}</span>
             <Button variant="danger" onClick={() => deleteProfile(profile.id)}>
               Delete profile
             </Button>
           </div>
         ) : (
-          <p style={{ color: 'var(--text-muted)', margin: 0 }}>
-            No import profile yet — one is set up the first time you import a CSV for this account from + Add Transaction.
+          <p className="muted">
+            No import profile yet. One is set up the first time you import a CSV for this account from Add Transaction.
           </p>
         )}
       </Card>
 
-      <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 'var(--space-5)' }}>
+      <div className="danger-zone">
         <Button variant="secondary" onClick={handleArchive}>
           Archive account
         </Button>
@@ -243,6 +242,6 @@ export function AccountSettingsPage() {
           Delete account
         </Button>
       </div>
-    </main>
+    </Page>
   )
 }
