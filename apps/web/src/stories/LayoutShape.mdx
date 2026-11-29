@@ -7,7 +7,7 @@ import { SpaceScale, RadiusScale, ElevationScale } from './foundations'
 
 ## Spacing
 
-A 4pt grid. Sections on a page are `--space-4` apart (the `Page` gap); fields in a form `--space-3`;
+A 4px grid. Sections on a page are `--space-4` apart (the `Page` gap); fields in a form `--space-3`;
 controls in a row `--space-2`.
 
 <SpaceScale />
@@ -22,19 +22,21 @@ controls in a row `--space-2`.
 
 ## Radii
 
-Corners nest concentrically: an inner radius = outer radius − padding. Cards are `--radius-lg`, tiles and
-fields inside them `--radius-md` / `--radius-sm`, sheets `--radius-sheet`, buttons and chips are capsules
-(`--radius-full`).
+Small and consistent: controls (buttons, inputs, filter buttons, icon buttons) are `--radius-md` (8px),
+cards and tiles `--radius-lg` (12px), dialogs `--radius-sheet` (14px), menu rows and badges `--radius-sm`
+(6px). Fully round (`--radius-full`) is only for avatars, swatches, category icons and the stepper.
 
 <RadiusScale />
 
 ## Elevation
 
-Content stays flat; only floating things cast shadows. Glass is the floating control layer.
+Surfaces are separated by a hairline border plus `--shadow-xs`; only overlays (menus, popovers, dialogs,
+tooltips) lift off the page with `--overlay-shadow`. There is no translucency or blur.
 
 <ElevationScale />
 
 ## Hit targets
 
-`--control-height` (36px) on pointer devices, growing to `--hit-min` (44pt) on touch screens
-(`@media (pointer: coarse)`). Fields are `--field-height` (44px) everywhere.
+`--control-height` (36px; `--control-height-sm` 30px for filters and compact buttons) on pointer devices,
+growing to `--hit-min` (44px) on touch screens
+(`@media (pointer: coarse)`). Fields are `--field-height` (38px).

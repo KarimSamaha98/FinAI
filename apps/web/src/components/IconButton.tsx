@@ -6,12 +6,12 @@ interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 
   /** Required: an icon has no visible text, so this is its accessible name (and tooltip). */
   label: string
   icon: ReactNode
-  /** filled: gray circle (toolbar). plain: no fill until hover (row actions). danger: plain, red on hover. */
+  /** filled: subtle fill (toolbar). plain: no fill until hover (row actions). danger: plain, red on hover. */
   variant?: IconButtonVariant
   size?: 'regular' | 'small'
 }
 
-/** A round, icon-only button. Grows to the 44pt hit target on touch screens. */
+/** An icon-only button (8px corners). Grows to the 44px hit target on touch screens. */
 export function IconButton({ label, icon, variant = 'filled', size = 'regular', className, title, ...rest }: IconButtonProps) {
   return (
     <button

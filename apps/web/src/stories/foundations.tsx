@@ -40,15 +40,15 @@ export function ColorSwatches({ tokens }: { tokens: TokenSpec[] }) {
 }
 
 const TYPE_STYLES = [
-  ['--type-large-title', 'Large Title', 'Page titles (PageHeader)'],
-  ['--type-title-1', 'Title 1', 'Hero figures'],
+  ['--type-large-title', 'Page title', 'PageHeader title (26px, Figtree)'],
+  ['--type-title-1', 'Title 1', 'Auth titles, balance figures'],
   ['--type-title-2', 'Title 2', 'Stat values'],
-  ['--type-title-3', 'Title 3', 'Insights period sentence'],
-  ['--type-headline', 'Headline', 'Card titles, list primary text, amounts'],
-  ['--type-body', 'Body', 'Default text, form fields'],
-  ['--type-callout', 'Callout', 'Account rows'],
-  ['--type-subhead', 'Subhead', 'Buttons, page descriptions, alerts'],
-  ['--type-footnote', 'Footnote', 'Card descriptions, field labels, meta'],
+  ['--type-title-3', 'Title 3', 'Dialog titles, Insights period sentence'],
+  ['--type-headline', 'Headline', 'Card titles, amounts in lists'],
+  ['--type-body', 'Body', 'Default text, form fields (14px)'],
+  ['--type-callout', 'Callout', 'Buttons, menu items, list rows'],
+  ['--type-subhead', 'Subhead', 'Field labels, descriptions, filters'],
+  ['--type-footnote', 'Footnote', 'Card descriptions, hints, meta'],
   ['--type-caption-1', 'Caption 1', 'Chips, tooltip titles'],
   ['--type-caption-2', 'Caption 2', 'Smallest labels (date month)'],
 ] as const
@@ -98,13 +98,13 @@ export function RadiusScale() {
 export function ElevationScale() {
   return (
     <div className="sb-row" style={{ margin: '1rem 0 2rem', gap: '1.5rem', padding: '1.5rem', background: 'var(--bg)', borderRadius: 'var(--radius-lg)' }}>
-      {['sm', 'md', 'lg'].map((e) => (
+      {['xs', 'sm', 'md'].map((e) => (
         <div key={e} style={{ width: 140, height: 90, borderRadius: 'var(--radius-lg)', background: 'var(--surface-raised)', boxShadow: `var(--shadow-${e})`, display: 'grid', placeItems: 'center' }}>
           <span className="sb-label">--shadow-{e}</span>
         </div>
       ))}
-      <div style={{ width: 140, height: 90, borderRadius: 'var(--radius-lg)', background: 'var(--glass-bg)', backdropFilter: 'var(--glass-filter)', boxShadow: 'var(--glass-shadow), inset 0 1px 0 var(--glass-edge)', display: 'grid', placeItems: 'center' }}>
-        <span className="sb-label">glass</span>
+      <div style={{ width: 140, height: 90, borderRadius: 'var(--radius-lg)', background: 'var(--overlay-bg)', border: '1px solid var(--overlay-border)', boxShadow: 'var(--overlay-shadow)', display: 'grid', placeItems: 'center' }}>
+        <span className="sb-label">overlay</span>
       </div>
     </div>
   )

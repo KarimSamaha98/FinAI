@@ -21,7 +21,7 @@ function Demo() {
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null)
   const [open, setOpen] = useState(true)
   return (
-    <div style={{ display: 'flex', justifyContent: 'center', paddingTop: '1rem', minHeight: 260 }}>
+    <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'flex-start', paddingTop: '1rem', minHeight: 260 }}>
       <Button ref={setAnchor} variant="secondary" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         <MoreIcon />
         Actions

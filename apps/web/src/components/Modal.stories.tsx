@@ -6,7 +6,7 @@ import { Alert } from './Alert'
 import { ConfirmDialog } from './ConfirmDialog'
 
 /**
- * A sheet: native <dialog>, 34pt corners, elevated surface over a scrim.
+ * A dialog: native <dialog>, 14px corners, solid surface with a border over a scrim.
  * Focus moves in (to a field marked data-autofocus, else the close button),
  * Escape closes. Footer buttons go in a trailing `.sheet-actions` row (it
  * renders as the footer bar), primary last. Sizes: sm (confirmations), md

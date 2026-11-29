@@ -8,7 +8,7 @@ interface BackButtonProps {
   alwaysFallback?: boolean
 }
 
-/** The circled glass chevron on sub-pages: back to wherever the user came from. Use it through PageHeader's `backTo`. */
+/** The compact outlined chevron on sub-pages: back to wherever the user came from. Use it through PageHeader's `backTo`. */
 export function BackButton({ fallback, alwaysFallback = false }: BackButtonProps) {
   const navigate = useNavigate()
 

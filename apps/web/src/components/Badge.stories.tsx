@@ -7,7 +7,7 @@ const meta = {
   args: { children: 'Reconciled', variant: 'neutral' },
   argTypes: { variant: { control: 'inline-radio', options: ['neutral', 'accent'] } },
   parameters: {
-    docs: { description: { component: 'A small status capsule (split, reconciled, account type). Never uses the chart series palette.' } },
+    docs: { description: { component: 'A small status label (Main, Set up, Recommended, Auto). Never uses the chart series palette.' } },
   },
 } satisfies Meta<typeof Badge>
 

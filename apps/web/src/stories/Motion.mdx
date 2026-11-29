@@ -5,8 +5,8 @@ import { MotionDemo } from './foundations'
 
 # Motion
 
-Motion explains where things come from; it's never decoration. Feedback lands on pointer-down
-(buttons scale to 0.97), popovers grow from their trigger, sheets and drawers slide with a spring.
+Motion is short and functional: hover and press feedback is a colour change, menus and popovers fade
+in with a 4px drop from their trigger, dialogs rise 8px, drawers slide.
 Everything collapses to instant under **Reduce Motion**.
 
 <MotionDemo easing="--ease-out" duration="--duration-base" />
@@ -16,6 +16,6 @@ Everything collapses to instant under **Reduce Motion**.
 | --- | --- | --- |
 | `--duration-fast` | 120ms | Hover, press, color changes (`--transition`) |
 | `--duration-base` | 250ms | Popovers, segmented thumb, panel widths |
-| `--duration-spring` | 500ms | Sheets, drawers |
+| `--duration-spring` | 320ms | Drawers, the phone menu |
 | `--ease-out` | cubic-bezier(0.2, 0.8, 0.2, 1) | Default easing |
 | `--spring` | critically damped spring, sampled to `linear()` | Things that move into place |

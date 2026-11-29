@@ -18,7 +18,7 @@ interface ChartTooltipProps {
 
 /**
  * The one tooltip every chart uses (pass it to a recharts <Tooltip content>).
- * Floats in the glass layer like the other popovers.
+ * A solid overlay like the other popovers.
  */
 export function ChartTooltip({ title, rows, footer }: ChartTooltipProps) {
   return (

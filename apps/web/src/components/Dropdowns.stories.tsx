@@ -10,8 +10,9 @@ import { categories } from '../stories/fixtures'
 import type { SortDirection, SortField } from '../lib/transactionSort'
 
 /**
- * Filter-bar controls: gray capsules whose label reads "Label: Choice", opening
- * a glass popover. Use these above lists; inside forms use the Field* controls.
+ * Filter-bar controls: compact outlined buttons reading "Label  Choice" (label
+ * muted), opening a solid popover. Use these above lists; inside forms use the
+ * Field* controls.
  */
 const meta = {
   title: 'Components/Filter controls',

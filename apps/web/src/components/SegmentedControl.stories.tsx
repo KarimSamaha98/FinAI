@@ -8,7 +8,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'A single choice among 2–4 equal options that switch a view in place (Expenses | Income, System | Light | Dark). A gray capsule track with a raised thumb. For choosing from a longer list, use SelectDropdown.',
+          'A single choice among 2–4 equal options that switch a view in place (Expenses | Income, System | Light | Dark). A toggle group: a subtle track with the selected segment raised. Add `className="segmented--block"` for full width, or `"sheet-tabs"` for underlined tabs at the top of a dialog. For a longer list, use SelectDropdown.',
       },
     },
   },

@@ -8,7 +8,7 @@ interface PageHeaderProps {
   /** Page-level actions, right-aligned (at most one primary Button). */
   actions?: ReactNode
   /**
-   * Shows the back button (leading, like an iOS navigation bar) and is where it
+   * Shows the back button (leading, before the title) and is where it
    * goes when there is no earlier in-app page to return to.
    */
   backTo?: string
@@ -16,7 +16,7 @@ interface PageHeaderProps {
   backAlways?: boolean
 }
 
-/** The header every screen starts with: optional back button, Large Title, description and actions. */
+/** The header every screen starts with: optional back button, page title, description and actions. */
 export function PageHeader({ title, description, actions, backTo, backAlways = false }: PageHeaderProps) {
   return (
     <header className="page-header">
