@@ -53,10 +53,6 @@ export function Menu({ anchor, open, onClose, items, label, 'aria-label': ariaLa
   }, [open, position])
 
   useEffect(() => {
-    if (!open) setPosition(null)
-  }, [open])
-
-  useEffect(() => {
     if (!open) return
     const onPointer = (event: PointerEvent) => {
       if (!panelRef.current?.contains(event.target as Node) && !anchor?.contains(event.target as Node)) onClose()

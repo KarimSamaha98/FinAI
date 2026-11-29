@@ -1,7 +1,9 @@
 # Frugal AI design system
 
-Frugal AI's look and feel builds on Apple's iOS 26 Human Interface Guidelines (system colors, Dynamic Type,
-materials) with Wealthsimple-style typography, a forest-green brand tint and a teal/coral money palette.
+Frugal AI uses a web-native design language for a data-dense finance app: a neutral canvas, bordered
+surfaces, a 14px Inter text scale, compact rectangular controls, solid overlays, and a restrained forest-green
+accent, with a strict teal/coral money palette. (Earlier versions followed iOS conventions; those were
+replaced in the Storybook PR.)
 
 **The living reference is Storybook.** It renders the app's real components and CSS, in light, dark, or both
 side by side:
@@ -32,8 +34,8 @@ Start with **Introduction** (the rules of the visual language), then **Foundatio
 
 1. **Primitives:** Apple system colors (`--sys-*`) and their increased-contrast twins (`--sys-*-ic`), grays,
    the brand (`--brand-fill`, `--brand-text`, plus `-ic` twins) and money (`--money-in`, `--money-out`).
-2. **Semantic:** backgrounds, labels, fills, separators, tint (`--tint-fill`, `--tint-text`, `--tint-soft`),
-   status, glass materials, type styles, radii, spacing, page widths, motion.
+2. **Semantic:** backgrounds, labels, fills, separators, control strokes, tint (`--tint-fill`, `--tint-text`,
+   `--tint-soft`), status, overlays (`--overlay-*`), type styles, radii, spacing, page widths, motion.
 3. **App aliases:** `--bg`, `--surface`, `--surface-raised`, `--text`, `--text-muted`, `--border`, `--accent`,
    `--accent-text`, `--danger`, `--success`, `--amount-positive`, `--outflow`.
 
@@ -47,12 +49,15 @@ Every color token is `light-dark(light, dark)`, resolved by `color-scheme`: the 
 
 ## Rules (summary; full version in Storybook → Introduction)
 
-- Every screen is a `Page` (narrow / default / wide) that starts with a `PageHeader`; the back button leads.
+- Every screen is a `Page` (narrow / default / wide) that starts with a `PageHeader`; the back button leads;
+  multi-step flows add a `Stepper`.
 - Sections are `Card`s with a `title` and optional `description` and `action`.
 - At most one `primary` button per view; destructive actions use `danger` and are never primary.
 - Tint = interactive. Teal = money in. Coral = money out, in charts. Red = errors, destructive, money owed.
-  Yellow = waiting on the user. Balances stay in the label color unless negative.
-- Glass only for the floating layer (sidebar, popovers, menus, back button, chart tooltips).
+  Yellow = waiting on the user. Balances stay in the label color unless negative. Account colours are a
+  quiet tint on the account mark, never a full fill.
+- Web conventions: labelled bordered fields, 8px-corner buttons, menus anchored to rows, dialogs with a footer;
+  no translucency or action sheets. Destructive actions confirm with a ConfirmDialog.
 - Loading, empty and error states for every async region (`Skeleton` / `LoadingState`, `EmptyState`, `Alert`).
 - Tokens, not values; inline `style` only for runtime values.
 - No native form controls: `FieldSelect`, `FieldDatePicker`, `SuggestInput` in forms; `SelectDropdown`,

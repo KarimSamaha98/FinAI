@@ -168,7 +168,7 @@ export function AccountSettingsPage() {
             />
           </label>
           <label>
-            as of
+            Balance date
             <FieldDatePicker
               required
               value={account.balanceAsOf}
@@ -206,17 +206,17 @@ export function AccountSettingsPage() {
         />
       </Card>
 
-      <Card title="Import profile" description="How Frugal AI reads this bank’s CSV files.">
+      <Card title="Imports" description="How Frugal AI reads this bank’s export files.">
         {profile ? (
           <div className="cluster cluster--between">
             <span>{profile.name}</span>
             <Button variant="danger" onClick={() => deleteProfile(profile.id)}>
-              Delete profile
+              Reset column matching
             </Button>
           </div>
         ) : (
           <p className="muted">
-            No import profile yet. One is set up the first time you import a CSV for this account from Add Transaction.
+            Not set up yet. You’ll match the columns the first time you import a file into this account.
           </p>
         )}
       </Card>
