@@ -1,5 +1,9 @@
 import type { AccountSummary } from 'shared-types'
 import { Button } from '../../components/Button'
+import { Card } from '../../components/Card'
+import { Badge } from '../../components/Badge'
+import { accountTypeLabel } from '../../lib/accountTypes'
+import { PlusIcon } from '../../components/icons'
 import { AccountMark } from '../accounts/AccountMark'
 
 interface ChooseAccountStepProps {
@@ -13,15 +17,11 @@ interface ChooseAccountStepProps {
   onContinue: (accountId: string) => void
 }
 
-/** "Which account is this CSV for?" — each account as a tile with its card and whether it can already read CSVs. */
+/** Which account a file belongs to: each account as an option card with its mark and whether imports are already set up. */
 export function ChooseAccountStep({ fileName, accounts, accountIdsWithProfile, selectedId, onSelect, onAddAccount, onContinue }: ChooseAccountStepProps) {
   return (
-    <section className="wizard-question">
-      <p className="wizard-hint">
-        Uploaded <strong>{fileName}</strong>. Pick the account these transactions belong to.
-      </p>
-
-      {accounts.length === 0 && <p className="wizard-hint">You don’t have any accounts yet — add one to import these transactions into.</p>}
+    <Card title="Choose an account" description={<>Transactions from <strong>{fileName}</strong> will be added to this account.</>}>
+      {accounts.length === 0 && <p className="muted">You don’t have any accounts yet. Add one to import these transactions into.</p>}
 
       <div className="account-choices" role="radiogroup" aria-label="Account">
         {accounts.map((account) => {
@@ -39,23 +39,23 @@ export function ChooseAccountStep({ fileName, accounts, accountIdsWithProfile, s
               <AccountMark type={account.type} color={account.cardColor} imageUrl={account.cardImageUrl} />
               <span className="account-choice-text">
                 <span className="account-choice-name">{account.name}</span>
-                <span className={`account-choice-status${hasProfile ? ' has-profile' : ''}`}>
-                  {hasProfile ? 'CSV profile ready' : 'No CSV profile yet'}
-                </span>
+                <span className="account-choice-status">{account.institution ?? accountTypeLabel(account.type)}</span>
               </span>
+              {hasProfile && <Badge variant="accent">Set up</Badge>}
             </button>
           )
         })}
       </div>
 
       <div className="wizard-nav">
-        <Button variant="secondary" onClick={onAddAccount}>
-          + Add account
+        <Button variant="ghost" onClick={onAddAccount}>
+          <PlusIcon />
+          New account
         </Button>
         <Button variant="primary" disabled={!selectedId} onClick={() => selectedId && onContinue(selectedId)}>
           Continue
         </Button>
       </div>
-    </section>
+    </Card>
   )
 }

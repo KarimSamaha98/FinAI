@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Account, AmountMapping, ColumnRef, CreateImportProfileInput, CurrencyMapping, DisplayRow, PreviewRawRowsResult, SignConvention } from 'shared-types'
 import { apiClient } from '../../lib/apiClient'
 import { useCurrencies } from '../../hooks/useCurrencies'
@@ -6,32 +6,46 @@ import { FieldSelect } from '../../components/FieldSelect'
 import { SuggestInput } from '../../components/SuggestInput'
 import { Button } from '../../components/Button'
 import { Alert } from '../../components/Alert'
+import { Card } from '../../components/Card'
+import { SegmentedControl } from '../../components/SegmentedControl'
+import { Skeleton } from '../../components/Skeleton'
+import { CheckIcon } from '../../components/icons'
 import { DATE_FORMAT_PRESETS, detectDateFormat, previewParsedDate } from './date-format-presets'
-import { CsvPreview, type ColumnAssignment } from './CsvPreview'
 import { TransactionRow } from '../accounts/TransactionRow'
 
-/** The preview shows at most this many lines of the file, header row included. */
-const PREVIEW_ROW_COUNT = 6
+/** Lines read from the file for the preview and the column guesses (header row included). */
+const SAMPLE_ROW_COUNT = 12
+/** Data rows shown in the mapping table. */
+const TABLE_ROW_COUNT = 5
 const CUSTOM_DATE_FORMAT = 'custom'
 /** Profiles read comma-separated files. */
 const DELIMITER = ','
 
-const STEPS = ['header', 'currency', 'date', 'description', 'amounts', 'save'] as const
-type StepKey = (typeof STEPS)[number]
-/** By default uploading the file and choosing its account come first (steps 1 and 2 of the flow). */
-const DEFAULT_STEPS_BEFORE = 2
-
 type SignMode = SignConvention | 'directional'
+
+/** What a column can hold. Each field maps to at most one column. */
+type Field = 'date' | 'description' | 'amount' | 'out' | 'in' | 'currency' | 'direction'
+type Mapping = Record<Field, number | null>
+
+const EMPTY_MAPPING: Mapping = { date: null, description: null, amount: null, out: null, in: null, currency: null, direction: null }
+
+const FIELD_LABELS: Record<Field, string> = {
+  date: 'Date',
+  description: 'Description',
+  amount: 'Amount',
+  out: 'Money out',
+  in: 'Money in',
+  currency: 'Currency',
+  direction: 'In / out',
+}
 
 interface ProfileWizardProps {
   accountId: string
-  /** The account being set up — its card shows on the preview rows. */
+  /** The account being set up: its mark shows on the preview rows. */
   account: Account | null
   accountCurrency: string
   defaultName: string
   uploadedFileId: string
-  /** Steps of the overall flow before the wizard, for the "Step x of y" counter. */
-  stepsBefore?: number
   onCreated: (input: CreateImportProfileInput) => Promise<void>
   onCancel: () => void
 }
@@ -43,6 +57,9 @@ function parseAmount(raw: string | undefined): number | null {
   const value = Number(stripped)
   return Number.isFinite(value) ? value : null
 }
+
+const isNumeric = (raw: string | undefined) => !!raw?.trim() && /^[-+(]?[$€£]?\s?-?[\d,]*\.?\d+\)?$/.test(raw.trim())
+const isDate = (raw: string | undefined) => !!raw?.trim() && !!detectDateFormat(raw)
 
 /** Guess which of a direction column's values means money in vs out (e.g. Wise's IN/OUT). */
 function guessDirectionValues(values: string[]): { inValue: string; outValue: string } | null {
@@ -56,69 +73,136 @@ function guessDirectionValues(values: string[]): { inValue: string; outValue: st
 }
 
 /**
- * Builds an import profile one question at a time. The file preview stays on
- * top throughout, labelling every column as it gets assigned; each step's
- * question sits underneath, and column questions can also be answered by
- * clicking a column in the preview.
+ * First-pass guesses from the sample, so a typical bank export maps itself:
+ * a header row, the date column, one signed amount or a pair of
+ * mutually-exclusive out/in columns, and the wordiest text column as the
+ * description. Everything stays editable.
  */
-export function ProfileWizard({ accountId, account, accountCurrency, defaultName, uploadedFileId, stepsBefore = DEFAULT_STEPS_BEFORE, onCreated, onCancel }: ProfileWizardProps) {
-  const totalSteps = STEPS.length + stepsBefore
+function guessMapping(rows: string[][]): { hasHeader: boolean; mapping: Mapping; signMode: SignMode | null } {
+  const [first, ...rest] = rows
+  const looksLikeData = (row: string[] | undefined) => !!row?.some((cell) => isDate(cell) || isNumeric(cell))
+  const hasHeader = !!first && !looksLikeData(first) && looksLikeData(rest[0])
+  const data = hasHeader ? rest : rows
+  const columnCount = Math.max(0, ...rows.map((row) => row.length))
+  const share = (col: number, test: (raw: string | undefined) => boolean) => {
+    const filled = data.filter((row) => row[col]?.trim())
+    return filled.length === 0 ? 0 : filled.filter((row) => test(row[col])).length / filled.length
+  }
+
+  const mapping: Mapping = { ...EMPTY_MAPPING }
+  const columns = Array.from({ length: columnCount }, (_, i) => i)
+  mapping.date = columns.find((col) => share(col, isDate) >= 0.8) ?? null
+
+  const numeric = columns.filter((col) => col !== mapping.date && share(col, isNumeric) >= 0.8)
+  let signMode: SignMode | null = null
+  if (numeric.length >= 2) {
+    const [a, b] = numeric
+    const exclusive = data.every((row) => !(row[a]?.trim() && row[b]?.trim()))
+    if (exclusive) {
+      mapping.out = a
+      mapping.in = b
+    } else mapping.amount = a
+  } else if (numeric.length === 1) mapping.amount = numeric[0]
+  if (mapping.amount !== null) {
+    const col = mapping.amount
+    if (data.some((row) => (parseAmount(row[col]) ?? 0) < 0)) signMode = 'positive_is_income'
+  }
+
+  const used = new Set(Object.values(mapping).filter((v): v is number => v !== null))
+  const textColumns = columns.filter((col) => !used.has(col) && share(col, isNumeric) < 0.5)
+  const avgLength = (col: number) => data.reduce((sum, row) => sum + (row[col]?.trim().length ?? 0), 0) / Math.max(1, data.length)
+  mapping.description = textColumns.sort((x, y) => avgLength(y) - avgLength(x))[0] ?? null
+
+  return { hasHeader, mapping, signMode }
+}
+
+/**
+ * Teaches Frugal AI how to read one bank's CSV, on a single screen: the file's
+ * first rows with a "what's in this column?" picker over each column (pre-filled
+ * by guesses), the few settings that can't be seen in the data (sign
+ * convention, date format, currency), and a live preview of the resulting
+ * transactions with a checklist of anything still missing.
+ */
+export function ProfileWizard({ accountId, account, accountCurrency, defaultName, uploadedFileId, onCreated, onCancel }: ProfileWizardProps) {
   const { options: currencyOptions } = useCurrencies()
-  const [stepIndex, setStepIndex] = useState(0)
   const [rawRows, setRawRows] = useState<string[][] | null>(null)
   const [previewError, setPreviewError] = useState<string | null>(null)
 
-  const [hasHeader, setHasHeader] = useState<boolean | null>(null)
-  const [currencyMode, setCurrencyMode] = useState<'fixed' | 'column' | null>(null)
+  const [hasHeader, setHasHeader] = useState(false)
+  const [mapping, setMapping] = useState<Mapping>(EMPTY_MAPPING)
+  const [currencyMode, setCurrencyMode] = useState<'fixed' | 'column'>('fixed')
   const [fixedCurrency, setFixedCurrency] = useState(accountCurrency || 'USD')
-  const [currencyCol, setCurrencyCol] = useState<number | null>(null)
-  const [dateCol, setDateCol] = useState<number | null>(null)
   const [dateFormat, setDateFormat] = useState('yyyy-MM-dd')
   const [dateFormatChoice, setDateFormatChoice] = useState('yyyy-MM-dd')
-  const [dateDetected, setDateDetected] = useState(false)
-  const [descriptionCol, setDescriptionCol] = useState<number | null>(null)
-  const [amountColumns, setAmountColumns] = useState<1 | 2 | null>(null)
-  const [amountCol, setAmountCol] = useState<number | null>(null)
   const [signMode, setSignMode] = useState<SignMode | null>(null)
-  const [directionCol, setDirectionCol] = useState<number | null>(null)
   const [inValue, setInValue] = useState('')
   const [outValue, setOutValue] = useState('')
-  const [expenseCol, setExpenseCol] = useState<number | null>(null)
-  const [incomeCol, setIncomeCol] = useState<number | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const guessed = useRef(false)
 
   useEffect(() => {
     let cancelled = false
     apiClient
-      .post<PreviewRawRowsResult>('/import-profiles/preview-raw-rows', { uploadedFileId, delimiter: DELIMITER, hasHeader: false, rowLimit: PREVIEW_ROW_COUNT })
+      .post<PreviewRawRowsResult>('/import-profiles/preview-raw-rows', { uploadedFileId, delimiter: DELIMITER, hasHeader: false, rowLimit: SAMPLE_ROW_COUNT })
       .then((result) => {
         if (cancelled) return
         setRawRows(result.sampleRows)
         setPreviewError(null)
       })
       .catch((err) => {
-        if (!cancelled) setPreviewError(err instanceof Error ? err.message : 'Failed to preview file')
+        if (!cancelled) setPreviewError(err instanceof Error ? err.message : 'We couldn’t read this file.')
       })
     return () => {
       cancelled = true
     }
   }, [uploadedFileId])
 
+  // Apply the guesses once, when the sample arrives.
+  useEffect(() => {
+    if (!rawRows || guessed.current) return
+    guessed.current = true
+    const guess = guessMapping(rawRows)
+    setHasHeader(guess.hasHeader)
+    setMapping(guess.mapping)
+    setSignMode(guess.signMode)
+  }, [rawRows])
+
   const headerRow = hasHeader && rawRows ? (rawRows[0] ?? []) : null
   const dataRows = useMemo(() => (rawRows ? (hasHeader ? rawRows.slice(1) : rawRows) : []), [rawRows, hasHeader])
   const columnCount = rawRows ? Math.max(0, ...rawRows.map((row) => row.length)) : 0
   const columnName = (index: number) => headerRow?.[index]?.trim() || `Column ${index + 1}`
-  const columnOptions = Array.from({ length: columnCount }, (_, index) => ({ value: index, label: columnName(index) }))
 
-  const step: StepKey = STEPS[stepIndex]
+  const amountMode: 'single' | 'dual' | null = mapping.out !== null || mapping.in !== null ? 'dual' : mapping.amount !== null ? 'single' : null
 
-  // ── Date detection: suggest a format whenever the date column changes ──
-  const dateSample = dateCol !== null ? dataRows.find((row) => row[dateCol]?.trim())?.[dateCol] : undefined
+  /** Puts `field` on `column` (clearing whatever else was there); null clears the column. */
+  function assign(column: number, field: Field | null) {
+    setMapping((current) => {
+      const next = { ...current }
+      for (const key of Object.keys(next) as Field[]) if (next[key] === column) next[key] = null
+      if (field) {
+        next[field] = column
+        // A single amount and an out/in pair are alternatives.
+        if (field === 'amount') next.out = next.in = null
+        if (field === 'out' || field === 'in') next.amount = null
+      }
+      return next
+    })
+  }
+  const fieldOf = (column: number) => (Object.keys(mapping) as Field[]).find((key) => mapping[key] === column) ?? null
+
+  const columnFieldOptions = (): { value: string; label: string }[] => {
+    const fields: Field[] = ['date', 'description', 'amount', 'out', 'in']
+    if (currencyMode === 'column') fields.push('currency')
+    if (signMode === 'directional') fields.push('direction')
+    return [{ value: '', label: 'Don’t import' }, ...fields.map((field) => ({ value: field, label: FIELD_LABELS[field] }))]
+  }
+
+  // ── Date format: detect whenever the date column changes ──
+  const dateSample = mapping.date !== null ? dataRows.find((row) => row[mapping.date!]?.trim())?.[mapping.date] : undefined
   useEffect(() => {
     if (!dateSample) return
     const detected = detectDateFormat(dateSample)
-    setDateDetected(!!detected)
     if (detected) {
       setDateFormat(detected)
       setDateFormatChoice(detected)
@@ -126,10 +210,10 @@ export function ProfileWizard({ accountId, account, accountCurrency, defaultName
   }, [dateSample])
   const parsedDateSample = dateSample ? previewParsedDate(dateSample, dateFormat) : null
 
-  // ── Direction values: suggest IN/OUT from what's actually in the column ──
+  // ── Direction values: suggest IN/OUT from the column's actual values ──
   const directionValues = useMemo(
-    () => (directionCol === null ? [] : [...new Set(dataRows.map((row) => row[directionCol]?.trim()).filter((v): v is string => !!v))]),
-    [dataRows, directionCol],
+    () => (mapping.direction === null ? [] : [...new Set(dataRows.map((row) => row[mapping.direction!]?.trim()).filter((v): v is string => !!v))]),
+    [dataRows, mapping.direction],
   )
   useEffect(() => {
     const guess = guessDirectionValues(directionValues)
@@ -137,115 +221,99 @@ export function ProfileWizard({ accountId, account, accountCurrency, defaultName
     setOutValue(guess?.outValue ?? '')
   }, [directionValues])
 
-  // ── Which column, if any, the current question is waiting for ──
-  let pickTarget: { label: string; pick: (index: number) => void } | null = null
-  if (step === 'currency' && currencyMode === 'column') pickTarget = { label: 'Currency', pick: setCurrencyCol }
-  else if (step === 'date') pickTarget = { label: 'Date', pick: setDateCol }
-  else if (step === 'description') pickTarget = { label: 'Description', pick: setDescriptionCol }
-  else if (step === 'amounts' && amountColumns === 1) {
-    if (amountCol === null) pickTarget = { label: 'Amount', pick: setAmountCol }
-    else if (signMode === 'directional' && directionCol === null) pickTarget = { label: 'Direction', pick: setDirectionCol }
-  } else if (step === 'amounts' && amountColumns === 2) {
-    pickTarget = expenseCol === null ? { label: 'Money out', pick: setExpenseCol } : incomeCol === null ? { label: 'Money in', pick: setIncomeCol } : null
-  }
-
-  const assignments: ColumnAssignment[] = []
-  if (currencyMode === 'column' && currencyCol !== null) assignments.push({ column: currencyCol, label: 'Currency' })
-  if (dateCol !== null) assignments.push({ column: dateCol, label: 'Date' })
-  if (descriptionCol !== null) assignments.push({ column: descriptionCol, label: 'Description' })
-  if (amountColumns === 1 && amountCol !== null) assignments.push({ column: amountCol, label: 'Amount' })
-  if (amountColumns === 1 && signMode === 'directional' && directionCol !== null) assignments.push({ column: directionCol, label: 'Direction' })
-  if (amountColumns === 2 && expenseCol !== null) assignments.push({ column: expenseCol, label: 'Money out' })
-  if (amountColumns === 2 && incomeCol !== null) assignments.push({ column: incomeCol, label: 'Money in' })
-
-  // ── Signed-amount preview for the first rows, so a wrong sign choice is obvious ──
+  // ── Signed amounts for the preview ──
   function signedAmount(row: string[]): number | null {
-    if (amountColumns === 1 && amountCol !== null && signMode) {
-      const value = parseAmount(row[amountCol])
+    if (amountMode === 'single' && mapping.amount !== null && signMode) {
+      const value = parseAmount(row[mapping.amount])
       if (value === null) return null
       if (signMode === 'positive_is_expense') return -value
       if (signMode === 'positive_is_income') return value
-      if (directionCol === null) return null
-      const direction = row[directionCol]?.trim()
+      if (mapping.direction === null) return null
+      const direction = row[mapping.direction]?.trim()
       if (direction === inValue) return Math.abs(value)
       if (direction === outValue) return -Math.abs(value)
       return null
     }
-    if (amountColumns === 2 && expenseCol !== null && incomeCol !== null) {
-      const expense = parseAmount(row[expenseCol])
-      const income = parseAmount(row[incomeCol])
+    if (amountMode === 'dual' && mapping.out !== null && mapping.in !== null) {
+      const expense = parseAmount(row[mapping.out])
+      const income = parseAmount(row[mapping.in])
       if (expense !== null && expense !== 0) return -Math.abs(expense)
       if (income !== null) return Math.abs(income)
       return null
     }
     return null
   }
-  const amountPreviewReady =
-    (amountColumns === 1 && amountCol !== null && !!signMode && (signMode !== 'directional' || (directionCol !== null && !!inValue && !!outValue))) ||
-    (amountColumns === 2 && expenseCol !== null && incomeCol !== null)
   const previewCurrency = (row: string[]) =>
-    currencyMode === 'column' && currencyCol !== null ? (row[currencyCol]?.trim().toUpperCase() || fixedCurrency) : fixedCurrency
+    currencyMode === 'column' && mapping.currency !== null ? row[mapping.currency]?.trim().toUpperCase() || fixedCurrency : fixedCurrency
 
-  // The first rows rendered exactly as they'll appear on the Transaction page.
-  // Category is chosen after import, so they read "Uncategorized" for now.
+  // ── What's still missing ──
+  const checks: { label: string; ok: boolean }[] = [
+    { label: 'Date column', ok: mapping.date !== null && !!parsedDateSample },
+    { label: 'Description column', ok: mapping.description !== null },
+    {
+      label: amountMode === 'dual' ? 'Money out and money in columns' : 'Amount column',
+      ok: amountMode === 'single' || (amountMode === 'dual' && mapping.out !== null && mapping.in !== null),
+    },
+  ]
+  if (amountMode === 'single')
+    checks.push({
+      label: 'How spending is shown',
+      ok: !!signMode && (signMode !== 'directional' || (mapping.direction !== null && !!inValue.trim() && !!outValue.trim() && inValue.trim() !== outValue.trim())),
+    })
+  if (currencyMode === 'column') checks.push({ label: 'Currency column', ok: mapping.currency !== null })
+  const ready = checks.every((check) => check.ok)
+
   const previewTransactions: DisplayRow[] = []
   let skippedPreviewRows = 0
-  for (const row of dataRows.slice(0, 3)) {
-    const amount = signedAmount(row)
-    const date = dateCol !== null && row[dateCol] ? previewParsedDate(row[dateCol], dateFormat) : null
-    if (amount === null || !date) {
-      skippedPreviewRows += 1
-      continue
+  if (ready) {
+    for (const row of dataRows.slice(0, 4)) {
+      const amount = signedAmount(row)
+      const date = mapping.date !== null && row[mapping.date] ? previewParsedDate(row[mapping.date], dateFormat) : null
+      if (amount === null || !date) {
+        skippedPreviewRows += 1
+        continue
+      }
+      previewTransactions.push({
+        kind: 'plain',
+        date,
+        amount,
+        currencyCode: previewCurrency(row),
+        description: (mapping.description !== null && row[mapping.description]?.trim()) || '',
+        categoryId: null,
+        accountIds: [accountId],
+        anchorAccountId: accountId,
+        sourceTransactionIds: [],
+        reconciliationGroupId: null,
+        monthSplitId: null,
+        convertedValue: null,
+        rateSource: 'auto',
+      })
     }
-    previewTransactions.push({
-      kind: 'plain',
-      date,
-      amount,
-      currencyCode: previewCurrency(row),
-      description: (descriptionCol !== null && row[descriptionCol]?.trim()) || '',
-      categoryId: null,
-      accountIds: [accountId],
-      anchorAccountId: accountId,
-      sourceTransactionIds: [],
-      reconciliationGroupId: null,
-      monthSplitId: null,
-      convertedValue: null,
-      rateSource: 'auto',
-    })
-  }
-
-  const canContinue: Record<StepKey, boolean> = {
-    header: hasHeader !== null && !!rawRows,
-    currency: currencyMode === 'fixed' || (currencyMode === 'column' && currencyCol !== null),
-    date: dateCol !== null && !!parsedDateSample,
-    description: descriptionCol !== null,
-    amounts: amountPreviewReady && (signMode !== 'directional' || inValue.trim() !== outValue.trim()),
-    save: true,
   }
 
   function toRef(index: number): ColumnRef {
     if (!hasHeader) return { type: 'index', value: index }
     const header = headerRow?.[index]?.trim()
-    if (!header) throw new Error(`${columnName(index)} has no name in the header row, so it can't be matched in future files`)
+    if (!header) throw new Error(`${columnName(index)} has no name in the header row, so it can’t be matched in future files. Turn off “First row has column names” or pick another column.`)
     return { type: 'name', value: header }
   }
 
   async function handleSave() {
     setError(null)
     try {
-      if (dateCol === null || descriptionCol === null || hasHeader === null) throw new Error('Some steps are unanswered')
+      if (!ready || mapping.date === null || mapping.description === null) throw new Error('Finish the items in the checklist first.')
       let amount: AmountMapping
-      if (amountColumns === 2 && expenseCol !== null && incomeCol !== null) {
-        amount = { mode: 'dual', expenseColumn: toRef(expenseCol), incomeColumn: toRef(incomeCol) }
-      } else if (amountColumns === 1 && amountCol !== null && signMode === 'directional' && directionCol !== null) {
-        amount = { mode: 'directional', amountColumn: toRef(amountCol), directionColumn: toRef(directionCol), inValue: inValue.trim(), outValue: outValue.trim() }
-      } else if (amountColumns === 1 && amountCol !== null && signMode && signMode !== 'directional') {
-        amount = { mode: 'single', column: toRef(amountCol), signConvention: signMode }
+      if (amountMode === 'dual' && mapping.out !== null && mapping.in !== null) {
+        amount = { mode: 'dual', expenseColumn: toRef(mapping.out), incomeColumn: toRef(mapping.in) }
+      } else if (mapping.amount !== null && signMode === 'directional' && mapping.direction !== null) {
+        amount = { mode: 'directional', amountColumn: toRef(mapping.amount), directionColumn: toRef(mapping.direction), inValue: inValue.trim(), outValue: outValue.trim() }
+      } else if (mapping.amount !== null && signMode && signMode !== 'directional') {
+        amount = { mode: 'single', column: toRef(mapping.amount), signConvention: signMode }
       } else {
-        throw new Error('Finish the amounts step')
+        throw new Error('Choose the amount column and how spending is shown.')
       }
       const currency: CurrencyMapping =
-        currencyMode === 'column' && currencyCol !== null ? { mode: 'column', column: toRef(currencyCol) } : { mode: 'fixed', code: fixedCurrency }
+        currencyMode === 'column' && mapping.currency !== null ? { mode: 'column', column: toRef(mapping.currency) } : { mode: 'fixed', code: fixedCurrency }
 
       setSubmitting(true)
       await onCreated({
@@ -255,101 +323,133 @@ export function ProfileWizard({ accountId, account, accountCurrency, defaultName
         hasHeader,
         delimiter: DELIMITER,
         dateFormat,
-        columnMapping: { date: toRef(dateCol), description: toRef(descriptionCol), amount, currency },
+        columnMapping: { date: toRef(mapping.date), description: toRef(mapping.description), amount, currency },
       })
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to save import profile')
+      setError(err instanceof Error ? err.message : 'We couldn’t save this profile. Try again.')
     } finally {
       setSubmitting(false)
     }
   }
 
-  /** A column assigned to one field isn't offered (or clickable) for any other. */
-  const isTakenByOther = (column: number, field: string) => assignments.some((a) => a.column === column && a.label !== field)
-
-  function columnSelect(field: string, value: number | null, onChange: (index: number) => void) {
+  if (previewError) {
     return (
-      <FieldSelect
-        value={value === null ? '' : String(value)}
-        placeholder="Choose a column"
-        searchable={false}
-        options={columnOptions
-          .filter((option) => !isTakenByOther(option.value, field))
-          .map((option) => ({ value: String(option.value), label: option.label }))}
-        onChange={(column) => onChange(Number(column))}
-      />
+      <div className="stack">
+        <Alert variant="error">{previewError}</Alert>
+        <div className="wizard-nav">
+          <Button onClick={onCancel}>Back</Button>
+        </div>
+      </div>
     )
   }
 
-  function choice<T>(current: T | null, value: T, set: (value: T) => void, title: string, detail?: string) {
+  if (!rawRows) {
     return (
-      <button type="button" className={`wizard-choice${current === value ? ' is-selected' : ''}`} aria-pressed={current === value} onClick={() => set(value)}>
-        <span className="wizard-choice-title">{title}</span>
-        {detail && <span className="wizard-choice-detail">{detail}</span>}
-      </button>
+      <Card aria-busy="true">
+        <div className="stack">
+          <Skeleton width="12rem" />
+          <Skeleton shape="block" height={180} />
+        </div>
+      </Card>
     )
   }
 
-  const questions: Record<StepKey, { title: string; hint?: string; body: ReactNode }> = {
-    header: {
-      title: 'Does the first row have column names?',
-      hint: 'For example "Date", "Description", "Amount".',
-      body: (
-        <>
-          <div className="wizard-choices">
-            {choice(hasHeader, true, setHasHeader, 'Yes', 'The first row is a header')}
-            {choice(hasHeader, false, setHasHeader, 'No', 'The first row is already a transaction')}
-          </div>
-        </>
-      ),
-    },
-    currency: {
-      title: 'How many currencies are in this file?',
-      body: (
-        <>
-          <div className="wizard-choices">
-            {choice(currencyMode, 'fixed', setCurrencyMode, 'One currency', 'Every transaction is in the same currency')}
-            {choice(currencyMode, 'column', setCurrencyMode, 'More than one', 'A column says each row’s currency (e.g. Wise, Revolut)')}
-          </div>
-          {currencyMode === 'fixed' && (
-            <label className="wizard-inline-field">
-              Which currency?
-              <FieldSelect value={fixedCurrency} options={currencyOptions} onChange={setFixedCurrency} />
-            </label>
-          )}
-          {currencyMode === 'column' && (
-            <label className="wizard-inline-field">
-              Which column has the currency?
-              {columnSelect('Currency', currencyCol, setCurrencyCol)}
-            </label>
-          )}
-        </>
-      ),
-    },
-    date: {
-      title: 'Which column has the date?',
-      hint: 'Pick it below or click the column in the preview.',
-      body: (
-        <>
-          <label className="wizard-inline-field">
-            Date column
-            {columnSelect('Date', dateCol, setDateCol)}
+  return (
+    <div className="mapper">
+      <Card
+        title="Match the columns"
+        description="Tell us what each column holds. We’ve filled in our best guesses; change any that are wrong."
+        flush
+      >
+        <div className="mapper-options">
+          <label className="checkbox-field">
+            <input type="checkbox" checked={hasHeader} onChange={(e) => setHasHeader(e.target.checked)} />
+            First row has column names
           </label>
-          {dateSample && (
-            <>
-              <p className={`wizard-check${parsedDateSample ? '' : ' is-error'}`}>
-                {parsedDateSample
-                  ? `${dateDetected ? 'Detected format' : 'Format'}: “${dateSample}” reads as ${formatIsoForDisplay(parsedDateSample)}.`
-                  : `“${dateSample}” doesn’t match this format — choose the right one below.`}
-              </p>
-              <label className="wizard-inline-field">
+        </div>
+        <div className="mapper-table-scroll">
+          <table className="mapper-table">
+            <thead>
+              <tr>
+                {Array.from({ length: columnCount }, (_, column) => {
+                  const field = fieldOf(column)
+                  return (
+                    <th key={column} scope="col" className={field ? 'is-mapped' : undefined}>
+                      <FieldSelect
+                        value={field ?? ''}
+                        placeholder="Don’t import"
+                        searchable={false}
+                        aria-label={`What ${columnName(column)} holds`}
+                        options={columnFieldOptions()}
+                        onChange={(value) => assign(column, (value || null) as Field | null)}
+                      />
+                      <span className="mapper-column-name">{columnName(column)}</span>
+                    </th>
+                  )
+                })}
+              </tr>
+            </thead>
+            <tbody>
+              {dataRows.slice(0, TABLE_ROW_COUNT).map((row, rowIndex) => (
+                <tr key={rowIndex}>
+                  {Array.from({ length: columnCount }, (_, column) => (
+                    <td key={column} className={fieldOf(column) ? 'is-mapped' : undefined}>
+                      {row[column] ?? ''}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+
+      <div className="mapper-grid">
+        <Card title="Details" description="Things the columns alone can’t tell us.">
+          <div className="form-stack">
+            {amountMode === 'single' && (
+              <div className="field-group">
+                <span className="field-label">How is spending shown in the amount column?</span>
+                <SegmentedControl<SignMode>
+                  className="mapper-segmented"
+                  ariaLabel="How spending is shown"
+                  value={signMode ?? ('' as SignMode)}
+                  options={[
+                    { value: 'positive_is_income', label: 'As negative' },
+                    { value: 'positive_is_expense', label: 'As positive' },
+                    { value: 'directional', label: 'Another column' },
+                  ]}
+                  onChange={(mode) => {
+                    setSignMode(mode)
+                    if (mode !== 'directional' && mapping.direction !== null) assign(mapping.direction, null)
+                  }}
+                />
+                {signMode === 'directional' && (
+                  <p className="field-hint">
+                    {mapping.direction === null ? 'Pick the column that says in or out (set it to “In / out” above).' : 'Which values mean money in and money out?'}
+                  </p>
+                )}
+              </div>
+            )}
+            {amountMode === 'single' && signMode === 'directional' && mapping.direction !== null && (
+              <div className="field-row">
+                <label>
+                  Money in value
+                  <SuggestInput value={inValue} onChange={setInValue} suggestions={directionValues} placeholder="e.g. IN" />
+                </label>
+                <label>
+                  Money out value
+                  <SuggestInput value={outValue} onChange={setOutValue} suggestions={directionValues} placeholder="e.g. OUT" />
+                </label>
+              </div>
+            )}
+
+            <div className="field-row">
+              <label>
                 Date format
                 <FieldSelect
                   value={dateFormatChoice}
-                  options={[
-                    ...DATE_FORMAT_PRESETS.map((preset) => ({ value: preset.value, label: preset.label })),
-                    { value: CUSTOM_DATE_FORMAT, label: 'Custom…' },
-                  ]}
+                  options={[...DATE_FORMAT_PRESETS.map((preset) => ({ value: preset.value, label: preset.label })), { value: CUSTOM_DATE_FORMAT, label: 'Custom…' }]}
                   onChange={(choice) => {
                     setDateFormatChoice(choice)
                     if (choice !== CUSTOM_DATE_FORMAT) setDateFormat(choice)
@@ -357,188 +457,81 @@ export function ProfileWizard({ accountId, account, accountCurrency, defaultName
                 />
               </label>
               {dateFormatChoice === CUSTOM_DATE_FORMAT && (
-                <input type="text" value={dateFormat} onChange={(e) => setDateFormat(e.target.value)} placeholder="e.g. yyyy-MM-dd" aria-label="Custom date format" />
+                <label>
+                  Custom format
+                  <input type="text" value={dateFormat} onChange={(e) => setDateFormat(e.target.value)} placeholder="e.g. yyyy-MM-dd" />
+                </label>
               )}
-            </>
-          )}
-        </>
-      ),
-    },
-    description: {
-      title: 'Which column describes the transaction?',
-      hint: 'Usually the merchant or payee name.',
-      body: (
-        <label className="wizard-inline-field">
-          Description column
-          {columnSelect('Description', descriptionCol, setDescriptionCol)}
-        </label>
-      ),
-    },
-    amounts: {
-      title: 'How many columns hold the amounts?',
-      body: (
-        <>
-          <div className="wizard-choices">
-            {choice(amountColumns, 1 as const, setAmountColumns, 'One column', 'Money in and out share a column')}
-            {choice(amountColumns, 2 as const, setAmountColumns, 'Two columns', 'Separate columns for money out and money in')}
-          </div>
-
-          {amountColumns === 1 && (
-            <>
-              <label className="wizard-inline-field">
-                Which column has the amounts?
-                {columnSelect('Amount', amountCol, setAmountCol)}
-              </label>
-              {amountCol !== null && (
-                <>
-                  <p className="wizard-subquestion">How do you tell money in from money out?</p>
-                  <div className="wizard-choices wizard-choices--three">
-                    {choice(signMode, 'positive_is_expense' as SignMode, setSignMode, 'Positive is expense', 'Spending shows as a positive number')}
-                    {choice(signMode, 'positive_is_income' as SignMode, setSignMode, 'Positive is income', 'Spending shows as a negative number')}
-                    {choice(signMode, 'directional' as SignMode, setSignMode, 'Another column says', 'Like Wise: a column reads IN or OUT')}
-                  </div>
-                </>
-              )}
-              {signMode === 'directional' && amountCol !== null && (
-                <div className="wizard-fields">
-                  <label className="wizard-inline-field">
-                    Which column says in or out?
-                    {columnSelect('Direction', directionCol, setDirectionCol)}
-                  </label>
-                  {directionCol !== null && (
-                    <div className="wizard-field-row">
-                      <label className="wizard-inline-field">
-                        Value for money in
-                        <SuggestInput value={inValue} onChange={setInValue} suggestions={directionValues} placeholder="e.g. IN" />
-                      </label>
-                      <label className="wizard-inline-field">
-                        Value for money out
-                        <SuggestInput value={outValue} onChange={setOutValue} suggestions={directionValues} placeholder="e.g. OUT" />
-                      </label>
-                    </div>
-                  )}
-                </div>
-              )}
-            </>
-          )}
-
-          {amountColumns === 2 && (
-            <div className="wizard-field-row">
-              <label className="wizard-inline-field">
-                Money out (expenses) column
-                {columnSelect('Money out', expenseCol, setExpenseCol)}
-              </label>
-              <label className="wizard-inline-field">
-                Money in (income) column
-                {columnSelect('Money in', incomeCol, setIncomeCol)}
-              </label>
             </div>
-          )}
+            {dateSample && (
+              <p className={`field-hint${parsedDateSample ? '' : ' is-error'}`}>
+                {parsedDateSample ? `“${dateSample}” reads as ${formatIsoForDisplay(parsedDateSample)}.` : `“${dateSample}” doesn’t match this format.`}
+              </p>
+            )}
 
-          {amountPreviewReady && (
-            <div className="wizard-txn-preview">
-              <p className="wizard-subquestion">How your transactions will look</p>
+            <div className="field-group">
+              <span className="field-label">Currency</span>
+              <SegmentedControl<'fixed' | 'column'>
+                className="mapper-segmented"
+                ariaLabel="Currency"
+                value={currencyMode}
+                options={[
+                  { value: 'fixed', label: 'One for the whole file' },
+                  { value: 'column', label: 'From a column' },
+                ]}
+                onChange={(mode) => {
+                  setCurrencyMode(mode)
+                  if (mode === 'fixed' && mapping.currency !== null) assign(mapping.currency, null)
+                }}
+              />
+            </div>
+            {currencyMode === 'fixed' ? (
+              <FieldSelect value={fixedCurrency} options={currencyOptions} onChange={setFixedCurrency} aria-label="File currency" />
+            ) : (
+              <p className="field-hint">Set the column with each row’s currency code to “Currency” above (for example Wise or Revolut exports).</p>
+            )}
+          </div>
+        </Card>
+
+        <Card title="Preview" description="The first transactions, as they’ll be imported.">
+          {ready ? (
+            <>
               <ul className="txn-list" aria-label="Preview of the first transactions">
                 {previewTransactions.map((row, index) => (
                   <TransactionRow key={index} row={row} categories={[]} accounts={account ? [account] : []} />
                 ))}
               </ul>
               {skippedPreviewRows > 0 && (
-                <p className="wizard-hint">
-                  {skippedPreviewRows} of the first rows {skippedPreviewRows === 1 ? 'has' : 'have'} no amount and will be skipped.
+                <p className="field-hint">
+                  {skippedPreviewRows} of the first rows {skippedPreviewRows === 1 ? 'has' : 'have'} no amount or date and will be skipped.
                 </p>
               )}
-            </div>
+            </>
+          ) : (
+            <ul className="checklist">
+              {checks.map((check) => (
+                <li key={check.label} className={check.ok ? 'is-done' : undefined}>
+                  <span className="checklist-mark" aria-hidden="true">
+                    {check.ok && <CheckIcon />}
+                  </span>
+                  {check.label}
+                  <span className="visually-hidden">{check.ok ? ' (done)' : ' (to do)'}</span>
+                </li>
+              ))}
+            </ul>
           )}
-        </>
-      ),
-    },
-    save: {
-      title: 'Does this look right?',
-      hint: 'These settings are reused every time you import a file into this account.',
-      body: (
-        <>
-          <dl className="wizard-summary">
-            <dt>Header row</dt>
-            <dd>{hasHeader ? 'Yes' : 'No'}</dd>
-            <dt>Currency</dt>
-            <dd>{currencyMode === 'column' && currencyCol !== null ? `From “${columnName(currencyCol)}”` : fixedCurrency}</dd>
-            <dt>Date</dt>
-            <dd>{dateCol !== null ? `“${columnName(dateCol)}” as ${dateFormat}` : '—'}</dd>
-            <dt>Description</dt>
-            <dd>{descriptionCol !== null ? `“${columnName(descriptionCol)}”` : '—'}</dd>
-            <dt>Amounts</dt>
-            <dd>
-              {amountColumns === 2 && expenseCol !== null && incomeCol !== null
-                ? `Out: “${columnName(expenseCol)}”, in: “${columnName(incomeCol)}”`
-                : amountCol !== null
-                  ? `“${columnName(amountCol)}”, ${
-                      signMode === 'positive_is_expense'
-                        ? 'positive is expense'
-                        : signMode === 'positive_is_income'
-                          ? 'positive is income'
-                          : directionCol !== null
-                            ? `“${columnName(directionCol)}” says ${inValue} / ${outValue}`
-                            : ''
-                    }`
-                  : '—'}
-            </dd>
-          </dl>
-        </>
-      ),
-    },
-  }
-
-  const question = questions[step]
-  const isLast = stepIndex === STEPS.length - 1
-
-  return (
-    <div className="profile-wizard">
-      <div className="wizard-progress">
-        <span>
-          Step {stepIndex + stepsBefore + 1} of {totalSteps}
-        </span>
-        <div className="wizard-progress-bar" aria-hidden="true">
-          <span style={{ width: `${((stepIndex + stepsBefore + 1) / totalSteps) * 100}%` }} />
-        </div>
+        </Card>
       </div>
-
-      {previewError && <Alert variant="error">{previewError}</Alert>}
-      {rawRows ? (
-        <CsvPreview
-          rows={rawRows}
-          hasHeader={!!hasHeader}
-          columnCount={columnCount}
-          assignments={assignments}
-          pickLabel={pickTarget?.label ?? null}
-          onPickColumn={pickTarget ? pickTarget.pick : undefined}
-          canPickColumn={(column) => !pickTarget || !isTakenByOther(column, pickTarget.label)}
-        />
-      ) : (
-        !previewError && <p className="wizard-hint">Reading your file…</p>
-      )}
-
-      <section className="wizard-question" aria-live="polite">
-        <h2>{question.title}</h2>
-        {question.hint && <p className="wizard-hint">{question.hint}</p>}
-        {question.body}
-      </section>
 
       {error && <Alert variant="error">{error}</Alert>}
 
       <div className="wizard-nav">
-        <Button variant="secondary" onClick={stepIndex === 0 ? onCancel : () => setStepIndex(stepIndex - 1)}>
-          {stepIndex === 0 ? 'Cancel' : 'Back'}
+        <Button variant="secondary" onClick={onCancel}>
+          Back
         </Button>
-        {isLast ? (
-          <Button variant="primary" onClick={handleSave} loading={submitting} disabled={!canContinue.save}>
-            Save profile
-          </Button>
-        ) : (
-          <Button variant="primary" onClick={() => setStepIndex(stepIndex + 1)} disabled={!canContinue[step]}>
-            Next
-          </Button>
-        )}
+        <Button variant="primary" onClick={handleSave} loading={submitting} disabled={!ready}>
+          Save and continue
+        </Button>
       </div>
     </div>
   )

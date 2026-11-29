@@ -16,6 +16,7 @@ import { Button } from '../../components/Button'
 import { PageHeader } from '../../components/PageHeader'
 import { Page } from '../../components/Page'
 import { LoadingState } from '../../components/Spinner'
+import { Stepper } from '../../components/Stepper'
 
 /** rowIndex → category suggested from an earlier transaction with the same name. */
 function suggestedChoices(parseResult: ParseWithProfileResult): Record<number, string | null> {
@@ -45,18 +46,17 @@ interface UploadedFile {
 type Step =
   | { name: 'upload' }
   | ({ name: 'choose-account' } & UploadedFile)
-  | ({ name: 'needs-profile'; accountId: string } & UploadedFile)
   | ({ name: 'build-profile'; accountId: string } & UploadedFile)
   | { name: 'categorize'; accountId: string; parseResult: ParseWithProfileResult }
   | { name: 'review'; accountId: string; parseResult: ParseWithProfileResult; choices: Record<number, string | null> }
 
-const TITLES: Record<Step['name'], string> = {
-  upload: 'Import transactions',
-  'choose-account': 'Which account is this CSV for?',
-  'needs-profile': 'This account needs a CSV profile',
-  'build-profile': 'Set up CSV profile',
-  categorize: 'Import transactions',
-  review: 'Review import',
+const STEP_LABELS = ['Upload', 'Account', 'Columns', 'Categorize', 'Review']
+const STEP_INDEX: Record<Step['name'], number> = {
+  upload: 0,
+  'choose-account': 1,
+  'build-profile': 2,
+  categorize: 3,
+  review: 4,
 }
 
 /**
@@ -91,7 +91,7 @@ export function ImportWizardPage() {
     setError(null)
     try {
       const parseResult = await apiClient.post<ParseWithProfileResult>('/import-runs/parse', { uploadedFileId, importProfileId })
-      setSkippedNote(parseResult.skippedDuplicateCount > 0 ? `Skipped ${parseResult.skippedDuplicateCount} likely duplicates` : null)
+      setSkippedNote(parseResult.skippedDuplicateCount > 0 ? `Skipped ${parseResult.skippedDuplicateCount} rows that are already in your transactions.` : null)
       // Rows whose name matches an earlier categorized transaction arrive with
       // that category; the deck only asks about the rest, then everything is reviewed.
       if (parseResult.rows.length > 0 && parseResult.rows.every((row) => row.suggestedCategoryId)) {
@@ -108,9 +108,8 @@ export function ImportWizardPage() {
   async function continueWithAccount(accountId: string, file: UploadedFile) {
     const profile = profileFor(accountId)
     if (profile) await parseWithProfile(accountId, file.uploadedFileId, profile.id)
-    // Opened via "Add CSV profile" means they've already said yes — go straight to the wizard.
-    else if (accountId === setupAccountId) setStep({ name: 'build-profile', accountId, uploadedFileId: file.uploadedFileId, fileName: file.fileName })
-    else setStep({ name: 'needs-profile', accountId, uploadedFileId: file.uploadedFileId, fileName: file.fileName })
+    // First import into this account: match the file's columns (the Columns step explains why).
+    else setStep({ name: 'build-profile', accountId, uploadedFileId: file.uploadedFileId, fileName: file.fileName })
   }
 
   async function handleFileSelected(file: File) {
@@ -168,20 +167,32 @@ export function ImportWizardPage() {
   const returnAccountId = setupAccountId ?? uploadedHandoff?.accountId ?? null
   const autoCount = step.name === 'categorize' ? step.parseResult.rows.filter((row) => row.suggestedCategoryId).length : 0
 
+  function stepDescription(): string {
+    switch (step.name) {
+      case 'upload':
+        return setupAccountId
+          ? `Upload any CSV export from ${accountOf(setupAccountId)?.name ?? 'this account'}’s bank. You’ll match its columns once; future imports reuse it.`
+          : 'Upload a CSV or Excel export from your bank.'
+      case 'choose-account':
+        return `Which account are the transactions in ${step.fileName} from?`
+      case 'build-profile':
+        return `First import into ${accountOf(step.accountId)?.name ?? 'this account'}: match ${step.fileName}’s columns once, and future imports from this bank are automatic.`
+      case 'categorize':
+        return 'Pick a category for each new transaction, or skip and do it later.'
+      case 'review':
+        return 'Check the categories, then import.'
+    }
+  }
+
   return (
-    <Page width={step.name === 'build-profile' || step.name === 'review' ? 'default' : 'narrow'}>
+    <Page className="import-page" width={step.name === 'build-profile' || step.name === 'review' ? 'default' : 'narrow'}>
       <PageHeader
-        title={step.name === 'upload' && setupAccountId ? 'Set up CSV profile' : TITLES[step.name]}
-        description={
-          step.name === 'upload'
-            ? setupAccountId
-              ? `Upload a CSV from ${accountOf(setupAccountId)?.name ?? 'this account'}’s bank. A few quick questions set up how to read it.`
-              : 'Upload a bank export, then choose which account it belongs to.'
-            : undefined
-        }
+        title={setupAccountId ? `Set up imports for ${accountOf(setupAccountId)?.name ?? 'this account'}` : 'Import transactions'}
+        description={stepDescription()}
         backTo={returnAccountId ? `/accounts?selected=${returnAccountId}` : '/accounts'}
         backAlways
       />
+      <Stepper steps={STEP_LABELS} current={STEP_INDEX[step.name]} aria-label="Import progress" />
       {error && <Alert variant="error">{error}</Alert>}
       {commitWarning && (
         <Alert variant="error">
@@ -223,24 +234,6 @@ export function ImportWizardPage() {
         />
       )}
 
-      {step.name === 'needs-profile' && (
-        <section className="wizard-question">
-          <h2>{accountOf(step.accountId)?.name ?? 'This account'} doesn’t have a CSV profile yet</h2>
-          <p className="wizard-hint">
-            A profile tells Frugal AI how to read this bank’s files — which column is the date, the description and the amount. It takes a few quick questions,
-            using the file you just uploaded, and is reused for every future import into this account.
-          </p>
-          <div className="wizard-nav">
-            <Button variant="secondary" onClick={() => setStep({ name: 'choose-account', uploadedFileId: step.uploadedFileId, fileName: step.fileName })}>
-              Choose a different account
-            </Button>
-            <Button variant="primary" onClick={() => setStep({ ...step, name: 'build-profile' })}>
-              Add CSV profile
-            </Button>
-          </div>
-        </section>
-      )}
-
       {step.name === 'build-profile' && (
         <ProfileWizard
           accountId={step.accountId}
@@ -248,7 +241,6 @@ export function ImportWizardPage() {
           accountCurrency={accountOf(step.accountId)?.currencyCode ?? 'USD'}
           defaultName={`${accountOf(step.accountId)?.name ?? 'Bank'} CSV`}
           uploadedFileId={step.uploadedFileId}
-          stepsBefore={setupAccountId ? 1 : 2}
           onCreated={(input) => handleCreateProfile(step.accountId, step.uploadedFileId, input)}
           onCancel={() =>
             setupAccountId ? setStep({ name: 'upload' }) : setStep({ name: 'choose-account', uploadedFileId: step.uploadedFileId, fileName: step.fileName })
@@ -261,8 +253,8 @@ export function ImportWizardPage() {
           {skippedNote && <p className="wizard-hint">{skippedNote}</p>}
           {autoCount > 0 && (
             <p className="wizard-hint">
-              {autoCount === 1 ? '1 transaction was' : `${autoCount} transactions were`} categorized from earlier ones with the same name — you’ll
-              see every row before importing.
+              {autoCount === 1 ? '1 transaction was' : `${autoCount} transactions were`} categorized automatically from earlier ones with the same name.
+              You’ll see every row before importing.
             </p>
           )}
           <CategorizationDeck
@@ -275,9 +267,9 @@ export function ImportWizardPage() {
 
       {step.name === 'review' && (
         <>
-          {skippedNote && <p className="wizard-hint">{skippedNote}</p>}
           <ImportReview
             rows={step.parseResult.rows}
+            skippedDuplicates={step.parseResult.skippedDuplicateCount}
             categories={activeCategories}
             choices={step.choices}
             onChange={(rowIndex, categoryId) => setStep({ ...step, choices: { ...step.choices, [rowIndex]: categoryId } })}
