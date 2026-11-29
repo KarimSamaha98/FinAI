@@ -35,6 +35,14 @@ export default defineConfig({
       },
     }),
   ],
+  build: {
+    // The token layer relies on native CSS light-dark() (index.css). Older CSS
+    // targets make the minifier polyfill it with variables that only react to
+    // color-scheme set in stylesheets, which breaks per-element theming (and
+    // Storybook's side-by-side view). These are the first versions with
+    // light-dark() support.
+    cssTarget: ['chrome123', 'edge123', 'firefox120', 'safari17.5'],
+  },
   server: {
     // Bind to all interfaces so the dev server is reachable from a phone on
     // the same Wi-Fi (e.g. http://<mac-ip>:5173).
