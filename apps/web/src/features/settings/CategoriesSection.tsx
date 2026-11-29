@@ -3,6 +3,7 @@ import type { Category, CategoryIconKey } from 'shared-types'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { Alert } from '../../components/Alert'
+import { Badge } from '../../components/Badge'
 import { Modal } from '../../components/Modal'
 import { IconButton } from '../../components/IconButton'
 import { LoadingState } from '../../components/Spinner'
@@ -49,7 +50,7 @@ function CategoryNameModal({
       await onSubmit(trimmed, icon)
       onClose()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Something went wrong')
+      setError(err instanceof Error ? err.message : 'Something went wrong. Try again.')
       setSaving(false)
     }
   }
@@ -122,6 +123,8 @@ function DeleteCategoryModal({
       .catch(() => setTransactionCount(null))
   }, [category.id, getUsage])
 
+  const [choice, setChoice] = useState<'archive' | 'remove'>('archive')
+
   async function run(action: 'archive' | 'remove') {
     setError(null)
     setBusy(action)
@@ -129,7 +132,7 @@ function DeleteCategoryModal({
       await (action === 'archive' ? onArchive() : onRemove())
       onClose()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Something went wrong')
+      setError(err instanceof Error ? err.message : 'Something went wrong. Try again.')
       setBusy(null)
     }
   }
@@ -142,24 +145,28 @@ function DeleteCategoryModal({
         : `${transactionCount} transactions`
 
   return (
-    <Modal open onClose={onClose} title={`Delete “${category.name}”?`}>
-      <p className="category-delete-question">Are you sure?</p>
-      <p className="category-delete-text">
-        <strong>Archive</strong> – Hides it from category pickers. Transactions that already have it keep it.
-      </p>
-      <p className="category-delete-text">
-        <strong className="category-delete-danger">Remove permanently</strong> –{' '}
-        {transactionCount === 0
-          ? 'Deletes the category. No transactions use it. This can’t be undone.'
-          : `Deletes the category and takes it off ${usedOn} and they become Uncategorized. This can’t be undone.`}
-      </p>
+    <Modal open onClose={onClose} size="sm" title={`Remove “${category.name}”?`} description={transactionCount === null ? undefined : `Used by ${usedOn}.`}>
+      <div className="option-list" role="radiogroup" aria-label="How to remove it">
+        <button type="button" role="radio" aria-checked={choice === 'archive'} className={`option-card${choice === 'archive' ? ' is-selected' : ''}`} onClick={() => setChoice('archive')}>
+          <span className="option-card-title">
+            Archive <Badge variant="neutral">Recommended</Badge>
+          </span>
+          <span className="option-card-detail">Hide it from pickers. Transactions keep it, so your history and Insights don’t change.</span>
+        </button>
+        <button type="button" role="radio" aria-checked={choice === 'remove'} className={`option-card${choice === 'remove' ? ' is-selected' : ''}`} onClick={() => setChoice('remove')}>
+          <span className="option-card-title">Delete permanently</span>
+          <span className="option-card-detail">
+            {transactionCount === 0 ? 'No transactions use it. This can’t be undone.' : `${usedOn.charAt(0).toUpperCase()}${usedOn.slice(1)} become Uncategorized. This can’t be undone.`}
+          </span>
+        </button>
+      </div>
       {error && <Alert variant="error">{error}</Alert>}
       <div className="sheet-actions">
-        <Button variant="danger" loading={busy === 'remove'} disabled={busy !== null} onClick={() => run('remove')}>
-          Remove permanently
+        <Button variant="secondary" onClick={onClose} disabled={busy !== null}>
+          Cancel
         </Button>
-        <Button variant="primary" loading={busy === 'archive'} disabled={busy !== null} onClick={() => run('archive')}>
-          Archive
+        <Button variant={choice === 'remove' ? 'danger' : 'primary'} loading={busy !== null} onClick={() => run(choice)}>
+          {choice === 'remove' ? 'Delete category' : 'Archive category'}
         </Button>
       </div>
     </Modal>

@@ -2300,17 +2300,6 @@ dialog::backdrop {
 
 /* ── Add transactions dialog + import account picker ──────────────────── */
 
-.add-txn-section {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.add-txn-section h3 {
-  margin: 0;
-  font-size: 1rem;
-}
-
 .dropzone--compact {
   padding: var(--space-4) var(--space-3);
   gap: var(--space-1);
@@ -2318,26 +2307,8 @@ dialog::backdrop {
 
 .dropzone--compact .dropzone-title {
   margin: 0;
-  font-size: 1rem;
-}
-
-.or-divider {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  margin: var(--space-4) 0;
-  color: var(--text-muted);
-  font: var(--type-caption-1);
+  font: var(--type-callout);
   font-weight: 600;
-  letter-spacing: 0.06em;
-}
-
-.or-divider::before,
-.or-divider::after {
-  content: '';
-  flex: 1;
-  height: 1px;
-  background: var(--separator);
 }
 
 .account-choices {
@@ -2740,25 +2711,6 @@ dialog::backdrop {
   opacity: 0.25;
   cursor: not-allowed;
   background: transparent;
-}
-
-.category-delete-question {
-  margin: 0;
-  font-weight: 600;
-}
-
-.category-delete-text {
-  margin: 0;
-  font-size: 0.9rem;
-  color: var(--text-muted);
-}
-
-.category-delete-text strong {
-  color: var(--text);
-}
-
-.category-delete-text strong.category-delete-danger {
-  color: var(--danger);
 }
 
 /* ── Form-field dropdowns (FieldSelect, FieldDatePicker, SuggestInput) ── */
@@ -4276,4 +4228,278 @@ dialog::backdrop {
 
 .import-review-amount.is-income {
   color: var(--amount-positive);
+}
+
+/* A full-width segmented control (e.g. Expense | Income). */
+.segmented.segmented--block {
+  display: flex;
+}
+
+/* Tabs at the top of a dialog: underlined, sitting on a hairline. Built on
+   SegmentedControl's markup (role group + aria-pressed). */
+.segmented.sheet-tabs {
+  display: flex;
+  gap: var(--space-4);
+  padding: 0;
+  margin-top: calc(-1 * var(--space-2));
+  border-radius: 0;
+  background: none;
+  border-bottom: 1px solid var(--separator);
+}
+
+.segmented.sheet-tabs .segmented-option {
+  flex: 0 0 auto;
+  min-height: 36px;
+  margin-bottom: -1px;
+  padding: 0 2px;
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+  font: var(--type-callout);
+  font-weight: 500;
+}
+
+.segmented.sheet-tabs .segmented-option.is-selected {
+  background: none;
+  box-shadow: none;
+  border-bottom-color: var(--accent);
+  color: var(--text);
+}
+
+/* ── Selectable table (link picker, linked group) ─────────────────────── */
+.select-table {
+  max-height: 20rem;
+  overflow-y: auto;
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.select-row {
+  display: grid;
+  grid-template-columns: auto 4.5rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 52px;
+  padding: var(--space-2) var(--space-4);
+  font: var(--type-callout);
+  font-weight: 400;
+  color: var(--text);
+  cursor: pointer;
+  transition: background var(--transition);
+}
+
+.select-row.is-static {
+  grid-template-columns: 6.5rem minmax(0, 1fr) auto auto;
+  cursor: default;
+}
+
+.select-row + .select-row {
+  border-top: 1px solid var(--separator);
+}
+
+.select-row:not(.is-static):hover {
+  background: var(--fill-quaternary);
+}
+
+.select-row.is-selected {
+  background: color-mix(in srgb, var(--accent) 5%, var(--surface));
+}
+
+.select-row-date {
+  font: var(--type-subhead);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.select-row-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.select-row-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.select-row-meta {
+  font: var(--type-footnote);
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.select-row-amount {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.select-row-amount.is-income {
+  color: var(--amount-positive);
+}
+
+.select-row--total {
+  background: var(--bg);
+}
+
+.select-row--total .select-row-title {
+  font-weight: 600;
+}
+
+.link-anchor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'label amount'
+    'description amount'
+    'meta amount';
+  align-items: center;
+  column-gap: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+}
+
+.link-anchor-label {
+  grid-area: label;
+  font: var(--type-caption-1);
+  color: var(--text-muted);
+}
+
+.link-anchor-description {
+  grid-area: description;
+  font: var(--type-headline);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.link-anchor-meta {
+  grid-area: meta;
+  font: var(--type-footnote);
+  color: var(--text-muted);
+}
+
+.link-anchor-amount {
+  grid-area: amount;
+  font: var(--type-title-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.link-account-filter {
+  flex: 0 0 12rem;
+}
+
+.link-account-filter .field-select-trigger {
+  min-height: var(--control-height-sm);
+  padding: 0.2rem 0.6rem;
+  font: var(--type-subhead);
+}
+
+/* Footer with a summary/secondary action on the left. */
+.sheet-actions--split {
+  justify-content: space-between;
+  align-items: center;
+}
+
+.sheet-actions-summary {
+  font: var(--type-subhead);
+  color: var(--text-muted);
+}
+
+.split-summary {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+  font: var(--type-callout);
+  color: var(--text-muted);
+}
+
+.split-summary-amount {
+  font: var(--type-title-3);
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.split-summary.is-invalid {
+  color: var(--danger);
+}
+
+/* Radio option cards (a choice with consequences). */
+.option-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.option-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--stroke-control);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--transition), background var(--transition), box-shadow var(--transition);
+}
+
+.option-card:hover {
+  border-color: var(--stroke-control-hover);
+}
+
+.option-card:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.option-card.is-selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+  background: color-mix(in srgb, var(--accent) 4%, var(--surface));
+}
+
+.option-card-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font: var(--type-callout);
+  font-weight: 600;
+}
+
+.option-card-detail {
+  font: var(--type-subhead);
+  color: var(--text-muted);
+}
+
+.field-row--amount > :first-child {
+  flex: 2 1 0;
+}
+
+.fx-rate-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.fx-rate-row input {
+  flex: 1;
+  min-width: 0;
 }

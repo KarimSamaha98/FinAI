@@ -83,44 +83,46 @@ export function SplitModal({ open, onClose, transaction, existingSplit, onCreate
       }
       onClose()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to save month split')
+      setError(err instanceof Error ? err.message : 'We couldn’t save this split. Try again.')
     } finally {
       setSubmitting(false)
     }
   }
 
+  const valid = count >= 2 && count <= 60
+
   return (
-    <Modal open={open} onClose={onClose} title={existingSplit ? 'Edit split' : 'Split transaction across months'}>
-      <p style={{ margin: 0, color: 'var(--text-muted)' }}>
-        {transaction.description || 'Untitled'} · <span className="mono">{formatCurrency(transaction.amount, transaction.currencyCode)}</span>
-      </p>
-
-      <div style={{ display: 'flex', gap: 'var(--space-3)' }}>
-        <label style={{ flex: 1 }}>
-          Start month
-          <FieldSelect value={String(startMonth)} options={monthOptions} searchable={false} onChange={(v) => setStartMonth(Number(v))} />
-        </label>
-        <label style={{ flex: 1 }}>
-          Start year
-          <FieldSelect value={String(startYear)} options={yearOptions} searchable={false} onChange={(v) => setStartYear(Number(v))} />
-        </label>
+    <Modal
+      open={open}
+      onClose={onClose}
+      title={existingSplit ? 'Edit split' : 'Split across months'}
+      description={`Spread ${transaction.description || 'this transaction'} (${formatCurrency(transaction.amount, transaction.currencyCode)}) evenly over several months in Insights, e.g. an annual bill. The transaction itself isn’t changed.`}
+    >
+      <div className="field-group">
+        <span className="field-label">From</span>
+        <div className="field-row">
+          <FieldSelect aria-label="Start month" value={String(startMonth)} options={monthOptions} searchable={false} onChange={(v) => setStartMonth(Number(v))} />
+          <FieldSelect aria-label="Start year" value={String(startYear)} options={yearOptions} searchable={false} onChange={(v) => setStartYear(Number(v))} />
+        </div>
+      </div>
+      <div className="field-group">
+        <span className="field-label">To</span>
+        <div className="field-row">
+          <FieldSelect aria-label="End month" value={String(endMonth)} options={monthOptions} searchable={false} onChange={(v) => setEndMonth(Number(v))} />
+          <FieldSelect aria-label="End year" value={String(endYear)} options={yearOptions} searchable={false} onChange={(v) => setEndYear(Number(v))} />
+        </div>
       </div>
 
-      <div style={{ display: 'flex', gap: 'var(--space-3)' }}>
-        <label style={{ flex: 1 }}>
-          End month
-          <FieldSelect value={String(endMonth)} options={monthOptions} searchable={false} onChange={(v) => setEndMonth(Number(v))} />
-        </label>
-        <label style={{ flex: 1 }}>
-          End year
-          <FieldSelect value={String(endYear)} options={yearOptions} searchable={false} onChange={(v) => setEndYear(Number(v))} />
-        </label>
+      <div className={`split-summary${valid ? '' : ' is-invalid'}`} aria-live="polite">
+        {valid ? (
+          <>
+            <span className="mono split-summary-amount">{formatCurrency(transaction.amount / count, transaction.currencyCode)}</span>
+            <span>a month, for {count} months</span>
+          </>
+        ) : (
+          <span>Choose a range of 2 to 60 months{count > 0 ? ` (this is ${count})` : ''}.</span>
+        )}
       </div>
-
-      <p style={{ margin: 0, color: 'var(--text-muted)' }}>
-        Covers {Math.max(count, 0)} months — each portion:{' '}
-        <span className="mono">{formatCurrency(transaction.amount / Math.max(count, 1), transaction.currencyCode)}</span>
-      </p>
 
       {error && <Alert variant="error">{error}</Alert>}
 
@@ -128,8 +130,8 @@ export function SplitModal({ open, onClose, transaction, existingSplit, onCreate
         <Button variant="secondary" onClick={onClose}>
           Cancel
         </Button>
-        <Button variant="primary" onClick={handleSubmit} loading={submitting}>
-          {existingSplit ? 'Save' : 'Split'}
+        <Button variant="primary" onClick={handleSubmit} loading={submitting} disabled={!valid}>
+          {existingSplit ? 'Save split' : 'Split transaction'}
         </Button>
       </div>
     </Modal>

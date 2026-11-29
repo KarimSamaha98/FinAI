@@ -39,29 +39,31 @@ export function UpdateBalanceModal({ open, onClose, account, updateAccount }: Up
       await updateAccount(account.id, { startingBalance: value, balanceAsOf })
       onClose()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to update balance')
+      setError(err instanceof Error ? err.message : 'We couldn’t update the balance. Try again.')
     } finally {
       setSubmitting(false)
     }
   }
 
   return (
-    <Modal open={open} onClose={onClose} title={`Update balance — ${account.name}`}>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
-        <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: '0.85rem' }}>
-          Enter what your bank/provider shows right now. Only transactions dated <strong>after</strong> "as of" will
-          move the balance from here on — pick yesterday's date if you want today's activity to count too.
-        </p>
-        <div style={{ display: 'flex', gap: 'var(--space-3)' }}>
-          <label style={{ flex: 1 }}>
-            Current balance ({account.currencyCode})
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="Update balance"
+      description={`Enter the balance your bank shows for ${account.name}. Only transactions dated after the balance date change it from here on.`}
+    >
+      <div className="form-stack">
+        <div className="field-row">
+          <label>
+            Balance ({account.currencyCode})
             <input type="number" step="0.01" value={balance} onChange={(e) => setBalance(e.target.value)} />
           </label>
-          <label style={{ flex: 1 }}>
-            as of
+          <label>
+            Balance date
             <FieldDatePicker required value={balanceAsOf} onChange={setBalanceAsOf} />
           </label>
         </div>
+        <p className="field-hint">Tip: if the balance already includes today’s transactions, use yesterday’s date so they aren’t counted twice.</p>
 
         {error && <Alert variant="error">{error}</Alert>}
         <div className="sheet-actions">

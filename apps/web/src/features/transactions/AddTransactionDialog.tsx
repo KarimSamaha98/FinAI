@@ -4,6 +4,7 @@ import type { AccountSummary, Category, CreateTransactionInput } from 'shared-ty
 import { apiClient } from '../../lib/apiClient'
 import { Modal } from '../../components/Modal'
 import { Alert } from '../../components/Alert'
+import { SegmentedControl } from '../../components/SegmentedControl'
 import { UploadDropzone } from '../import/UploadDropzone'
 import type { ImportLocationState } from '../import/ImportWizardPage'
 import { TransactionForm } from './TransactionForm'
@@ -19,14 +20,15 @@ interface AddTransactionDialogProps {
 }
 
 /**
- * Two ways to add transactions: import a CSV (top) or enter one by hand
- * (below the OR). Dropping a file uploads it here, then hands over to the
- * import page to ask which account it's for.
+ * Two ways to add transactions, as tabs: enter one by hand (default) or import
+ * a bank export. Choosing a file uploads it here, then hands over to the
+ * import page.
  */
 export function AddTransactionDialog({ open, onClose, categories, accounts, fixedAccountId, onCreate }: AddTransactionDialogProps) {
   const navigate = useNavigate()
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [mode, setMode] = useState<'manual' | 'import'>('manual')
 
   async function handleFile(file: File) {
     setError(null)
@@ -45,26 +47,26 @@ export function AddTransactionDialog({ open, onClose, categories, accounts, fixe
 
   return (
     <Modal open={open} onClose={onClose} title="Add transactions">
-      <section className="add-txn-section">
-        <h3>Import a CSV</h3>
-        <UploadDropzone compact uploading={uploading} onFile={handleFile} />
-        {error && <Alert variant="error">{error}</Alert>}
-      </section>
+      <SegmentedControl<'manual' | 'import'>
+        className="sheet-tabs"
+        ariaLabel="How to add"
+        value={mode}
+        options={[
+          { value: 'manual', label: 'Enter manually' },
+          { value: 'import', label: 'Import a file' },
+        ]}
+        onChange={setMode}
+      />
 
-      <div className="or-divider" role="separator">
-        <span>OR</span>
-      </div>
-
-      <section className="add-txn-section">
-        <h3>Add a single transaction</h3>
-        <TransactionForm
-          categories={categories}
-          accounts={accounts}
-          fixedAccountId={fixedAccountId}
-          onSubmit={onCreate}
-          onCancel={onClose}
-        />
-      </section>
+      {mode === 'manual' ? (
+        <TransactionForm categories={categories} accounts={accounts} fixedAccountId={fixedAccountId} onSubmit={onCreate} onCancel={onClose} />
+      ) : (
+        <>
+          <p className="muted">Upload a CSV or Excel export from your bank. Next you’ll pick the account, and the first time, match its columns.</p>
+          <UploadDropzone compact uploading={uploading} onFile={handleFile} />
+          {error && <Alert variant="error">{error}</Alert>}
+        </>
+      )}
     </Modal>
   )
 }

@@ -1,6 +1,9 @@
 import type { Account, Category, ReconciliationGroupWithComputed, Transaction } from 'shared-types'
 import { Modal } from '../../components/Modal'
 import { Button } from '../../components/Button'
+import { Badge } from '../../components/Badge'
+import { IconButton } from '../../components/IconButton'
+import { CloseIcon } from '../../components/icons'
 import { formatCurrency } from '../../lib/formatCurrency'
 import { formatDate } from '../../lib/formatDate'
 
@@ -40,47 +43,48 @@ export function ReconciliationGroupModal({
   const netCurrency = anchor?.currencyCode ?? 'USD'
 
   return (
-    <Modal open={open} onClose={onClose} title={group.label || 'Linked transactions'}>
-      <p style={{ margin: 0, color: 'var(--text-muted)' }}>
-        {group.memberTransactionIds.length} members · net{' '}
-        <span className="mono">{formatCurrency(group.netAmountHomeCurrency, netCurrency)}</span> · anchor category:{' '}
-        {categoryName(categories, group.anchorCategoryId)}
-      </p>
-
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
+    <Modal
+      open={open}
+      onClose={onClose}
+      size="lg"
+      title={group.label || 'Linked transactions'}
+      description={`These ${group.memberTransactionIds.length} transactions show as one row in your ledger, at their net amount, under the main transaction’s category (${categoryName(categories, group.anchorCategoryId)}). Unlinking never deletes a transaction.`}
+    >
+      <div className="select-table">
         {group.memberTransactionIds.map((id) => {
           const member = transactions.find((t) => t.id === id)
           if (!member) return null
+          const isMain = id === group.anchorTransactionId
           return (
-            <div
-              key={id}
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                padding: 'var(--space-2)',
-                border: '1px solid var(--border)',
-                borderRadius: 'var(--radius-sm)',
-              }}
-            >
-              <span>
-                {formatDate(member.date)} — {member.description || 'Untitled'} — {accountName(accounts, member.accountId)}
-                {id === group.anchorTransactionId ? ' (anchor)' : ''}
+            <div key={id} className="select-row is-static">
+              <span className="select-row-date">{formatDate(member.date)}</span>
+              <span className="select-row-main">
+                <span className="select-row-title">
+                  {member.description || 'No description'} {isMain && <Badge variant="accent">Main</Badge>}
+                </span>
+                <span className="select-row-meta">{accountName(accounts, member.accountId)}</span>
               </span>
-              <span style={{ display: 'flex', gap: 'var(--space-2)', alignItems: 'center' }}>
-                <span className="mono">{formatCurrency(member.amount, member.currencyCode)}</span>
-                <Button variant="secondary" onClick={() => onRemoveMember(group.id, id)}>
-                  Remove
-                </Button>
-              </span>
+              <span className={`mono select-row-amount${member.amount > 0 ? ' is-income' : ''}`}>{formatCurrency(member.amount, member.currencyCode)}</span>
+              <IconButton variant="plain" size="small" label={`Unlink ${member.description || 'transaction'}`} title="Unlink" icon={<CloseIcon />} onClick={() => onRemoveMember(group.id, id)} />
             </div>
           )
         })}
+        <div className="select-row is-static select-row--total">
+          <span className="select-row-date" />
+          <span className="select-row-main">
+            <span className="select-row-title">Net</span>
+          </span>
+          <span className="mono select-row-amount">{formatCurrency(group.netAmountHomeCurrency, netCurrency)}</span>
+          <span style={{ width: 32 }} />
+        </div>
       </div>
 
-      <div className="sheet-actions">
+      <div className="sheet-actions sheet-actions--split">
         <Button variant="danger" onClick={() => onDeleteGroup(group.id)}>
-          Delete group
+          Unlink all
+        </Button>
+        <Button variant="primary" onClick={onClose}>
+          Done
         </Button>
       </div>
     </Modal>

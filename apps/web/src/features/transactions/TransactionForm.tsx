@@ -150,54 +150,59 @@ export function TransactionForm({
 
   return (
     <form onSubmit={handleSubmit} className="form-stack">
-      {!fixedAccountId && (
+      <SegmentedControl
+        className="segmented--block"
+        ariaLabel="Type"
+        value={values.type}
+        options={[
+          { value: 'expense', label: 'Expense' },
+          { value: 'income', label: 'Income' },
+        ]}
+        onChange={(type) => setValues({ ...values, type })}
+      />
+      <div className="field-row field-row--amount">
         <label>
-          Account
-          <AccountSelect accounts={accounts} value={values.accountId} onChange={handleAccountChange} />
-        </label>
-      )}
-      <div style={{ display: 'flex', gap: 'var(--space-3)' }}>
-        <label style={{ flex: 1 }}>
-          Date
-          <FieldDatePicker required value={values.date} onChange={(date) => setValues({ ...values, date })} />
-        </label>
-        <label style={{ flex: 1 }}>
-          Type
-          <FieldSelect
-            value={values.type}
-            options={[
-              { value: 'expense', label: 'Expense' },
-              { value: 'income', label: 'Income' },
-            ]}
-            onChange={(type) => setValues({ ...values, type })}
-          />
-        </label>
-      </div>
-      <div style={{ display: 'flex', gap: 'var(--space-3)' }}>
-        <label style={{ flex: 2 }}>
           Amount
           <input
             type="number"
+            inputMode="decimal"
             step="0.01"
             min="0"
             required
+            placeholder="0.00"
             value={values.amount}
             onChange={(e) => setValues({ ...values, amount: e.target.value })}
           />
         </label>
-        <label style={{ flex: 1 }}>
+        <label>
           Currency
           <FieldSelect value={values.currencyCode} options={currencyOptions} onChange={(currencyCode) => setValues({ ...values, currencyCode })} />
         </label>
       </div>
       <label>
         Description
-        <input type="text" value={values.description} onChange={(e) => setValues({ ...values, description: e.target.value })} />
+        <input type="text" placeholder="e.g. Whole Foods" value={values.description} onChange={(e) => setValues({ ...values, description: e.target.value })} />
       </label>
+      <div className="field-row">
+        <label>
+          Category
+          <CategorySelect categories={categories} value={values.categoryId} onChange={(categoryId) => setValues({ ...values, categoryId })} />
+        </label>
+        <label>
+          Date
+          <FieldDatePicker required value={values.date} onChange={(date) => setValues({ ...values, date })} />
+        </label>
+      </div>
+      {!fixedAccountId && (
+        <label>
+          Account
+          <AccountSelect accounts={accounts} value={values.accountId} onChange={handleAccountChange} />
+        </label>
+      )}
       {showFx && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-          <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Exchange rate</span>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
+        <div className="field-group">
+          <span className="field-label">Exchange rate to your home currency</span>
+          <div className="fx-rate-row">
             <input
               className="fx-rate-input"
               type="number"
@@ -207,7 +212,6 @@ export function TransactionForm({
               placeholder={values.fxMode === 'auto' ? (rateLoading ? '…' : 'N/A') : 'rate'}
               value={values.fxMode === 'auto' ? (autoRate != null ? formatRate(autoRate) : '') : values.fxRateOverride}
               onChange={(e) => setValues({ ...values, fxRateOverride: e.target.value })}
-              style={{ flex: 1 }}
             />
             <SegmentedControl
               value={values.fxMode}
@@ -221,17 +225,13 @@ export function TransactionForm({
           </div>
         </div>
       )}
-      <label>
-        Category
-        <CategorySelect categories={categories} value={values.categoryId} onChange={(categoryId) => setValues({ ...values, categoryId })} />
-      </label>
       {error && <Alert variant="error">{error}</Alert>}
       <div className="sheet-actions">
         <Button variant="secondary" onClick={onCancel}>
           Cancel
         </Button>
         <Button type="submit" variant="primary" loading={submitting}>
-          Save
+          Save transaction
         </Button>
       </div>
     </form>
