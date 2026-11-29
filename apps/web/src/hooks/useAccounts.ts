@@ -13,7 +13,7 @@ export function useAccounts() {
     try {
       setAccounts(await apiClient.get<AccountSummary[]>('/accounts'))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load accounts')
+      setError(err instanceof Error ? err.message : 'We couldn’t load accounts. Try again.')
     } finally {
       setLoading(false)
     }

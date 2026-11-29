@@ -26,7 +26,7 @@ export function useNetWorthSeries(dateRange: DateRange) {
     try {
       setSeries(await apiClient.get<NetWorthSeries>(`/accounts/net-worth-series${query}`))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load net worth series')
+      setError(err instanceof Error ? err.message : 'We couldn’t load net worth series. Try again.')
     } finally {
       setLoading(false)
     }

@@ -21,7 +21,7 @@ export function useInsightTransactions(range: { from: string; to: string } | nul
       .get<DisplayRow[]>(`/transactions/display?${params.toString()}`)
       .then((rows) => { if (!cancelled) setState({ key, rows, error: null }) })
       .catch((err: unknown) => {
-        if (!cancelled) setState({ key, rows: [], error: err instanceof Error ? err.message : 'Failed to load transactions' })
+        if (!cancelled) setState({ key, rows: [], error: err instanceof Error ? err.message : 'We couldn’t load transactions. Try again.' })
       })
     return () => { cancelled = true }
   }, [from, to])

@@ -27,7 +27,7 @@ export function useDisplayRows(dateRange: DateRange, categoryIds: string[], view
     try {
       setRows(await apiClient.get<DisplayRow[]>(`/transactions/display${query}`))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load transactions')
+      setError(err instanceof Error ? err.message : 'We couldn’t load transactions. Try again.')
     } finally {
       setLoading(false)
     }

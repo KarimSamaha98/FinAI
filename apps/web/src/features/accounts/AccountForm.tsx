@@ -71,7 +71,7 @@ export function AccountForm({ open, onClose, createAccount, uploadCardImage, def
       onCreated(account.id)
       onClose()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to create account')
+      setError(err instanceof Error ? err.message : 'We couldn’t create account. Try again.')
     } finally {
       setSubmitting(false)
     }

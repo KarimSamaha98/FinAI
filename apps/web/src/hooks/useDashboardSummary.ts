@@ -22,7 +22,7 @@ export function useDashboardSummary(mode: InsightMode, period: string) {
     try {
       setSummary(await apiClient.get<DashboardSummary>(`/reporting/summary${query}`))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load dashboard summary')
+      setError(err instanceof Error ? err.message : 'We couldn’t load dashboard summary. Try again.')
     } finally {
       setLoading(false)
     }

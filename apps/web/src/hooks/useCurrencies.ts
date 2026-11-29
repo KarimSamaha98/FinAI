@@ -18,7 +18,7 @@ export function useCurrencies() {
       })
       .catch((err: unknown) => {
         if (!active) return
-        setError(err instanceof Error ? err.message : 'Failed to load currencies')
+        setError(err instanceof Error ? err.message : 'We couldn’t load currencies. Try again.')
         setLoading(false)
       })
     return () => {

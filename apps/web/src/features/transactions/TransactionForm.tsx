@@ -142,7 +142,7 @@ export function TransactionForm({
         fxRateOverride,
       })
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to save transaction')
+      setError(err instanceof Error ? err.message : 'We couldn’t save transaction. Try again.')
     } finally {
       setSubmitting(false)
     }

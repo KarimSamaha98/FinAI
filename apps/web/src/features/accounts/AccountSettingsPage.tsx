@@ -53,7 +53,7 @@ export function AccountSettingsPage() {
       const parsed = field === 'startingBalance' ? Number(value) : value
       await updateAccount(account.id, { [field]: parsed } as never)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to save')
+      setError(err instanceof Error ? err.message : 'We couldn’t save. Try again.')
     } finally {
       setSaving(false)
     }
@@ -69,7 +69,7 @@ export function AccountSettingsPage() {
       try {
         await updateAccount(accountId, { cardColor: color })
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed to save card colour')
+        setError(err instanceof Error ? err.message : 'We couldn’t save the colour. Try again.')
       } finally {
         setPendingColor(null)
       }
@@ -88,7 +88,7 @@ export function AccountSettingsPage() {
     try {
       await uploadCardImage(account.id, file)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to upload card photo')
+      setError(err instanceof Error ? err.message : 'We couldn’t upload the logo. Try again.')
     } finally {
       setSaving(false)
     }
@@ -101,7 +101,7 @@ export function AccountSettingsPage() {
     try {
       await removeCardImage(account.id)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to remove card photo')
+      setError(err instanceof Error ? err.message : 'We couldn’t remove the logo. Try again.')
     } finally {
       setSaving(false)
     }

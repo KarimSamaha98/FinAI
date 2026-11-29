@@ -39,7 +39,7 @@ export function AddTransactionDialog({ open, onClose, categories, accounts, fixe
       onClose()
       navigate('/import', { state })
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to upload file')
+      setError(err instanceof Error ? err.message : 'We couldn’t upload file. Try again.')
     } finally {
       setUploading(false)
     }

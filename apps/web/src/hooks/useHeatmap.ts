@@ -22,7 +22,7 @@ export function useHeatmap(mode: InsightMode, period: string, kind: AmountKind) 
       const response = await apiClient.get<HeatmapResponse>(`/reporting/heatmap${query}`)
       setDays(response.days)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load heatmap')
+      setError(err instanceof Error ? err.message : 'We couldn’t load spending by date. Try again.')
     } finally {
       setLoading(false)
     }

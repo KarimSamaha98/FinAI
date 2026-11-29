@@ -30,7 +30,7 @@ export function SettingsPage() {
     try {
       await uploadAvatar(file)
     } catch (err) {
-      setPhotoError(err instanceof Error ? err.message : 'Failed to upload photo')
+      setPhotoError(err instanceof Error ? err.message : 'We couldn’t upload photo. Try again.')
     } finally {
       setUploading(false)
     }

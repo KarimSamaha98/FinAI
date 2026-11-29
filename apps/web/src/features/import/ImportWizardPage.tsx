@@ -100,7 +100,7 @@ export function ImportWizardPage() {
         setStep({ name: 'categorize', accountId, parseResult })
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to parse file with this profile')
+      setError(err instanceof Error ? err.message : 'We couldn’t read this file. Try again.')
     }
   }
 
@@ -121,7 +121,7 @@ export function ImportWizardPage() {
       if (setupAccountId) await continueWithAccount(setupAccountId, uploadedFile)
       else setStep({ name: 'choose-account', ...uploadedFile })
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to upload file')
+      setError(err instanceof Error ? err.message : 'We couldn’t upload file. Try again.')
     } finally {
       setUploading(false)
     }
@@ -157,7 +157,7 @@ export function ImportWizardPage() {
       }
       navigate(`/accounts?selected=${accountId}`)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to commit import')
+      setError(err instanceof Error ? err.message : 'We couldn’t import the transactions. Try again.')
     } finally {
       setCommitting(false)
     }

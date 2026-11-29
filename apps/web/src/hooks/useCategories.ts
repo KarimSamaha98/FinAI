@@ -13,7 +13,7 @@ export function useCategories() {
     try {
       setCategories(await apiClient.get<Category[]>('/categories'))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load categories')
+      setError(err instanceof Error ? err.message : 'We couldn’t load categories. Try again.')
     } finally {
       setLoading(false)
     }
