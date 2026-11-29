@@ -3,12 +3,14 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { Modal } from './Modal'
 import { Button } from './Button'
 import { Alert } from './Alert'
-import { ActionMenu } from './ActionMenu'
+import { ConfirmDialog } from './ConfirmDialog'
 
 /**
  * A sheet: native <dialog>, 34pt corners, elevated surface over a scrim.
  * Focus moves in (to a field marked data-autofocus, else the close button),
- * Escape closes. Footer buttons go in `.sheet-actions`, primary last.
+ * Escape closes. Footer buttons go in a trailing `.sheet-actions` row (it
+ * renders as the footer bar), primary last. Sizes: sm (confirmations), md
+ * (forms), lg (tables and pickers).
  */
 const meta = {
   title: 'Components/Modal',
@@ -63,27 +65,28 @@ function Destructive() {
   )
 }
 
-function Actions() {
+function Confirm() {
   const [open, setOpen] = useState(true)
   return (
     <>
-      <Button onClick={() => setOpen(true)}>Open actions</Button>
-      <ActionMenu
+      <Button variant="danger" onClick={() => setOpen(true)}>
+        Delete…
+      </Button>
+      <ConfirmDialog
         open={open}
         onClose={() => setOpen(false)}
-        title="-US$100.00"
-        subtitle="Nov 1, 2026 · Annual Travel Insurance"
-        actions={[
-          { label: 'Edit', onClick: () => {} },
-          { label: 'Split across months', onClick: () => {} },
-          { label: 'Reconcile', onClick: () => {} },
-          { label: 'Delete', onClick: () => {}, variant: 'danger' },
-        ]}
-      />
+        title="Delete transaction?"
+        confirmLabel="Delete transaction"
+        onConfirm={() => new Promise((r) => setTimeout(r, 800))}
+      >
+        <p>
+          <strong>Annual Travel Insurance</strong> (-US$100.00 on Nov 1, 2026) will be removed from its account and from Insights. This can’t be undone.
+        </p>
+      </ConfirmDialog>
     </>
   )
 }
 
 export const Form: Story = { args: { open: true, title: '', onClose: () => {}, children: null }, render: () => <Demo /> }
 export const DestructiveChoice: Story = { args: { open: true, title: '', onClose: () => {}, children: null }, render: () => <Destructive /> }
-export const ActionSheet: Story = { args: { open: true, title: '', onClose: () => {}, children: null }, render: () => <Actions /> }
+export const Confirmation: Story = { args: { open: true, title: '', onClose: () => {}, children: null }, render: () => <Confirm /> }

@@ -6,6 +6,7 @@ import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { PageHeader } from '../../components/PageHeader'
 import { Page } from '../../components/Page'
+import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { LoadingState } from '../../components/Spinner'
 import { Alert } from '../../components/Alert'
 import { ACCOUNT_TYPE_OPTIONS } from '../../lib/accountTypes'
@@ -27,6 +28,7 @@ export function AccountSettingsPage() {
   // Shown immediately; saved after a short pause so dragging the custom colour picker doesn't fire a request per step.
   const [showUpdateBalance, setShowUpdateBalance] = useState(false)
   const [pendingColor, setPendingColor] = useState<string | null>(null)
+  const [confirming, setConfirming] = useState<'archive' | 'delete' | null>(null)
   const colorSave = useRef<{ timer: ReturnType<typeof setTimeout>; save: () => void } | null>(null)
   // Leaving the page mid-pause saves right away rather than dropping the change.
   useEffect(() => () => {
@@ -105,37 +107,21 @@ export function AccountSettingsPage() {
     }
   }
 
-  async function handleArchive() {
+  async function archive() {
     if (!account) return
-    setSaving(true)
-    setError(null)
-    try {
-      await updateAccount(account.id, { isArchived: true })
-      navigate('/accounts')
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to archive account')
-    } finally {
-      setSaving(false)
-    }
+    await updateAccount(account.id, { isArchived: true })
+    navigate('/accounts')
   }
 
-  async function handleDelete() {
+  async function remove() {
     if (!account) return
-    setError(null)
     try {
       await deleteAccount(account.id)
-      navigate('/accounts')
     } catch {
-      // Blocked by existing data — offer archive instead.
-      if (confirm('This account has existing transactions or an import profile. Archive it instead?')) {
-        try {
-          await updateAccount(account.id, { isArchived: true })
-          navigate('/accounts')
-        } catch (err) {
-          setError(err instanceof Error ? err.message : 'Failed to archive account')
-        }
-      }
+      // The API refuses while transactions or an import profile still point at it.
+      throw new Error('This account still has transactions or an import profile, so it can’t be deleted. Archive it instead to hide it everywhere.')
     }
+    navigate('/accounts')
   }
 
   return (
@@ -235,14 +221,47 @@ export function AccountSettingsPage() {
         )}
       </Card>
 
-      <div className="danger-zone">
-        <Button variant="secondary" onClick={handleArchive}>
-          Archive account
-        </Button>
-        <Button variant="danger" onClick={handleDelete}>
-          Delete account
-        </Button>
-      </div>
+      <Card title="Archive or delete">
+        <div className="setting-rows">
+          <div className="setting-row">
+            <div className="setting-row-text">
+              <span className="setting-row-title">Archive account</span>
+              <span className="setting-row-description">Hide it from lists, pickers and totals. Its transactions stay in your history.</span>
+            </div>
+            <Button onClick={() => setConfirming('archive')}>Archive</Button>
+          </div>
+          <div className="setting-row">
+            <div className="setting-row-text">
+              <span className="setting-row-title">Delete account</span>
+              <span className="setting-row-description">Permanently remove it. Only possible once it has no transactions or import profile.</span>
+            </div>
+            <Button variant="danger" onClick={() => setConfirming('delete')}>
+              Delete
+            </Button>
+          </div>
+        </div>
+      </Card>
+
+      <ConfirmDialog
+        open={confirming === 'archive'}
+        onClose={() => setConfirming(null)}
+        title={`Archive ${account.name}?`}
+        confirmLabel="Archive account"
+        tone="primary"
+        onConfirm={archive}
+      >
+        <p>It disappears from lists, pickers and totals. Its transactions stay in your history.</p>
+      </ConfirmDialog>
+      <ConfirmDialog
+        open={confirming === 'delete'}
+        onClose={() => setConfirming(null)}
+        title={`Delete ${account.name}?`}
+        confirmLabel="Delete account"
+        onConfirm={remove}
+        alternative={{ label: 'Archive instead', onSelect: archive }}
+      >
+        <p>This permanently removes the account. It can’t be undone.</p>
+      </ConfirmDialog>
     </Page>
   )
 }

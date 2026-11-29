@@ -15,10 +15,11 @@ import { Page } from '../../components/Page'
 import { PageHeader } from '../../components/PageHeader'
 import { EmptyState } from '../../components/EmptyState'
 import { SkeletonList } from '../../components/Skeleton'
-import { InfoIcon, SearchIcon, TransactionIcon } from '../../components/icons'
+import { InfoIcon, LinkIcon, PencilIcon, SearchIcon, SplitIcon, TransactionIcon, TrashIcon } from '../../components/icons'
 import { Modal } from '../../components/Modal'
 import { apiClient, isFxUnavailable } from '../../lib/apiClient'
-import { ActionMenu, type ActionMenuItem } from '../../components/ActionMenu'
+import { Menu, type MenuItem } from '../../components/Menu'
+import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { useCategories } from '../../hooks/useCategories'
 import { useAccounts } from '../../hooks/useAccounts'
 import { useImportProfiles } from '../../hooks/useImportProfiles'
@@ -101,7 +102,8 @@ export function AccountsScreen() {
   const [reconcileAnchor, setReconcileAnchor] = useState<Transaction | null>(null)
   const [splitTarget, setSplitTarget] = useState<Transaction | null>(null)
   const [viewingGroupId, setViewingGroupId] = useState<string | null>(null)
-  const [actionRow, setActionRow] = useState<DisplayRow | null>(null)
+  const [actionRow, setActionRow] = useState<{ row: DisplayRow; anchor: HTMLElement } | null>(null)
+  const [deletingId, setDeletingId] = useState<string | null>(null)
 
   const { categories, activeCategories } = useCategories()
   const { accounts, loading: accountsLoading, error: accountsError, createAccount, uploadCardImage, refresh: refreshAccounts } = useAccounts()
@@ -218,28 +220,28 @@ export function AccountsScreen() {
     await refreshAccounts()
   }
 
-  function actionsFor(row: DisplayRow): ActionMenuItem[] {
+  function actionsFor(row: DisplayRow): MenuItem[] {
     if (row.kind === 'month_split_portion') {
       const transaction = findTransaction(row.sourceTransactionIds[0])
       if (!transaction) return []
-      return [{ label: 'Edit split', onClick: () => setSplitTarget(transaction) }]
+      return [{ label: 'Edit split', icon: <SplitIcon />, onSelect: () => setSplitTarget(transaction) }]
     }
 
     const anchorTransaction = findTransaction(row.sourceTransactionIds[0])
     if (!anchorTransaction) return []
 
-    const actions: ActionMenuItem[] = []
+    const actions: MenuItem[] = []
     if (row.kind === 'plain') {
-      actions.push({ label: 'Edit transaction', onClick: () => setEditingId(anchorTransaction.id) })
+      actions.push({ label: 'Edit', icon: <PencilIcon />, onSelect: () => setEditingId(anchorTransaction.id) })
     }
     if (row.kind === 'reconciliation_net' && row.reconciliationGroupId) {
       const groupId = row.reconciliationGroupId
-      actions.push({ label: 'Manage linked transactions', onClick: () => setViewingGroupId(groupId) })
+      actions.push({ label: 'View linked transactions', icon: <LinkIcon />, onSelect: () => setViewingGroupId(groupId) })
     }
-    actions.push({ label: 'Split transaction', onClick: () => setSplitTarget(anchorTransaction) })
-    actions.push({ label: 'Link transactions', onClick: () => setReconcileAnchor(anchorTransaction) })
+    actions.push({ label: 'Split across months', icon: <SplitIcon />, onSelect: () => setSplitTarget(anchorTransaction) })
+    actions.push({ label: row.kind === 'reconciliation_net' ? 'Link more transactions' : 'Link to other transactions', icon: <LinkIcon />, onSelect: () => setReconcileAnchor(anchorTransaction) })
     if (row.kind === 'plain') {
-      actions.push({ label: 'Delete', variant: 'danger', onClick: () => handleDeleteTransaction(anchorTransaction.id) })
+      actions.push({ label: 'Delete', icon: <TrashIcon />, danger: true, onSelect: () => setDeletingId(anchorTransaction.id) })
     }
     return actions
   }
@@ -368,7 +370,7 @@ export function AccountsScreen() {
               accounts={accounts}
               splitByTransactionId={splitByTransactionId}
               showAccount={showAccountPerRow}
-              onClick={() => setActionRow(row)}
+              onClick={(anchor) => setActionRow({ row, anchor })}
             />
           ))}
         </ul>
@@ -442,15 +444,33 @@ export function AccountsScreen() {
         </Modal>
       )}
 
-      {actionRow && (
-        <ActionMenu
-          open={!!actionRow}
-          onClose={() => setActionRow(null)}
-          title={formatCurrency(actionRow.amount, actionRow.currencyCode)}
-          subtitle={`${formatDate(actionRow.date)} — ${actionRow.description || 'Untitled'}`}
-          actions={actionsFor(actionRow)}
-        />
-      )}
+      <Menu
+        open={!!actionRow}
+        anchor={actionRow?.anchor ?? null}
+        onClose={() => setActionRow(null)}
+        aria-label="Transaction actions"
+        items={actionRow ? actionsFor(actionRow.row) : []}
+      />
+
+      <ConfirmDialog
+        open={!!deletingId}
+        onClose={() => setDeletingId(null)}
+        title="Delete transaction?"
+        confirmLabel="Delete transaction"
+        onConfirm={() => (deletingId ? handleDeleteTransaction(deletingId) : undefined)}
+      >
+        {(() => {
+          const t = deletingId ? findTransaction(deletingId) : undefined
+          return t ? (
+            <p>
+              <strong>{t.description || 'This transaction'}</strong> ({formatCurrency(t.amount, t.currencyCode)} on {formatDate(t.date)}) will be removed
+              from its account and from Insights. This can’t be undone.
+            </p>
+          ) : (
+            <p>This can’t be undone.</p>
+          )
+        })()}
+      </ConfirmDialog>
 
       {reconcileAnchor && (
         <ReconcilePicker

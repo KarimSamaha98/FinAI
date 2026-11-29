@@ -1,11 +1,13 @@
 interface SpinnerProps {
   /** Diameter in px. */
   size?: number
+  /** inherit: draws in the current text colour (inside buttons). */
+  tone?: 'muted' | 'inherit'
 }
 
-/** An indeterminate activity indicator in the label color. Decorative: pair it with text or use LoadingState. */
-export function Spinner({ size = 20 }: SpinnerProps) {
-  return <span className="spinner" style={{ width: size, height: size }} aria-hidden="true" />
+/** An indeterminate activity indicator. Decorative: pair it with text or use LoadingState. */
+export function Spinner({ size = 20, tone = 'muted' }: SpinnerProps) {
+  return <span className={`spinner${tone === 'inherit' ? ' spinner--inherit' : ''}`} style={{ width: size, height: size }} aria-hidden="true" />
 }
 
 interface LoadingStateProps {

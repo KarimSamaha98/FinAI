@@ -282,3 +282,11 @@ export function PlusIcon() {
     </Icon>
   )
 }
+
+export function MoreIcon() {
+  return (
+    <Icon strokeWidth="2.4">
+      <path d="M6 12h.01M12 12h.01M18 12h.01" />
+    </Icon>
+  )
+}

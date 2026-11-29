@@ -5,7 +5,7 @@ import { formatCurrency } from '../../lib/formatCurrency'
 import { formatDate, formatMonthYear } from '../../lib/formatDate'
 import { accountTypeIcon } from '../../lib/accountIcons'
 import { CategoryIcon } from '../../components/categoryIcons'
-import { AccountIcon, LinkIcon, SplitIcon } from '../../components/icons'
+import { AccountIcon, LinkIcon, MoreIcon, SplitIcon } from '../../components/icons'
 
 interface TransactionRowProps {
   row: DisplayRow
@@ -15,8 +15,8 @@ interface TransactionRowProps {
   splitByTransactionId?: Map<string, MonthSplit>
   /** Show the account pill — only worth it when more than one account is in view. */
   showAccount?: boolean
-  /** Omit for a display-only row (e.g. the CSV wizard's preview). */
-  onClick?: () => void
+  /** Opens the row's actions, anchored to the row. Omit for a display-only row (e.g. the CSV wizard's preview). */
+  onClick?: (anchor: HTMLElement) => void
 }
 
 /** 1-based index of a portion's month within its split, e.g. Sep within Sep–Aug = 1. */
@@ -72,7 +72,8 @@ export function TransactionRow({
         type="button"
         className={`txn-row${onClick ? '' : ' is-static'}`}
         aria-label={ariaLabel}
-        onClick={onClick}
+        aria-haspopup={onClick ? 'menu' : undefined}
+        onClick={onClick ? (event) => onClick(event.currentTarget) : undefined}
       >
         {/* A small calendar leaf; the full date shows on hover. */}
         <span className="txn-row-date has-tooltip has-tooltip--right" data-tooltip={format(parseISO(row.date), 'MMMM do, yyyy')}>
@@ -119,6 +120,11 @@ export function TransactionRow({
         <span className={`txn-row-amount${row.amount > 0 ? ' is-income' : ''}${row.amount === 0 ? ' is-zero' : ''}`}>
           {formatCurrency(row.amount, row.currencyCode)}
         </span>
+        {onClick && (
+          <span className="txn-row-more" aria-hidden="true">
+            <MoreIcon />
+          </span>
+        )}
       </button>
     </li>
   )
