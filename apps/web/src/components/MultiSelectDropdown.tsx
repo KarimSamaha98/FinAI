@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { useDropdown } from '../hooks/useDropdown'
+import { ChevronDownIcon } from './icons'
 
 export interface MultiSelectOption {
   id: string
@@ -14,13 +15,10 @@ interface MultiSelectDropdownProps {
   onChange: (ids: string[]) => void
 }
 
-function triggerLabel(label: string, options: MultiSelectOption[], selectedIds: string[]): string {
-  if (selectedIds.length === 0) return `${label}: All`
-  if (selectedIds.length === 1) {
-    const match = options.find((o) => o.id === selectedIds[0])
-    return `${label}: ${match?.label ?? '1 selected'}`
-  }
-  return `${label}: ${selectedIds.length} selected`
+function triggerValue(options: MultiSelectOption[], selectedIds: string[]): string {
+  if (selectedIds.length === 0) return 'All'
+  if (selectedIds.length === 1) return options.find((o) => o.id === selectedIds[0])?.label ?? '1 selected'
+  return `${selectedIds.length} selected`
 }
 
 /** A closed-by-default dropdown for choosing zero or more options — used for category/account filters instead of a sprawling inline checkbox list. */
@@ -34,9 +32,10 @@ export function MultiSelectDropdown({ label, options, selectedIds, onChange }: M
   return (
     <div className="dropdown" ref={rootRef}>
       <button ref={triggerRef} type="button" className="dropdown-trigger" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-        {triggerLabel(label, options, selectedIds)}
+        <span className="dropdown-trigger-label">{label}</span>
+        {triggerValue(options, selectedIds)}
         <span className="dropdown-trigger-chevron" aria-hidden="true">
-          ▾
+          <ChevronDownIcon />
         </span>
       </button>
       {open && (

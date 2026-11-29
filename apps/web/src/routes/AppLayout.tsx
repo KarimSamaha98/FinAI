@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabaseClient'
-import { Button } from '../components/Button'
+import { IconButton } from '../components/IconButton'
 import { Avatar } from '../components/Avatar'
 import { CloseIcon, HomeIcon, InsightsIcon, LogoutIcon, MenuIcon, SettingsIcon, TransactionIcon } from '../components/icons'
 import { useProfile } from '../hooks/useProfile'
@@ -83,9 +83,7 @@ export function AppLayout() {
       <aside id="app-rail" ref={railRef} className="app-rail" aria-label="Main menu">
         <div className="app-rail-head">
           <span className="app-logo"><img src="/logo.png" alt="" aria-hidden="true" className="app-logo-mark" />Frugal AI</span>
-          <button type="button" className="app-menu-button app-menu-close" aria-label="Close menu" onClick={closeMenu}>
-            <CloseIcon />
-          </button>
+          <IconButton className="app-menu-close" variant="plain" label="Close menu" icon={<CloseIcon />} onClick={closeMenu} />
         </div>
         <nav className="app-rail-nav" aria-label="Primary">
           {NAV_LINKS.map(({ to, label, icon: Icon }) => (
@@ -101,14 +99,11 @@ export function AppLayout() {
             </NavLink>
           ))}
         </nav>
-        <div className="app-rail-identity">
-          <Avatar url={profile?.avatarUrl ?? null} name={profile?.displayName ?? null} size={36} />
+        <div className="app-rail-user">
+          <Avatar url={profile?.avatarUrl ?? null} name={profile?.displayName ?? null} size={30} />
           <span className="app-rail-identity-name">{shortDisplayName(profile?.displayName)}</span>
+          <IconButton variant="plain" size="small" label="Log out" icon={<LogoutIcon />} onClick={handleLogout} />
         </div>
-        <Button variant="secondary" className="app-rail-logout" aria-label="Log out" onClick={handleLogout}>
-          <LogoutIcon />
-          <span className="app-rail-label">Log out</span>
-        </Button>
       </aside>
       <div className="app-content">
         <DrawerProvider>

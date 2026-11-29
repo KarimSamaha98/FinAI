@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { useDropdown } from '../hooks/useDropdown'
 import { useFloatingPanel } from '../hooks/useFloatingPanel'
+import { ChevronDownIcon } from './icons'
 
 export interface FieldSelectOption<T extends string> {
   value: T
@@ -141,8 +142,8 @@ export function FieldSelect<T extends string>({
           <img src="/dropdown-arrow.svg" alt="" aria-hidden="true" className="field-select-auth-arrow" />
         ) : (
           <span className="field-select-chevron" aria-hidden="true">
-            ▾
-          </span>
+          <ChevronDownIcon />
+        </span>
         )}
       </button>
       {required && (

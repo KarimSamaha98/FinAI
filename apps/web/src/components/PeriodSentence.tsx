@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useDropdown } from '../hooks/useDropdown'
 import { formatPeriod } from '../lib/period'
 import type { InsightMode } from 'shared-types'
+import { ChevronDownIcon } from './icons'
 
 interface PeriodSentenceProps {
   mode: InsightMode
@@ -27,7 +28,9 @@ function ModeInlineDropdown({ mode, onChange }: { mode: InsightMode; onChange: (
         onClick={() => setOpen(o => !o)}
       >
         {currentLabel}
-        <span className="dropdown-trigger-chevron" aria-hidden="true">▾</span>
+        <span className="dropdown-trigger-chevron" aria-hidden="true">
+          <ChevronDownIcon />
+        </span>
       </button>
       {open && (
         <div ref={panelRef} className="dropdown-panel" role="listbox" aria-label="Report frequency">
@@ -72,7 +75,9 @@ function PeriodInlineDropdown({ mode, period, onChange }: { mode: InsightMode; p
         onClick={() => setOpen(o => !o)}
       >
         {label}
-        <span className="dropdown-trigger-chevron" aria-hidden="true">▾</span>
+        <span className="dropdown-trigger-chevron" aria-hidden="true">
+          <ChevronDownIcon />
+        </span>
       </button>
       {open && (
         <div ref={panelRef} className="dropdown-panel">

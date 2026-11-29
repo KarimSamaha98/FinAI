@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { useDropdown } from '../hooks/useDropdown'
+import { ChevronDownIcon } from './icons'
 
 export interface SelectOption<T extends string> {
   value: T
@@ -65,9 +66,10 @@ export function SelectDropdown<T extends string>({ label, value, options, onChan
           }
         }}
       >
-        {label}: {current?.label ?? '—'}
+        <span className="dropdown-trigger-label">{label}</span>
+        {current?.label ?? '—'}
         <span className="dropdown-trigger-chevron" aria-hidden="true">
-          ▾
+          <ChevronDownIcon />
         </span>
       </button>
       {open && (
