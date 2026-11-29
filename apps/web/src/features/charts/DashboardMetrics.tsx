@@ -1,7 +1,9 @@
 import type { CategoryChange, DashboardSummary } from 'shared-types'
 import { Card } from '../../components/Card'
+import { StatGroup } from '../../components/Stat'
+import { Skeleton } from '../../components/Skeleton'
 import { formatCurrency } from '../../lib/formatCurrency'
-import { StatTiles } from './StatGrid'
+import { StatTiles, type StatTileItem } from './StatGrid'
 import { significantChangeTiles } from './categoryChanges'
 
 interface SummaryCardProps {
@@ -15,11 +17,11 @@ interface SummaryCardProps {
 /** Placeholder tiles while a group loads. */
 function SkeletonTiles() {
   return (
-    <div className="changes-grid">
+    <StatGroup>
       {Array.from({ length: 4 }).map((_, i) => (
-        <div key={i} className="change-tile" style={{ minHeight: '4.5rem' }} />
+        <Skeleton key={i} shape="block" height="4.75rem" />
       ))}
-    </div>
+    </StatGroup>
   )
 }
 
@@ -28,41 +30,41 @@ function SkeletonTiles() {
  * same card — the categories that changed the most.
  */
 export function SummaryCard({ current, loading, changes, changesLoading, currencyCode }: SummaryCardProps) {
-  const placeholder = loading || undefined
-
-  const items = [
-    { key: 'expense', label: 'Total Expense', value: loading ? '—' : formatCurrency(current.totalExpense, currencyCode) },
+  const items: StatTileItem[] = [
+    { key: 'expense', label: 'Spent', value: formatCurrency(current.totalExpense, currencyCode) },
     {
       key: 'income',
-      label: 'Total Income',
-      value: loading ? '—' : formatCurrency(current.totalIncome, currencyCode),
-      color: placeholder ? undefined : current.totalIncome > 0 ? 'var(--amount-positive)' : undefined,
+      label: 'Earned',
+      value: formatCurrency(current.totalIncome, currencyCode),
+      tone: current.totalIncome > 0 ? 'income' : 'neutral',
     },
     {
       key: 'net',
-      label: 'Net Income',
-      value: loading ? '—' : formatCurrency(current.netIncome, currencyCode),
-      color: placeholder ? undefined : current.netIncome < 0 ? 'var(--danger)' : 'var(--amount-positive)',
+      label: 'Net',
+      value: formatCurrency(current.netIncome, currencyCode),
+      tone: current.netIncome < 0 ? 'negative' : 'income',
     },
     {
       key: 'savings',
-      label: 'Savings Rate',
-      value: loading ? '—' : (current.savingsRate === null ? '—' : `${(current.savingsRate * 100).toFixed(1)}%`),
-      color: placeholder ? undefined : current.savingsRate !== null && current.savingsRate < 0 ? 'var(--danger)' : 'var(--amount-positive)',
+      label: 'Savings rate',
+      value: current.savingsRate === null ? '—' : `${(current.savingsRate * 100).toFixed(1)}%`,
+      tone: current.savingsRate !== null && current.savingsRate < 0 ? 'negative' : 'income',
     },
   ]
   const changeTiles = significantChangeTiles(changes)
 
   return (
-    <Card style={{ padding: 'var(--space-4)', marginBottom: 'var(--space-5)' }}>
-      <h4 className="insights-subheader">Summary</h4>
-      <p className="insights-hint">What you should remember</p>
-      <StatTiles items={items} />
+    <Card title="Summary" description="Where this period’s money came from and went.">
+      {loading ? <SkeletonTiles /> : <StatTiles items={items} />}
 
       <hr className="insights-keyline" />
 
-      <h4 className="insights-subheader">Changes</h4>
-      <p className="insights-hint">Categories with the most significant change</p>
+      <div className="card-header">
+        <div className="card-heading">
+          <h3 className="card-title">Biggest changes</h3>
+          <p className="card-description">Categories that moved the most against recent periods.</p>
+        </div>
+      </div>
       {changesLoading ? (
         <SkeletonTiles />
       ) : changeTiles.length > 0 ? (

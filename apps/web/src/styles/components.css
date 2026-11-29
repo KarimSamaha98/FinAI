@@ -933,7 +933,7 @@
   font: var(--type-caption-1);
   font-weight: 600;
   text-transform: uppercase;
-  color: var(--label-tertiary);
+  color: var(--text-muted);
 }
 
 .date-grid-day {
@@ -3076,9 +3076,9 @@ dialog::backdrop {
 }
 
 .chart-header-subtitle {
-  font-size: 0.8rem;
+  font: var(--type-footnote);
   font-weight: 500;
-  color: var(--label-tertiary);
+  color: var(--text-muted);
 }
 
 .chart-header-arrows {
@@ -3706,7 +3706,6 @@ dialog::backdrop {
 /* Expenses | Income switch: full width, between Top Expenses and the per-side sections. */
 .segmented.insights-flow-tabs {
   display: flex;
-  margin: var(--space-5) 0;
 }
 
 .segmented.insights-flow-tabs .segmented-option {
@@ -4057,4 +4056,14 @@ dialog::backdrop {
   justify-content: space-between;
   gap: var(--space-2) var(--space-3);
   margin-top: var(--space-2);
+}
+
+/* Positions a ChartTooltip for charts drawn in HTML (the calendar heatmap):
+   centred above the hovered cell, in viewport coordinates. */
+.chart-tooltip-anchor {
+  position: fixed;
+  z-index: 100;
+  transform: translate(-50%, -100%);
+  pointer-events: none;
+  white-space: nowrap;
 }

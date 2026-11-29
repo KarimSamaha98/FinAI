@@ -18,6 +18,6 @@ export function significantChangeTiles(changes: CategoryChange[]): StatTileItem[
       key: `${change.categoryId ?? 'uncategorized'}-${change.type}`,
       label: change.categoryName,
       value: `${change.percentChange > 0 ? '+' : ''}${change.percentChange.toFixed(0)}%`,
-      color: change.type === 'expense_spike' || change.type === 'income_reduction' ? 'var(--danger)' : 'var(--amount-positive)',
+      tone: change.type === 'expense_spike' || change.type === 'income_reduction' ? 'negative' : 'positive',
     }))
 }

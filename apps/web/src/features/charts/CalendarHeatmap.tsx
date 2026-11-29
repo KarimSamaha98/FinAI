@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import type { AmountKind, HeatmapDay, InsightMode } from 'shared-types'
+import { ChartTooltip } from '../../components/ChartTooltip'
 import { formatCurrency } from '../../lib/formatCurrency'
 import { addDays, endOfMonth, format, parseISO, startOfMonth } from 'date-fns'
 
@@ -182,9 +183,8 @@ export function CalendarHeatmap({ title, days, kind, currencyCode, period, mode,
         </div>
 
         {tooltip && (
-          <div style={{ position: 'fixed', left: `${tooltip.x}px`, top: `${tooltip.y}px`, transform: 'translate(-50%, -100%)', background: 'var(--surface-raised)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', padding: '0.4rem 0.65rem', boxShadow: 'var(--shadow-md)', pointerEvents: 'none', zIndex: 100, whiteSpace: 'nowrap' }}>
-            <div style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>{format(parseISO(tooltip.date), 'MMM d, yyyy')}</div>
-            <div className="mono" style={{ fontWeight: 700, fontSize: '0.9rem' }}>{tooltip.amount}</div>
+          <div className="chart-tooltip-anchor" style={{ left: tooltip.x, top: tooltip.y }}>
+            <ChartTooltip title={format(parseISO(tooltip.date), 'MMM d, yyyy')} rows={[{ value: tooltip.amount }]} />
           </div>
         )}
       </div>
@@ -236,9 +236,8 @@ export function CalendarHeatmap({ title, days, kind, currencyCode, period, mode,
       </div>
 
       {tooltip && (
-        <div style={{ position: 'fixed', left: `${tooltip.x}px`, top: `${tooltip.y}px`, transform: 'translate(-50%, -100%)', background: 'var(--surface-raised)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', padding: '0.4rem 0.65rem', boxShadow: 'var(--shadow-md)', pointerEvents: 'none', zIndex: 100, whiteSpace: 'nowrap' }}>
-          <div style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>{format(parseISO(tooltip.date), 'MMM d, yyyy')}</div>
-          <div className="mono" style={{ fontWeight: 700, fontSize: '0.9rem' }}>{tooltip.amount}</div>
+        <div className="chart-tooltip-anchor" style={{ left: tooltip.x, top: tooltip.y }}>
+          <ChartTooltip title={format(parseISO(tooltip.date), 'MMM d, yyyy')} rows={[{ value: tooltip.amount }]} />
         </div>
       )}
     </div>
