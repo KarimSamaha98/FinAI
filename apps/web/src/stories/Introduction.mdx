@@ -1,0 +1,74 @@
+import { Meta } from '@storybook/addon-docs/blocks'
+
+<Meta title="Introduction" />
+
+# Frugal AI design system
+
+This Storybook documents the web app's UI. Its stories render the **real components with the real CSS**
+(`src/index.css` for tokens, `src/styles/components.css` for components), so what you see here is what ships.
+Use the **Theme** toolbar button to switch between light, dark, and both side by side.
+
+```bash
+pnpm storybook            # from the repo root: http://localhost:6006
+pnpm build-storybook      # static build in apps/web/storybook-static
+```
+
+## The language
+
+Every screen should read as if one person designed it. These rules make that happen.
+
+### 1. Three surfaces, always in the same order
+The **page** (`--bg`, grouped gray / black) holds **cards** (`--surface`, white / near-black). Cards hold
+**tiles** and **fields** one step back (`--bg` again, or `--fill-tertiary`). The step in background carries
+the separation: cards have no borders. **Glass** (`--glass-*`) is only for things that float above
+content: the sidebar, popovers, menus, the back button and chart tooltips.
+
+### 2. Every screen starts the same way
+`Page` sets one of three widths (`narrow` for forms and settings, `default` for lists, `wide` for dashboards)
+and the vertical rhythm (`--space-4` between sections). `PageHeader` is always first: optional back button
+on the **leading** side, a Large Title, an optional one-line description, and page actions on the trailing side.
+
+### 3. Every section introduces itself the same way
+Give a `Card` a `title` (Headline) and a `description` (Footnote, secondary label), plus an optional
+`action`. Don't hand-roll `<h2>`/`<h4>` + hint paragraphs inside cards.
+
+### 4. Color means something
+| Color | Meaning |
+| --- | --- |
+| **Tint** (forest green, `--accent`) | Interactive: filled buttons, selection, links, focus. |
+| **Teal** (`--amount-positive`) | Money coming in: income amounts and income series. |
+| **Coral** (`--outflow`) | Money going out, **in charts** only, where it sits next to income. In lists, expenses are the norm, so they keep the label color. |
+| **Red** (`--danger`) | Errors, destructive actions, money owed (negative balances), changes for the worse. |
+| **Yellow** (`--status-attention`) | Waiting on the user, but not an error (e.g. uncategorized transactions). |
+| **Series 1–8** | Categorical data only (one per category). Never decoration. |
+
+Balances are stocks, not flows, so they stay in the label color unless negative.
+
+### 5. One prominent action per view
+At most one `primary` button per screen or sheet. Secondary actions are `secondary` (gray) or
+`tinted`. Destructive actions are `danger` and never primary. Row-level actions are quiet `IconButton`s
+(`plain` / `danger`) that only color on hover or focus.
+
+### 6. Async regions have three states
+Anything that loads needs a **loading** state (`Skeleton` shaped like the content, or `LoadingState`), an
+**empty** state (`EmptyState`, which says why it's empty and what to do next), and an **error** state
+(`Alert`, or `EmptyState tone="error"` with a retry when nothing can be shown).
+
+### 7. Tokens, not values
+Components reference tokens only. Inline `style` is for values computed at runtime (a bar's width,
+an account's card color), never for spacing, color or type. A new color goes into the semantic tier
+of `index.css` with a light and dark value (`light-dark()`), plus an increased-contrast override if it carries text.
+
+### 8. Accessible by default
+Text clears 4.5:1 in both themes (use `--text-muted` for secondary text; `--label-tertiary` is for
+placeholders and disabled glyphs only). Hit targets grow to 44pt on touch screens. Icon-only buttons
+need a `label`. Before merging, check light, dark, Increase Contrast, Reduce Transparency and Reduce Motion.
+The **Accessibility** panel on each story runs axe against it.
+
+## Theming
+
+Each color token is declared once as `light-dark(light, dark)`. Which side applies is decided by `color-scheme`:
+
+- default: follows the OS (`color-scheme: light dark` on `:root`)
+- `<html data-theme="light|dark">`: forced (Settings → Appearance, stored in `localStorage` under `frugal.theme`)
+- any element with `color-scheme: dark` renders its subtree dark (the side-by-side view uses this)

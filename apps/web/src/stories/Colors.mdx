@@ -1,0 +1,88 @@
+import { Meta } from '@storybook/addon-docs/blocks'
+import { ColorSwatches } from './foundations'
+
+<Meta title="Foundations/Colors" />
+
+# Colors
+
+Three tiers: **primitives** (system colors, grays, brand) → **semantic** (what a color means) → **app aliases**
+(the short names components use). Components use the semantic and alias tiers only. Every swatch shows its
+light and dark value.
+
+## Brand and tint
+
+<ColorSwatches
+  tokens={[
+    { token: '--accent', use: 'Filled controls, selection (= --tint-fill)' },
+    { token: '--accent-text', use: 'Tint for text, icons, links (= --tint-text)' },
+    { token: '--tint-soft', use: 'Tinted button and selected-row background' },
+    { token: '--accent-contrast', use: 'Label on a filled tint' },
+  ]}
+/>
+
+## Money
+
+<ColorSwatches
+  tokens={[
+    { token: '--amount-positive', use: 'Income: amounts, series, stat tiles' },
+    { token: '--outflow', use: 'Expenses, in charts' },
+    { token: '--danger', use: 'Errors, destructive, money owed' },
+  ]}
+/>
+
+## Status
+
+<ColorSwatches
+  tokens={[
+    { token: '--success', use: 'Confirmation (alerts)' },
+    { token: '--status-warning', use: 'Warnings' },
+    { token: '--status-attention', use: 'Waiting on the user: icon' },
+    { token: '--status-attention-soft', use: 'Waiting on the user: background' },
+  ]}
+/>
+
+## Surfaces
+
+<ColorSwatches
+  tokens={[
+    { token: '--bg', use: 'Page background; tiles inside cards' },
+    { token: '--surface', use: 'Cards' },
+    { token: '--surface-raised', use: 'Sheets, dragged rows' },
+    { token: '--glass-bg', use: 'Floating layer (sidebar, back button)' },
+    { token: '--glass-bg-strong', use: 'Popovers, menus, tooltips' },
+    { token: '--scrim', use: 'Behind sheets and drawers' },
+  ]}
+/>
+
+## Labels
+
+<ColorSwatches
+  tokens={[
+    { token: '--text', use: 'Primary text' },
+    { token: '--text-muted', use: 'Secondary text (passes 4.5:1)' },
+    { token: '--label-tertiary', use: 'Placeholders, disabled glyphs only' },
+    { token: '--label-quaternary', use: 'Faintest marks' },
+  ]}
+/>
+
+## Fills and separators
+
+<ColorSwatches
+  tokens={[
+    { token: '--fill-primary', use: 'Strongest control fill' },
+    { token: '--fill-secondary', use: 'Hovered control' },
+    { token: '--fill-tertiary', use: 'Fields, gray buttons, chips' },
+    { token: '--fill-quaternary', use: 'Row hover' },
+    { token: '--separator', use: 'Hairlines' },
+    { token: '--separator-opaque', use: 'Hairlines over imagery; IC mode' },
+  ]}
+/>
+
+## Chart series
+
+Categorical palette in color-vision-deficiency-aware order. A category's color is stable across the ledger
+and Insights (`lib/categoryColor.ts`). Use for categorical data only.
+
+<ColorSwatches
+  tokens={[1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({ token: `--series-${n}`, use: `Series ${n}` }))}
+/>

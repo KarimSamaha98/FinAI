@@ -1,0 +1,21 @@
+import { Meta } from '@storybook/addon-docs/blocks'
+import { AppIconGallery, CategoryIconGallery } from './foundations'
+
+<Meta title="Foundations/Icons" />
+
+# Icons
+
+Inline stroke icons, 24-unit grid, 1.8 stroke, `currentColor`, no icon dependency. They're always
+decorative (`aria-hidden`): whatever holds an icon carries the accessible name.
+
+## App icons
+
+`src/components/icons.tsx`
+
+<AppIconGallery />
+
+## Category icons
+
+`src/components/categoryIcons.tsx`. Each category picks one; no two categories share an icon.
+
+<CategoryIconGallery />

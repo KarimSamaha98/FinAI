@@ -1,0 +1,40 @@
+import { Meta } from '@storybook/addon-docs/blocks'
+import { SpaceScale, RadiusScale, ElevationScale } from './foundations'
+
+<Meta title="Foundations/Layout & shape" />
+
+# Layout and shape
+
+## Spacing
+
+A 4pt grid. Sections on a page are `--space-4` apart (the `Page` gap); fields in a form `--space-3`;
+controls in a row `--space-2`.
+
+<SpaceScale />
+
+## Page widths
+
+| Token | Width | Use |
+| --- | --- | --- |
+| `--page-narrow` | 640px | Forms, settings, single-column flows (Settings, Account settings, Import) |
+| `--page-default` | 960px | Lists and mixed content (Transactions, Insights) |
+| `--page-wide` | 1120px | Dashboards with side-by-side cards (Home) |
+
+## Radii
+
+Corners nest concentrically: an inner radius = outer radius − padding. Cards are `--radius-lg`, tiles and
+fields inside them `--radius-md` / `--radius-sm`, sheets `--radius-sheet`, buttons and chips are capsules
+(`--radius-full`).
+
+<RadiusScale />
+
+## Elevation
+
+Content stays flat; only floating things cast shadows. Glass is the floating control layer.
+
+<ElevationScale />
+
+## Hit targets
+
+`--control-height` (36px) on pointer devices, growing to `--hit-min` (44pt) on touch screens
+(`@media (pointer: coarse)`). Fields are `--field-height` (44px) everywhere.
