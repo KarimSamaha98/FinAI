@@ -7,58 +7,43 @@ import { useAuth } from './useAuth'
 import { useCurrencies } from '../../hooks/useCurrencies'
 import { Alert } from '../../components/Alert'
 import { FieldSelect } from '../../components/FieldSelect'
+import { Button } from '../../components/Button'
+import { Avatar } from '../../components/Avatar'
 
 type Mode = 'login' | 'signup'
 
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024
 const PHOTO_TYPES = 'image/png,image/jpeg,image/webp,image/gif'
 
-interface AuthSelectProps {
-  label: string
-  value: string
-  onChange: (value: string) => void
-  options: { value: string; label: string }[]
-}
-
-/** Pill dropdown from the Figma reference: the label doubles as the placeholder. */
-function AuthSelect({ label, value, onChange, options }: AuthSelectProps) {
-  return <FieldSelect variant="auth" aria-label={label} placeholder={label} required value={value} options={options} onChange={onChange} />
-}
-
-function ProfilePhotoField({ file, onChange }: { file: File | null; onChange: (file: File | null) => void }) {
+function ProfilePhotoField({ file, name, onChange }: { file: File | null; name: string; onChange: (file: File | null) => void }) {
   const previewUrl = useMemo(() => (file ? URL.createObjectURL(file) : null), [file])
   useEffect(() => () => {
     if (previewUrl) URL.revokeObjectURL(previewUrl)
   }, [previewUrl])
 
   return (
-    <div className="auth-photo">
-      <label className="auth-photo-picker" aria-label={file ? 'Change profile photo' : 'Add a profile photo (optional)'}>
-        {previewUrl ? (
-          <img src={previewUrl} alt="" className="auth-photo-preview" />
-        ) : (
-          <span className="auth-photo-hint">
-            Tap to add
-            <br />a photo
-            <br />
-            (optional)
-          </span>
+    <div className="field-group">
+      <span className="field-label">Profile photo (optional)</span>
+      <div className="auth-photo-row">
+        <Avatar url={previewUrl} name={name || null} size={40} />
+        <label className="btn btn-secondary btn-sm">
+          {file ? 'Change' : 'Choose image'}
+          <input
+            type="file"
+            accept={PHOTO_TYPES}
+            className="visually-hidden"
+            onChange={(e) => {
+              onChange(e.target.files?.[0] ?? null)
+              e.target.value = ''
+            }}
+          />
+        </label>
+        {file && (
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => onChange(null)}>
+            Remove
+          </button>
         )}
-        <input
-          type="file"
-          accept={PHOTO_TYPES}
-          className="visually-hidden"
-          onChange={(e) => {
-            onChange(e.target.files?.[0] ?? null)
-            e.target.value = ''
-          }}
-        />
-      </label>
-      {file && (
-        <button type="button" className="auth-photo-remove" aria-label="Remove photo" onClick={() => onChange(null)}>
-          ×
-        </button>
-      )}
+      </div>
     </div>
   )
 }
@@ -135,7 +120,7 @@ export function LoginPage() {
         }
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Something went wrong')
+      setError(err instanceof Error ? err.message : 'Something went wrong. Try again.')
     } finally {
       setSubmitting(false)
     }
@@ -145,13 +130,15 @@ export function LoginPage() {
 
   return (
     <div className="auth-shell">
+      <div className="auth-brand">
+        <img src="/logo.png" alt="" aria-hidden="true" className="auth-brand-icon" />
+        <span>Frugal AI</span>
+      </div>
       <div className={`auth-panel${isSignup ? ' auth-panel-wide' : ''}`}>
-        <div className="auth-brand">
-          <img src="/logo.png" alt="" aria-hidden="true" className="auth-brand-icon" />
-          <span className="app-logo">Frugal AI</span>
+        <div className="auth-heading">
+          <h1 className="auth-title">{isSignup ? 'Create your account' : 'Log in'}</h1>
+          <p className="auth-subtitle">{isSignup ? 'Track every account and see where your money goes.' : 'Welcome back. Log in to see where your money went.'}</p>
         </div>
-        <h1 className="auth-title">{isSignup ? 'Create your account' : 'Welcome back'}</h1>
-        <p className="auth-subtitle">{isSignup ? 'Track every account in one place.' : 'Log in to see where your money went.'}</p>
 
         {confirmationSent ? (
           <Alert variant="success">
@@ -159,59 +146,56 @@ export function LoginPage() {
             {photo && ' You can add your profile photo from Settings once you’re in.'}
           </Alert>
         ) : (
-          <form onSubmit={handleSubmit} className="auth-form">
-            <div className="auth-fields">
-              {isSignup && <ProfilePhotoField file={photo} onChange={handlePhotoChange} />}
-              {isSignup && (
-                <input
-                  className="auth-input"
-                  aria-label="Name"
-                  placeholder="Name"
-                  required
-                  maxLength={80}
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  autoComplete="name"
-                />
-              )}
+          <form onSubmit={handleSubmit} className="form-stack">
+            {isSignup && (
+              <label>
+                Name
+                <input required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
+              </label>
+            )}
+            <label>
+              Email
+              <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" placeholder="you@example.com" />
+            </label>
+            <label>
+              Password
               <input
-                className="auth-input"
-                type="email"
-                aria-label="Email"
-                placeholder="Email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                autoComplete="email"
-              />
-              <input
-                className="auth-input"
                 type="password"
-                aria-label="Password"
-                placeholder="Password"
                 required
                 minLength={8}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 autoComplete={isSignup ? 'new-password' : 'current-password'}
               />
-              {isSignup && <AuthSelect label="Country" value={countryCode} onChange={handleCountryChange} options={countryOptions} />}
-              {isSignup && <AuthSelect label="Currency" value={currencyCode} onChange={setCurrencyCode} options={currencyOptions} />}
-            </div>
+              {isSignup && <span className="field-hint">At least 8 characters.</span>}
+            </label>
+            {isSignup && (
+              <div className="field-row">
+                <label>
+                  Country
+                  <FieldSelect aria-label="Country" placeholder="Choose…" required value={countryCode} options={countryOptions} onChange={handleCountryChange} />
+                </label>
+                <label>
+                  Home currency
+                  <FieldSelect aria-label="Home currency" placeholder="Choose…" required value={currencyCode} options={currencyOptions} onChange={setCurrencyCode} />
+                </label>
+              </div>
+            )}
+            {isSignup && <ProfilePhotoField file={photo} name={name} onChange={handlePhotoChange} />}
             {error && <Alert variant="error">{error}</Alert>}
-            <button type="submit" className="auth-submit" disabled={submitting}>
-              {submitting ? 'Working…' : isSignup ? 'Sign up' : 'Log in'}
-            </button>
+            <Button type="submit" variant="primary" className="btn-block" loading={submitting}>
+              {isSignup ? 'Create account' : 'Log in'}
+            </Button>
           </form>
         )}
-
-        <p className="auth-switch-line">
-          {isSignup ? 'Already have an account? ' : "Don't have an account? "}
-          <button type="button" className="auth-switch" onClick={() => switchMode(isSignup ? 'login' : 'signup')}>
-            {isSignup ? 'Log in' : 'Sign up'}
-          </button>
-        </p>
       </div>
+
+      <p className="auth-switch-line">
+        {isSignup ? 'Already have an account? ' : 'New to Frugal AI? '}
+        <button type="button" className="text-button" onClick={() => switchMode(isSignup ? 'login' : 'signup')}>
+          {isSignup ? 'Log in' : 'Create an account'}
+        </button>
+      </p>
     </div>
   )
 }
