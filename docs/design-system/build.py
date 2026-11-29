@@ -325,12 +325,12 @@ td.pass {{ color: #008932; font-weight: 600; }} td.pass-large {{ color: #c55300;
 .type-meta {{ font: var(--type-caption-1); color: #555; }} .type-meta span {{ color: #111; }}
 .space-grid {{ display: flex; flex-direction: column; gap: .35rem; }}
 .space-item {{ display: grid; grid-template-columns: 60px 100px 1fr; align-items: center; gap: .6rem; font: var(--type-footnote); }}
-.space-bar {{ height: 14px; border-radius: 4px; background: var(--brand-navy); }}
+.space-bar {{ height: 14px; border-radius: 4px; background: var(--brand-fill); }}
 .radius-grid {{ display: grid; grid-template-columns: repeat(4, 1fr); gap: .9rem; }}
 .radius-item {{ display: flex; flex-direction: column; gap: .2rem; font: var(--type-caption-1); color: #555; }}
-.radius-box {{ height: 70px; background: #f2f2f7; box-shadow: inset 0 0 0 1.5px var(--brand-navy); }}
+.radius-box {{ height: 70px; background: #f2f2f7; box-shadow: inset 0 0 0 1.5px var(--brand-fill); }}
 .concentric {{ position: relative; width: 220px; height: 130px; border-radius: 26px; background: #f2f2f7; padding: 12px; box-shadow: inset 0 0 0 1px #c6c6c8; }}
-.concentric div {{ height: 100%; border-radius: 14px; background: #fff; box-shadow: inset 0 0 0 1.5px var(--brand-navy); display: flex; align-items: center; justify-content: center; font: var(--type-footnote); color: #555; }}
+.concentric div {{ height: 100%; border-radius: 14px; background: #fff; box-shadow: inset 0 0 0 1.5px var(--brand-fill); display: flex; align-items: center; justify-content: center; font: var(--type-footnote); color: #555; }}
 .glass-stage {{ position: relative; height: 230px; border-radius: 26px; overflow: hidden; background: radial-gradient(circle at 15% 35%, #1e3a8a 0, transparent 40%), radial-gradient(circle at 75% 30%, #00c3d0 0, transparent 35%), radial-gradient(circle at 55% 95%, #ff8d28 0, transparent 40%), #f2f2f7; }}
 .glass-stage .stripe {{ position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 46px, rgba(0,0,0,.18) 46px 52px); }}
 .glass-card {{ position: absolute; top: 30px; height: 170px; width: 30%; border-radius: 34px; display: flex; align-items: flex-end; padding: 14px; font: var(--type-footnote); font-weight: 600; }}
