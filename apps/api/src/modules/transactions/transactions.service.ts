@@ -4,7 +4,7 @@ import type { CategorizeTransactionsInput, CreateTransactionInput, Transaction, 
 import { DB } from '../../db/db.module.js'
 import type { Db } from '../../db/client.js'
 import { runInTenantContext } from '../../db/tenant-context.js'
-import { transactions } from '../../db/schema.js'
+import { reconciliationGroupMembers, reconciliationGroups, transactions } from '../../db/schema.js'
 import { loadHomeCurrency } from '../../common/profile.js'
 import { mapPostgresError } from '../../common/postgres-error.js'
 import type { ListTransactionsFilter } from '../reporting/reporting-query.service.js'
@@ -182,9 +182,28 @@ export class TransactionsService {
 
   async delete(userId: string, id: string): Promise<void> {
     return runInTenantContext(this.db, userId, async (tx) => {
+      // The membership row cascades with the transaction, but the group would
+      // survive with a single member and keep showing as a "linked" row.
+      const [membership] = await tx
+        .select({ groupId: reconciliationGroupMembers.groupId })
+        .from(reconciliationGroupMembers)
+        .where(eq(reconciliationGroupMembers.transactionId, id))
+
       const [row] = await tx.delete(transactions).where(eq(transactions.id, id)).returning()
       if (!row) {
         throw new NotFoundException('Transaction not found')
+      }
+
+      if (membership) {
+        const remaining = await tx
+          .select({ id: reconciliationGroupMembers.id })
+          .from(reconciliationGroupMembers)
+          .where(eq(reconciliationGroupMembers.groupId, membership.groupId))
+        // Same rule as unlinking (ReconciliationService.removeMember): a group needs two members.
+        if (remaining.length < 2) {
+          await tx.delete(reconciliationGroupMembers).where(eq(reconciliationGroupMembers.groupId, membership.groupId))
+          await tx.delete(reconciliationGroups).where(eq(reconciliationGroups.id, membership.groupId))
+        }
       }
     })
   }

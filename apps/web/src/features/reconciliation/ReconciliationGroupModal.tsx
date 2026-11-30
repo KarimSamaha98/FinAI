@@ -1,4 +1,8 @@
+import { useEffect, useState } from 'react'
 import type { Account, Category, ReconciliationGroupWithComputed, Transaction } from 'shared-types'
+import { apiClient } from '../../lib/apiClient'
+import { Skeleton } from '../../components/Skeleton'
+import { Alert } from '../../components/Alert'
 import { Modal } from '../../components/Modal'
 import { Button } from '../../components/Button'
 import { Badge } from '../../components/Badge'
@@ -36,10 +40,36 @@ export function ReconciliationGroupModal({
   onRemoveMember,
   onDeleteGroup,
 }: ReconciliationGroupModalProps) {
-  // All members share one currency (enforced at creation) — despite its name,
+  // `transactions` only holds what the ledger loaded for its current filters
+  // (date range, categories). Members outside them, e.g. a repayment dated last
+  // month, are fetched by id so the group always shows every member.
+  const [fetched, setFetched] = useState<Record<string, Transaction>>({})
+  const [fetchError, setFetchError] = useState<string | null>(null)
+  const memberKey = group.memberTransactionIds.join(',')
+  useEffect(() => {
+    const loaded = new Set(transactions.map((t) => t.id))
+    const missing = group.memberTransactionIds.filter((id) => !loaded.has(id))
+    if (missing.length === 0) return
+    let cancelled = false
+    Promise.all(missing.map((id) => apiClient.get<Transaction>(`/transactions/${id}`)))
+      .then((rows) => {
+        if (!cancelled) setFetched(Object.fromEntries(rows.map((t) => [t.id, t])))
+      })
+      .catch((err) => {
+        if (!cancelled) setFetchError(err instanceof Error ? err.message : 'We couldn’t load every linked transaction.')
+      })
+    return () => {
+      cancelled = true
+    }
+    // memberKey stands in for the member id list.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [memberKey, transactions])
+  const findMember = (id: string) => transactions.find((t) => t.id === id) ?? fetched[id]
+
+  // All members share one currency (enforced at creation). Despite its name,
   // netAmountHomeCurrency is in that shared currency, not the user's home
   // currency; the anchor's own currencyCode is the correct one to display it in.
-  const anchor = transactions.find((t) => t.id === group.anchorTransactionId)
+  const anchor = findMember(group.anchorTransactionId)
   const netCurrency = anchor?.currencyCode ?? 'USD'
 
   return (
@@ -50,10 +80,20 @@ export function ReconciliationGroupModal({
       title={group.label || 'Linked transactions'}
       description={`These ${group.memberTransactionIds.length} transactions show as one row in your ledger, at their net amount, under the main transaction’s category (${categoryName(categories, group.anchorCategoryId)}). Unlinking never deletes a transaction.`}
     >
+      {fetchError && <Alert variant="error">{fetchError}</Alert>}
       <div className="select-table">
         {group.memberTransactionIds.map((id) => {
-          const member = transactions.find((t) => t.id === id)
-          if (!member) return null
+          const member = findMember(id)
+          if (!member) {
+            return (
+              <div key={id} className="select-row is-static" aria-busy="true">
+                <Skeleton width="5rem" />
+                <Skeleton width="60%" />
+                <Skeleton width="4.5rem" />
+                <span />
+              </div>
+            )
+          }
           const isMain = id === group.anchorTransactionId
           return (
             <div key={id} className="select-row is-static">

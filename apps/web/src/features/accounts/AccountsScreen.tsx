@@ -227,22 +227,27 @@ export function AccountsScreen() {
       return [{ label: 'Edit split', icon: <SplitIcon />, onSelect: () => setSplitTarget(transaction) }]
     }
 
+    // A linked row always offers its group, even when some of its members fall
+    // outside the loaded filters. It can't be split: a transaction is either
+    // linked or split, never both.
+    if (row.kind === 'reconciliation_net' && row.reconciliationGroupId) {
+      const groupId = row.reconciliationGroupId
+      const group = groups.find((g) => g.id === groupId)
+      const groupAnchor = group ? findTransaction(group.anchorTransactionId) : undefined
+      const linkActions: MenuItem[] = [{ label: 'View linked transactions', icon: <LinkIcon />, onSelect: () => setViewingGroupId(groupId) }]
+      if (groupAnchor) linkActions.push({ label: 'Link more transactions', icon: <LinkIcon />, onSelect: () => setReconcileAnchor(groupAnchor) })
+      return linkActions
+    }
+
     const anchorTransaction = findTransaction(row.sourceTransactionIds[0])
     if (!anchorTransaction) return []
 
-    const actions: MenuItem[] = []
-    if (row.kind === 'plain') {
-      actions.push({ label: 'Edit', icon: <PencilIcon />, onSelect: () => setEditingId(anchorTransaction.id) })
-    }
-    if (row.kind === 'reconciliation_net' && row.reconciliationGroupId) {
-      const groupId = row.reconciliationGroupId
-      actions.push({ label: 'View linked transactions', icon: <LinkIcon />, onSelect: () => setViewingGroupId(groupId) })
-    }
-    actions.push({ label: 'Split across months', icon: <SplitIcon />, onSelect: () => setSplitTarget(anchorTransaction) })
-    actions.push({ label: row.kind === 'reconciliation_net' ? 'Link more transactions' : 'Link to other transactions', icon: <LinkIcon />, onSelect: () => setReconcileAnchor(anchorTransaction) })
-    if (row.kind === 'plain') {
-      actions.push({ label: 'Delete', icon: <TrashIcon />, danger: true, onSelect: () => setDeletingId(anchorTransaction.id) })
-    }
+    const actions: MenuItem[] = [
+      { label: 'Edit', icon: <PencilIcon />, onSelect: () => setEditingId(anchorTransaction.id) },
+      { label: 'Split across months', icon: <SplitIcon />, onSelect: () => setSplitTarget(anchorTransaction) },
+      { label: 'Link to other transactions', icon: <LinkIcon />, onSelect: () => setReconcileAnchor(anchorTransaction) },
+      { label: 'Delete', icon: <TrashIcon />, danger: true, onSelect: () => setDeletingId(anchorTransaction.id) },
+    ]
     return actions
   }
 

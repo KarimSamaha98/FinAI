@@ -70,7 +70,7 @@ export function Menu({ anchor, open, onClose, items, label, 'aria-label': ariaLa
     }
   }, [open, anchor, onClose])
 
-  if (!open) return null
+  if (!open || items.length === 0) return null
 
   function close() {
     onClose()
