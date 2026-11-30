@@ -106,7 +106,7 @@ export function AccountsScreen() {
   const [deletingId, setDeletingId] = useState<string | null>(null)
 
   const { categories, activeCategories } = useCategories()
-  const { accounts, loading: accountsLoading, error: accountsError, createAccount, uploadCardImage, refresh: refreshAccounts } = useAccounts()
+  const { accounts, loading: accountsLoading, error: accountsError, createAccount, refresh: refreshAccounts } = useAccounts()
   const accountIds = selectedIds
   const singleSelectedId = selectedIds.length === 1 ? selectedIds[0] : null
   const { profiles: accountProfiles, loading: accountProfilesLoading } = useImportProfiles(singleSelectedId ?? undefined)
@@ -386,7 +386,6 @@ export function AccountsScreen() {
           open={showAccountForm}
           onClose={() => setShowAccountForm(false)}
           createAccount={createAccount}
-          uploadCardImage={uploadCardImage}
           defaultCardColor={CARD_COLOR_PALETTE[accounts.length % CARD_COLOR_PALETTE.length]}
           onCreated={(id) => setSelectedIds([id])}
         />

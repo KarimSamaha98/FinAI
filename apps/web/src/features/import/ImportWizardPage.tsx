@@ -71,7 +71,7 @@ export function ImportWizardPage() {
   const navigate = useNavigate()
   const { activeCategories } = useCategories()
   const { profiles, loading: profilesLoading, createProfile } = useImportProfiles()
-  const { accounts, createAccount, uploadCardImage } = useAccounts()
+  const { accounts, createAccount } = useAccounts()
   const [showAccountForm, setShowAccountForm] = useState(false)
   const [step, setStep] = useState<Step>(() =>
     uploadedHandoff ? { name: 'choose-account', uploadedFileId: uploadedHandoff.uploadedFileId, fileName: uploadedHandoff.fileName } : { name: 'upload' },
@@ -224,7 +224,6 @@ export function ImportWizardPage() {
           open={showAccountForm}
           onClose={() => setShowAccountForm(false)}
           createAccount={createAccount}
-          uploadCardImage={uploadCardImage}
           defaultCardColor={CARD_COLOR_PALETTE[accounts.length % CARD_COLOR_PALETTE.length]}
           // A brand-new account has no CSV profile, so go straight to setting one up with this file.
           onCreated={(accountId) => {

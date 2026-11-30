@@ -13,13 +13,13 @@ import { ACCOUNT_TYPE_OPTIONS } from '../../lib/accountTypes'
 import { FieldSelect } from '../../components/FieldSelect'
 import { FieldDatePicker } from '../../components/FieldDatePicker'
 import { useCurrencies } from '../../hooks/useCurrencies'
-import { AccountAppearanceEditor, MAX_ACCOUNT_IMAGE_BYTES } from './AccountAppearanceEditor'
+import { AccountColorPicker } from './AccountColorPicker'
 import { UpdateBalanceModal } from './UpdateBalanceModal'
 
 export function AccountSettingsPage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
-  const { accounts, updateAccount, deleteAccount, uploadCardImage, removeCardImage } = useAccounts()
+  const { accounts, updateAccount, deleteAccount } = useAccounts()
   const { profiles, deleteProfile } = useImportProfiles(id)
   const { options: currencyOptions } = useCurrencies()
   const account = accounts.find((a) => a.id === id)
@@ -75,36 +75,6 @@ export function AccountSettingsPage() {
       }
     }
     colorSave.current = { timer: setTimeout(save, 400), save }
-  }
-
-  async function handleCardPhoto(file: File) {
-    if (!account) return
-    setError(null)
-    if (file.size > MAX_ACCOUNT_IMAGE_BYTES) {
-      setError('Logo must be 5 MB or smaller')
-      return
-    }
-    setSaving(true)
-    try {
-      await uploadCardImage(account.id, file)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'We couldn’t upload the logo. Try again.')
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  async function handleRemoveCardPhoto() {
-    if (!account) return
-    setSaving(true)
-    setError(null)
-    try {
-      await removeCardImage(account.id)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'We couldn’t remove the logo. Try again.')
-    } finally {
-      setSaving(false)
-    }
   }
 
   async function archive() {
@@ -193,17 +163,8 @@ export function AccountSettingsPage() {
         />
       )}
 
-      <Card title="Appearance" description="The colour and logo that mark this account in lists and pickers.">
-        <AccountAppearanceEditor
-          name={account.name}
-          type={account.type}
-          color={pendingColor ?? account.cardColor}
-          imageUrl={account.cardImageUrl}
-          busy={saving}
-          onColorChange={handleColorChange}
-          onImageSelected={handleCardPhoto}
-          onRemoveImage={handleRemoveCardPhoto}
-        />
+      <Card title="Colour" description="Marks this account on its tile, in pickers and on every transaction.">
+        <AccountColorPicker name={account.name} type={account.type} color={pendingColor ?? account.cardColor} disabled={saving} onChange={handleColorChange} />
       </Card>
 
       <Card title="Imports" description="How Frugal AI reads this bank’s export files.">

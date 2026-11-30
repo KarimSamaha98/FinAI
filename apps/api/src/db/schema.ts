@@ -76,7 +76,7 @@ export const accounts = pgTable(
     // plain rename/currency-change also bumps.
     balanceUpdatedAt: timestamp('balance_updated_at', { withTimezone: true }).notNull().defaultNow(),
     isArchived: boolean('is_archived').notNull().default(false),
-    cardColor: text('card_color').notNull().default('#1c1c1e'),
+    cardColor: text('card_color').notNull().default('#2563eb'),
     cardImagePath: text('card_image_path'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),

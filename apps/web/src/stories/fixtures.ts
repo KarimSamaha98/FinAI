@@ -41,10 +41,10 @@ function account(n: number, name: string, type: Account['type'], institution: st
 }
 
 export const accounts: Account[] = [
-  account(1, 'Everyday Checking', 'checking', 'Chase', '#1f2937'),
-  account(2, 'Visa Platinum', 'credit', 'Chase', '#7f1d1d'),
-  account(3, 'Brokerage', 'investment', 'Vanguard', '#14532d'),
-  account(4, 'EUR Cash Wallet', 'cash', null, '#1e3a5f', 'EUR'),
+  account(1, 'Everyday Checking', 'checking', 'Chase', '#475569'),
+  account(2, 'Visa Platinum', 'credit', 'Chase', '#dc2626'),
+  account(3, 'Brokerage', 'investment', 'Vanguard', '#15803d'),
+  account(4, 'EUR Cash Wallet', 'cash', null, '#0f766e', 'EUR'),
 ]
 
 export const accountSummaries: AccountSummary[] = accounts.map((a, i) => ({

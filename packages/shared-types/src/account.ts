@@ -6,17 +6,15 @@ export const AccountTypeSchema = z.enum(["checking", "credit", "investment", "ca
 export type AccountType = z.infer<typeof AccountTypeSchema>;
 
 /**
- * Default card colours, assigned in order to a user's accounts (white text
- * stays legible on every one). Keep in sync with the backfill in
- * supabase/migrations/20261004160000_account_card_appearance.sql.
+ * Account colours, in the order new accounts are given them. Each account is
+ * marked by a solid square in its colour (lists, pickers, transaction rows),
+ * so the eight are clearly different hues that stay apart for colour-blind
+ * people when paired with the account's name and icon: blue, green, violet,
+ * amber, teal, pink, red, slate. All keep a white icon at >= 4.5:1. People can
+ * still pick any custom colour; these are only the defaults. Keep in sync with
+ * supabase/migrations/20261129130000_distinct_account_colors.sql.
  */
-/**
- * Card finishes, in the order new accounts are given them: the sober tones
- * real bank cards use — midnight black, navy, maroon, forest green, graphite,
- * slate, bronze, platinum. All are dark enough for white text (≥ 4.5:1).
- * People can still pick any custom colour; these are only the defaults.
- */
-export const CARD_COLOR_PALETTE = ["#1c1c1e", "#1e3a5f", "#6b1d2a", "#1f4d3a", "#48484a", "#2f4858", "#7a5c3a", "#6e7781"] as const;
+export const CARD_COLOR_PALETTE = ["#2563eb", "#15803d", "#7c3aed", "#a16207", "#0f766e", "#db2777", "#dc2626", "#475569"] as const;
 
 export const CardColorSchema = z
   .string()
@@ -112,6 +110,8 @@ export const NetWorthAccountSchema = z.object({
   type: AccountTypeSchema,
   currencyCode: CurrencyCodeSchema,
   balance: z.number(),
+  /** The account's colour, for its mark. */
+  cardColor: z.string(),
 });
 export type NetWorthAccount = z.infer<typeof NetWorthAccountSchema>;
 

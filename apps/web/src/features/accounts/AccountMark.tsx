@@ -4,22 +4,22 @@ import { accountTypeIcon } from '../../lib/accountIcons'
 
 interface AccountMarkProps {
   type: AccountType
-  /** The account's colour: drawn as a quiet tint, never a full fill. */
+  /** The account's colour: the square's fill. */
   color: string
-  /** An uploaded logo/photo, shown instead of the type icon. */
-  imageUrl?: string | null
-  size?: 'sm' | 'md' | 'lg'
+  /** xs 16px (inline, e.g. transaction rows) · sm 28px (tiles) · md 32px (lists) · lg 44px (headers, previews). */
+  size?: 'xs' | 'sm' | 'md' | 'lg'
 }
 
 /**
- * The small square that stands for an account everywhere (tiles, pickers,
- * lists): its logo when it has one, otherwise its type icon on a soft tint
- * of its colour. Colour is an accent, not decoration.
+ * The account's identity everywhere it appears: a solid square in its colour
+ * with a white type icon. Colour is what tells accounts apart at a glance, so
+ * it's a full fill (the palette is chosen to keep white icons legible); the
+ * name always sits next to it, so colour is never the only cue.
  */
-export function AccountMark({ type, color, imageUrl, size = 'md' }: AccountMarkProps) {
+export function AccountMark({ type, color, size = 'md' }: AccountMarkProps) {
   return (
-    <span className={`account-mark account-mark--${size}${imageUrl ? ' has-image' : ''}`} style={{ '--account-color': color } as CSSProperties} aria-hidden="true">
-      {imageUrl ? <img src={imageUrl} alt="" /> : accountTypeIcon(type)}
+    <span className={`account-mark account-mark--${size}`} style={{ '--account-color': color } as CSSProperties} aria-hidden="true">
+      {accountTypeIcon(type)}
     </span>
   )
 }

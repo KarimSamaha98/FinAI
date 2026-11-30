@@ -6,7 +6,7 @@ import type { DateRange } from '../../components/DateRangePicker'
 import { getPresetRange } from '../../lib/dateRangePresets'
 import { formatCurrency } from '../../lib/formatCurrency'
 import { formatDate } from '../../lib/formatDate'
-import { accountTypeIcon } from '../../lib/accountIcons'
+import { AccountMark } from '../accounts/AccountMark'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { Alert } from '../../components/Alert'
@@ -41,7 +41,7 @@ function balanceClass(amount: number): string {
 function AccountRow({ account }: { account: NetWorthAccount }) {
   return (
     <Link to={`/accounts?selected=${account.id}`} className="home-account-row">
-      <span className="home-account-icon">{accountTypeIcon(account.type)}</span>
+      <AccountMark type={account.type} color={account.cardColor} />
       <span className="home-account-text">
         <span className="home-account-name">{account.name}</span>
         {account.institution && <span className="home-account-institution">{account.institution}</span>}

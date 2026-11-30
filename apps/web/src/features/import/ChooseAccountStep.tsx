@@ -36,7 +36,7 @@ export function ChooseAccountStep({ fileName, accounts, accountIdsWithProfile, s
               className={`account-choice${selected ? ' is-selected' : ''}`}
               onClick={() => onSelect(account.id)}
             >
-              <AccountMark type={account.type} color={account.cardColor} imageUrl={account.cardImageUrl} />
+              <AccountMark type={account.type} color={account.cardColor} />
               <span className="account-choice-text">
                 <span className="account-choice-name">{account.name}</span>
                 <span className="account-choice-status">{account.institution ?? accountTypeLabel(account.type)}</span>

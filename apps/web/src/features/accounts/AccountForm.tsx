@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useState } from 'react'
 import type { AccountSummary, AccountType, CreateAccountInput } from 'shared-types'
 import { Modal } from '../../components/Modal'
 import { Button } from '../../components/Button'
@@ -7,19 +7,18 @@ import { ACCOUNT_TYPE_OPTIONS } from '../../lib/accountTypes'
 import { FieldSelect } from '../../components/FieldSelect'
 import { FieldDatePicker } from '../../components/FieldDatePicker'
 import { useCurrencies } from '../../hooks/useCurrencies'
-import { AccountAppearanceEditor, MAX_ACCOUNT_IMAGE_BYTES } from './AccountAppearanceEditor'
+import { AccountColorPicker } from './AccountColorPicker'
 
 interface AccountFormProps {
   open: boolean
   onClose: () => void
   createAccount: (input: CreateAccountInput) => Promise<AccountSummary>
-  uploadCardImage: (accountId: string, file: File) => Promise<void>
-  /** Pre-selected card colour — the next one in the palette. */
+  /** Pre-selected colour: the next one in the palette. */
   defaultCardColor: string
   onCreated: (accountId: string) => void
 }
 
-export function AccountForm({ open, onClose, createAccount, uploadCardImage, defaultCardColor, onCreated }: AccountFormProps) {
+export function AccountForm({ open, onClose, createAccount, defaultCardColor, onCreated }: AccountFormProps) {
   const { options: currencyOptions } = useCurrencies()
   const [name, setName] = useState('')
   const [type, setType] = useState<AccountType>('checking')
@@ -28,23 +27,8 @@ export function AccountForm({ open, onClose, createAccount, uploadCardImage, def
   const [startingBalance, setStartingBalance] = useState('0')
   const [balanceAsOf, setBalanceAsOf] = useState(new Date().toISOString().slice(0, 10))
   const [cardColor, setCardColor] = useState(defaultCardColor)
-  const [cardPhoto, setCardPhoto] = useState<File | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
-
-  const cardPhotoUrl = useMemo(() => (cardPhoto ? URL.createObjectURL(cardPhoto) : null), [cardPhoto])
-  useEffect(() => () => {
-    if (cardPhotoUrl) URL.revokeObjectURL(cardPhotoUrl)
-  }, [cardPhotoUrl])
-
-  function handlePhotoSelected(file: File) {
-    if (file.size > MAX_ACCOUNT_IMAGE_BYTES) {
-      setError('Logo must be 5 MB or smaller')
-      return
-    }
-    setError(null)
-    setCardPhoto(file)
-  }
 
   async function handleSubmit() {
     setError(null)
@@ -61,17 +45,10 @@ export function AccountForm({ open, onClose, createAccount, uploadCardImage, def
     try {
       const input: CreateAccountInput = { name, type, institution: institution || null, currencyCode, startingBalance: balance, balanceAsOf, cardColor }
       const account = await createAccount(input)
-      if (cardPhoto) {
-        try {
-          await uploadCardImage(account.id, cardPhoto)
-        } catch {
-          // The account exists either way — the photo can be added again from its settings.
-        }
-      }
       onCreated(account.id)
       onClose()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'We couldn’t create account. Try again.')
+      setError(err instanceof Error ? err.message : 'We couldn’t create the account. Try again.')
     } finally {
       setSubmitting(false)
     }
@@ -108,16 +85,7 @@ export function AccountForm({ open, onClose, createAccount, uploadCardImage, def
             <FieldDatePicker required value={balanceAsOf} onChange={setBalanceAsOf} />
           </label>
         </div>
-        <AccountAppearanceEditor
-          name={name}
-          type={type}
-          color={cardColor}
-          imageUrl={cardPhotoUrl}
-          busy={submitting}
-          onColorChange={setCardColor}
-          onImageSelected={handlePhotoSelected}
-          onRemoveImage={() => setCardPhoto(null)}
-        />
+        <AccountColorPicker name={name} type={type} color={cardColor} disabled={submitting} onChange={setCardColor} />
 
         {error && <Alert variant="error">{error}</Alert>}
         <div className="sheet-actions">
