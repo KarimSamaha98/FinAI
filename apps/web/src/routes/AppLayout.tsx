@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabaseClient'
-import { Button } from '../components/Button'
+import { IconButton } from '../components/IconButton'
+import { BrandLockup } from '../components/BrandMark'
 import { Avatar } from '../components/Avatar'
 import { CloseIcon, HomeIcon, InsightsIcon, LogoutIcon, MenuIcon, SettingsIcon, TransactionIcon } from '../components/icons'
 import { useProfile } from '../hooks/useProfile'
@@ -9,7 +10,7 @@ import { DrawerProvider } from '../context/DrawerContext'
 
 const NAV_LINKS = [
   { to: '/', label: 'Home', icon: HomeIcon },
-  { to: '/accounts', label: 'Transaction', icon: TransactionIcon },
+  { to: '/accounts', label: 'Transactions', icon: TransactionIcon },
   { to: '/insights', label: 'Insights', icon: InsightsIcon },
   { to: '/settings', label: 'Settings', icon: SettingsIcon },
 ]
@@ -64,7 +65,7 @@ export function AppLayout() {
   return (
     <div className={`app-shell${menuOpen ? ' is-menu-open' : ''}`}>
       <header className="app-topbar">
-        <span className="app-logo"><img src="/logo.png" alt="" aria-hidden="true" className="app-logo-mark" />Frugal AI</span>
+        <BrandLockup />
         <button
           ref={menuButtonRef}
           type="button"
@@ -82,10 +83,8 @@ export function AppLayout() {
 
       <aside id="app-rail" ref={railRef} className="app-rail" aria-label="Main menu">
         <div className="app-rail-head">
-          <span className="app-logo"><img src="/logo.png" alt="" aria-hidden="true" className="app-logo-mark" />Frugal AI</span>
-          <button type="button" className="app-menu-button app-menu-close" aria-label="Close menu" onClick={closeMenu}>
-            <CloseIcon />
-          </button>
+          <BrandLockup />
+          <IconButton className="app-menu-close" variant="plain" label="Close menu" icon={<CloseIcon />} onClick={closeMenu} />
         </div>
         <nav className="app-rail-nav" aria-label="Primary">
           {NAV_LINKS.map(({ to, label, icon: Icon }) => (
@@ -101,14 +100,11 @@ export function AppLayout() {
             </NavLink>
           ))}
         </nav>
-        <div className="app-rail-identity">
-          <Avatar url={profile?.avatarUrl ?? null} name={profile?.displayName ?? null} size={36} />
+        <div className="app-rail-user">
+          <Avatar url={profile?.avatarUrl ?? null} name={profile?.displayName ?? null} size={30} />
           <span className="app-rail-identity-name">{shortDisplayName(profile?.displayName)}</span>
+          <IconButton variant="plain" size="small" label="Log out" icon={<LogoutIcon />} onClick={handleLogout} />
         </div>
-        <Button variant="secondary" className="app-rail-logout" aria-label="Log out" onClick={handleLogout}>
-          <LogoutIcon />
-          <span className="app-rail-label">Log out</span>
-        </Button>
       </aside>
       <div className="app-content">
         <DrawerProvider>

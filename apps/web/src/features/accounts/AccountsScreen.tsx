@@ -1,6 +1,6 @@
-import { useMemo, useRef, useState } from 'react'
+import { Fragment, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { CARD_COLOR_PALETTE, type DisplayRow, type MonthSplit, type Transaction, type TransactionView } from 'shared-types'
+import { type DisplayRow, type MonthSplit, type Transaction, type TransactionView } from 'shared-types'
 import { SelectDropdown } from '../../components/SelectDropdown'
 import { SearchInput } from '../../components/SearchInput'
 import { SortControl } from '../../components/SortControl'
@@ -11,9 +11,15 @@ import { CategoryMultiSelect } from '../../components/CategoryMultiSelect'
 import { Button } from '../../components/Button'
 import { Alert } from '../../components/Alert'
 import { Card } from '../../components/Card'
+import { Page } from '../../components/Page'
+import { PageHeader } from '../../components/PageHeader'
+import { EmptyState } from '../../components/EmptyState'
+import { SkeletonList } from '../../components/Skeleton'
+import { InfoIcon, LinkIcon, PencilIcon, SearchIcon, SplitIcon, TransactionIcon, TrashIcon } from '../../components/icons'
 import { Modal } from '../../components/Modal'
 import { apiClient, isFxUnavailable } from '../../lib/apiClient'
-import { ActionMenu, type ActionMenuItem } from '../../components/ActionMenu'
+import { Menu, type MenuItem } from '../../components/Menu'
+import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { useCategories } from '../../hooks/useCategories'
 import { useAccounts } from '../../hooks/useAccounts'
 import { useImportProfiles } from '../../hooks/useImportProfiles'
@@ -29,12 +35,12 @@ import { AddTransactionDialog } from '../transactions/AddTransactionDialog'
 import { ReconcilePicker } from '../reconciliation/ReconcilePicker'
 import { ReconciliationGroupModal } from '../reconciliation/ReconciliationGroupModal'
 import { SplitModal } from '../month-split/SplitModal'
-import { AccountCarousel } from './AccountCarousel'
+import { AccountTiles } from './AccountTiles'
 import { nextAccountSelection } from '../../lib/accountSelection'
 import { SelectionSummary } from './SelectionSummary'
 import { AccountHeader } from './AccountHeader'
 import { AccountForm } from './AccountForm'
-import { TransactionRow } from './TransactionRow'
+import { TransactionDayHeader, TransactionRow } from './TransactionRow'
 import { formatCurrency } from '../../lib/formatCurrency'
 import { formatDate } from '../../lib/formatDate'
 import {
@@ -96,10 +102,11 @@ export function AccountsScreen() {
   const [reconcileAnchor, setReconcileAnchor] = useState<Transaction | null>(null)
   const [splitTarget, setSplitTarget] = useState<Transaction | null>(null)
   const [viewingGroupId, setViewingGroupId] = useState<string | null>(null)
-  const [actionRow, setActionRow] = useState<DisplayRow | null>(null)
+  const [actionRow, setActionRow] = useState<{ row: DisplayRow; anchor: HTMLElement } | null>(null)
+  const [deletingId, setDeletingId] = useState<string | null>(null)
 
   const { categories, activeCategories } = useCategories()
-  const { accounts, loading: accountsLoading, error: accountsError, createAccount, uploadCardImage, refresh: refreshAccounts } = useAccounts()
+  const { accounts, loading: accountsLoading, error: accountsError, createAccount, refresh: refreshAccounts } = useAccounts()
   const accountIds = selectedIds
   const singleSelectedId = selectedIds.length === 1 ? selectedIds[0] : null
   const { profiles: accountProfiles, loading: accountProfilesLoading } = useImportProfiles(singleSelectedId ?? undefined)
@@ -154,6 +161,7 @@ export function AccountsScreen() {
     () => sortDisplayRows(filterRowsByDescription(rows, search), sortField, sortDirection, accountNameById),
     [rows, search, sortField, sortDirection, accountNameById],
   )
+
   const splitByTransactionId = useMemo(() => new Map(splits.map((s) => [s.transactionId, s])), [splits])
 
   const selectedAccount = singleSelectedId ? accounts.find((a) => a.id === singleSelectedId) : undefined
@@ -213,29 +221,31 @@ export function AccountsScreen() {
     await refreshAccounts()
   }
 
-  function actionsFor(row: DisplayRow): ActionMenuItem[] {
+  function actionsFor(row: DisplayRow): MenuItem[] {
     if (row.kind === 'month_split_portion') {
       const transaction = findTransaction(row.sourceTransactionIds[0])
       if (!transaction) return []
-      return [{ label: 'Edit split', onClick: () => setSplitTarget(transaction) }]
+      return [{ label: 'Edit split', icon: <SplitIcon />, onSelect: () => setSplitTarget(transaction) }]
+    }
+
+    // A linked row always offers its group, even when some of its members fall
+    // outside the loaded filters. It can't be split: a transaction is either
+    // linked or split, never both.
+    if (row.kind === 'reconciliation_net' && row.reconciliationGroupId) {
+      // One entry point: adding and unlinking members both happen in the group dialog.
+      const groupId = row.reconciliationGroupId
+      return [{ label: 'Manage linked transactions', icon: <LinkIcon />, onSelect: () => setViewingGroupId(groupId) }]
     }
 
     const anchorTransaction = findTransaction(row.sourceTransactionIds[0])
     if (!anchorTransaction) return []
 
-    const actions: ActionMenuItem[] = []
-    if (row.kind === 'plain') {
-      actions.push({ label: 'Edit transaction', onClick: () => setEditingId(anchorTransaction.id) })
-    }
-    if (row.kind === 'reconciliation_net' && row.reconciliationGroupId) {
-      const groupId = row.reconciliationGroupId
-      actions.push({ label: 'Manage linked transactions', onClick: () => setViewingGroupId(groupId) })
-    }
-    actions.push({ label: 'Split transaction', onClick: () => setSplitTarget(anchorTransaction) })
-    actions.push({ label: 'Link transactions', onClick: () => setReconcileAnchor(anchorTransaction) })
-    if (row.kind === 'plain') {
-      actions.push({ label: 'Delete', variant: 'danger', onClick: () => handleDeleteTransaction(anchorTransaction.id) })
-    }
+    const actions: MenuItem[] = [
+      { label: 'Edit', icon: <PencilIcon />, onSelect: () => setEditingId(anchorTransaction.id) },
+      { label: 'Split across months', icon: <SplitIcon />, onSelect: () => setSplitTarget(anchorTransaction) },
+      { label: 'Link to other transactions', icon: <LinkIcon />, onSelect: () => setReconcileAnchor(anchorTransaction) },
+      { label: 'Delete', icon: <TrashIcon />, danger: true, onSelect: () => setDeletingId(anchorTransaction.id) },
+    ]
     return actions
   }
 
@@ -247,11 +257,15 @@ export function AccountsScreen() {
   // fail loudly (like Home) rather than showing misleading partial totals.
   if (isFxUnavailable(accountsError) || isFxUnavailable(error) || isFxUnavailable(rowsError)) {
     return (
-      <main style={{ padding: 'var(--space-4) var(--space-5)', maxWidth: 640, margin: '0 auto', width: '100%' }}>
-        <h1>Transactions</h1>
-        <Card className="home-empty">
-          <h2>Fetching data failed</h2>
-          <p>We couldn&apos;t fetch exchange rates, so your balances and totals can&apos;t be shown right now.</p>
+      <Page>
+        <PageHeader title="Transactions" />
+        <Card>
+          <EmptyState
+            tone="error"
+            icon={<InfoIcon />}
+            title="Fetching data failed"
+            description="We couldn’t fetch exchange rates, so your balances and totals can’t be shown right now."
+            action={
           <Button
             variant="primary"
             onClick={() => {
@@ -265,30 +279,35 @@ export function AccountsScreen() {
           >
             Try again
           </Button>
+            }
+          />
         </Card>
-      </main>
+      </Page>
     )
   }
 
   return (
-    <main style={{ padding: 'var(--space-4) var(--space-5)', maxWidth: 960, margin: '0 auto', width: '100%' }}>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-3)', justifyContent: 'space-between', alignItems: 'center' }}>
-        <h1>Transactions</h1>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-2)' }}>
-          <Button variant="secondary" onClick={() => setShowAccountForm(true)}>
-            + Add Account
-          </Button>
-          <Button variant="primary" onClick={() => setShowAddForm(true)}>
-            + Add Transaction
-          </Button>
-        </div>
-      </div>
+    <Page>
+      <PageHeader
+        title="Transactions"
+        actions={
+          <>
+            <Button variant="secondary" onClick={() => setShowAccountForm(true)}>
+              Add account
+            </Button>
+            <Button variant="primary" onClick={() => setShowAddForm(true)}>
+              Add transaction
+            </Button>
+          </>
+        }
+      />
       {accountsError && <Alert variant="error">{accountsError}</Alert>}
       {!accountsLoading && (
-        <AccountCarousel
+        <AccountTiles
           accounts={accounts}
           selectedIds={selectedIds}
           onToggle={handleToggleAccount}
+          onSelectAll={() => setSelectedIds([])}
         />
       )}
 
@@ -305,7 +324,7 @@ export function AccountsScreen() {
       )}
 
       <UncategorizedNotice count={uncategorized.length} onOpen={openCategorizeDeck} />
-      <div className="filter-bar" style={{ margin: 'var(--space-4) 0' }}>
+      <div className="filter-bar">
         <DateRangePresetPicker value={dateRange} onChange={setDateRange} defaultPreset={urlFrom || urlTo ? 'custom' : 'current-month'} />
         <CategoryMultiSelect categories={activeCategories} selectedIds={categoryIds} onChange={setCategoryIds} />
         <SelectDropdown<TransactionView>
@@ -326,32 +345,45 @@ export function AccountsScreen() {
         <SearchInput value={search} onChange={setSearch} aria-label="Search transactions by description" />
       </div>
 
-      {(loading || rowsLoading) && <p style={{ color: 'var(--text-muted)' }}>Loading…</p>}
+      {(loading || rowsLoading) && <SkeletonList rows={8} />}
       {(error || rowsError) && <Alert variant="error">{error ?? rowsError}</Alert>}
       {!loading && !rowsLoading && rows.length === 0 && (
-        <p style={{ color: 'var(--text-muted)', textAlign: 'center', padding: 'var(--space-5) 0' }}>
-          No transactions in this range yet.
-        </p>
+        <EmptyState
+          icon={<TransactionIcon />}
+          title="No transactions in this range"
+          description="Try a longer date range, or add a transaction or import a bank export."
+          action={
+            <Button variant="tinted" onClick={() => setShowAddForm(true)}>
+              Add transaction
+            </Button>
+          }
+        />
       )}
       {!loading && !rowsLoading && rows.length > 0 && visibleRows.length === 0 && (
-        <p style={{ color: 'var(--text-muted)', textAlign: 'center', padding: 'var(--space-5) 0' }}>
-          No transactions match your search.
-        </p>
+        <EmptyState icon={<SearchIcon />} title="No matches" description="No transactions match your search or filters." />
       )}
 
       {visibleRows.length > 0 && (
         <ul className="txn-list">
-          {visibleRows.map((row, index) => (
-            <TransactionRow
-              key={`${row.kind}-${index}-${row.sourceTransactionIds[0]}`}
-              row={row}
-              categories={categories}
-              accounts={accounts}
-              splitByTransactionId={splitByTransactionId}
-              showAccount={showAccountPerRow}
-              onClick={() => setActionRow(row)}
-            />
-          ))}
+          {visibleRows.map((row, index) => {
+            // Date-sorted: a sticky header opens each day, and rows drop their own date.
+            const groupByDay = sortField === 'date'
+            const startsDay = groupByDay && (index === 0 || visibleRows[index - 1].date !== row.date)
+            return (
+              <Fragment key={`${row.kind}-${index}-${row.sourceTransactionIds[0]}`}>
+                {startsDay && <TransactionDayHeader date={row.date} />}
+                <TransactionRow
+                  row={row}
+                  categories={categories}
+                  accounts={accounts}
+                  splitByTransactionId={splitByTransactionId}
+                  showAccount={showAccountPerRow}
+                  showDate={!groupByDay}
+                  onClick={(anchor) => setActionRow({ row, anchor })}
+                />
+              </Fragment>
+            )
+          })}
         </ul>
       )}
 
@@ -360,8 +392,6 @@ export function AccountsScreen() {
           open={showAccountForm}
           onClose={() => setShowAccountForm(false)}
           createAccount={createAccount}
-          uploadCardImage={uploadCardImage}
-          defaultCardColor={CARD_COLOR_PALETTE[accounts.length % CARD_COLOR_PALETTE.length]}
           onCreated={(id) => setSelectedIds([id])}
         />
       )}
@@ -423,15 +453,33 @@ export function AccountsScreen() {
         </Modal>
       )}
 
-      {actionRow && (
-        <ActionMenu
-          open={!!actionRow}
-          onClose={() => setActionRow(null)}
-          title={formatCurrency(actionRow.amount, actionRow.currencyCode)}
-          subtitle={`${formatDate(actionRow.date)} — ${actionRow.description || 'Untitled'}`}
-          actions={actionsFor(actionRow)}
-        />
-      )}
+      <Menu
+        open={!!actionRow}
+        anchor={actionRow?.anchor ?? null}
+        onClose={() => setActionRow(null)}
+        aria-label="Transaction actions"
+        items={actionRow ? actionsFor(actionRow.row) : []}
+      />
+
+      <ConfirmDialog
+        open={!!deletingId}
+        onClose={() => setDeletingId(null)}
+        title="Delete transaction?"
+        confirmLabel="Delete transaction"
+        onConfirm={() => (deletingId ? handleDeleteTransaction(deletingId) : undefined)}
+      >
+        {(() => {
+          const t = deletingId ? findTransaction(deletingId) : undefined
+          return t ? (
+            <p>
+              <strong>{t.description || 'This transaction'}</strong> ({formatCurrency(t.amount, t.currencyCode)} on {formatDate(t.date)}) will be removed
+              from its account and from Insights. This can’t be undone.
+            </p>
+          ) : (
+            <p>This can’t be undone.</p>
+          )
+        })()}
+      </ConfirmDialog>
 
       {reconcileAnchor && (
         <ReconcilePicker
@@ -458,6 +506,10 @@ export function AccountsScreen() {
           accounts={accounts}
           onRemoveMember={handleRemoveMember}
           onDeleteGroup={handleDeleteGroup}
+          onAddMembers={(anchor) => {
+            setViewingGroupId(null)
+            setReconcileAnchor(anchor)
+          }}
         />
       )}
 
@@ -471,6 +523,6 @@ export function AccountsScreen() {
           onUpdate={handleUpdateSplit}
         />
       )}
-    </main>
+    </Page>
   )
 }

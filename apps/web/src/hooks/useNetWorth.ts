@@ -13,7 +13,7 @@ export function useNetWorth() {
     try {
       setNetWorth(await apiClient.get<NetWorth>('/accounts/net-worth'))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load net worth')
+      setError(err instanceof Error ? err.message : 'We couldn’t load net worth. Try again.')
     } finally {
       setLoading(false)
     }

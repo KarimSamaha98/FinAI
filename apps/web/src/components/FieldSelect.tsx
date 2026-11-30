@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { useDropdown } from '../hooks/useDropdown'
 import { useFloatingPanel } from '../hooks/useFloatingPanel'
+import { ChevronDownIcon } from './icons'
 
 export interface FieldSelectOption<T extends string> {
   value: T
@@ -22,8 +23,6 @@ interface FieldSelectProps<T extends string> {
   required?: boolean
   disabled?: boolean
   'aria-label'?: string
-  /** 'auth' is the pill style of the sign-up page. */
-  variant?: 'default' | 'auth'
 }
 
 const SEARCH_THRESHOLD = 10
@@ -43,7 +42,6 @@ export function FieldSelect<T extends string>({
   required = false,
   disabled = false,
   'aria-label': ariaLabel,
-  variant = 'default',
 }: FieldSelectProps<T>) {
   const { open, setOpen, close, rootRef, triggerRef, panelRef } = useDropdown()
   const { style } = useFloatingPanel(open, triggerRef, panelRef)
@@ -108,7 +106,7 @@ export function FieldSelect<T extends string>({
   }
 
   return (
-    <div className={`field-select${variant === 'auth' ? ' field-select--auth' : ''}`} ref={rootRef}>
+    <div className="field-select" ref={rootRef}>
       <button
         ref={triggerRef}
         type="button"
@@ -137,13 +135,9 @@ export function FieldSelect<T extends string>({
           </span>
         )}
         <span className="field-select-value">{current?.label ?? placeholder}</span>
-        {variant === 'auth' ? (
-          <img src="/dropdown-arrow.svg" alt="" aria-hidden="true" className="field-select-auth-arrow" />
-        ) : (
-          <span className="field-select-chevron" aria-hidden="true">
-            ▾
-          </span>
-        )}
+        <span className="field-select-chevron" aria-hidden="true">
+          <ChevronDownIcon />
+        </span>
       </button>
       {required && (
         // Lets the browser's own required check (and its message) cover this field.

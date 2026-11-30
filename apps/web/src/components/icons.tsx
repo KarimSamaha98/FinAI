@@ -274,3 +274,35 @@ export function AccountIcon() {
     </Icon>
   )
 }
+
+export function PlusIcon() {
+  return (
+    <Icon strokeWidth="2.2">
+      <path d="M12 5v14M5 12h14" />
+    </Icon>
+  )
+}
+
+export function MoreIcon() {
+  return (
+    <Icon strokeWidth="2.4">
+      <path d="M6 12h.01M12 12h.01M18 12h.01" />
+    </Icon>
+  )
+}
+
+export function CheckIcon() {
+  return (
+    <Icon strokeWidth="2.4">
+      <path d="m5 12.5 4.5 4.5L19 7.5" />
+    </Icon>
+  )
+}
+
+export function UploadIcon() {
+  return (
+    <Icon>
+      <path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M5 15v3.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V15" />
+    </Icon>
+  )
+}

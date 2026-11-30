@@ -1,4 +1,5 @@
 import { Bar, BarChart, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { ChartTooltip } from '../../components/ChartTooltip'
 import type { AmountKind, CategoryBreakdownPoint } from 'shared-types'
 import { formatCurrency } from '../../lib/formatCurrency'
 import { categoryKey } from './drillDown'
@@ -24,24 +25,7 @@ interface TooltipPayloadEntry {
 function CategoryBarTooltip({ active, payload, currencyCode }: { active?: boolean; payload?: TooltipPayloadEntry[]; currencyCode: string }) {
   if (!active || !payload?.length) return null
   const entry = payload[0]
-  return (
-    <div
-      style={{
-        background: 'var(--surface-raised)',
-        border: '1px solid var(--border)',
-        borderRadius: 'var(--radius-sm)',
-        padding: '0.4rem 0.65rem',
-        boxShadow: 'var(--shadow-md)',
-      }}
-    >
-      <div style={{ color: 'var(--text-muted)', fontSize: '0.78rem', marginBottom: '0.15rem' }}>
-        {entry.payload.categoryName}
-      </div>
-      <div className="mono" style={{ fontWeight: 700, fontSize: '0.95rem' }}>
-        {formatCurrency(entry.payload.total, currencyCode)}
-      </div>
-    </div>
-  )
+  return <ChartTooltip title={entry.payload.categoryName} rows={[{ value: formatCurrency(entry.payload.total, currencyCode) }]} />
 }
 
 const TONE_COLOR: Record<AmountKind, string> = {

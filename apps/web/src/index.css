@@ -1,121 +1,129 @@
 /* ════════════════════════════════════════════════════════════════════════
-   FinAI Design System — token layer
-   Built on Apple's iOS 26 Human Interface Guidelines and the "iOS and iPadOS
-   26" Figma kit (values below are Apple's published ones), with Wealthsimple-
-   style typography. Three tiers:
-     1. Primitives  — Apple system colors and grays (never used directly by
-                      components except through the semantic tier).
-     2. Semantic    — what a color *means*: backgrounds, labels, fills,
-                      separators, tint, status, materials, type, motion.
-     3. App aliases — the short names the components already use
-                      (--bg, --surface, --text, --accent, …), mapped onto
-                      the semantic tier so every screen inherits the system.
-   Light is the default; dark, increased contrast and reduced transparency
-   are overrides further down. docs/design-system/ (README + PDF) explains every choice.
+   Frugal AI design system: token layer
+   A web-native system for a data-dense finance app: a neutral canvas,
+   bordered surfaces, a 14px text scale, compact rectangular controls, and a
+   restrained forest-green accent. Color meaning (money in/out, status) is
+   kept strict so numbers stay the loudest thing on screen. Three tiers:
+     1. Primitives: system colors, grays and the brand hue. Components never
+                    use these directly, only through the semantic tier.
+     2. Semantic:   what a value *means*: backgrounds, labels, fills,
+                    separators, tint, status, materials, type, motion.
+     3. App aliases: the short names components use (--bg, --surface,
+                    --text, --accent, …), mapped onto the semantic tier.
+
+   Light and dark live in ONE declaration per token via light-dark(). Which
+   side applies is decided by `color-scheme`:
+     - default: follows the OS (`color-scheme: light dark`)
+     - <html data-theme="light|dark">: forced (Settings → Appearance, and
+       Storybook's theme toolbar)
+     - any element can set `color-scheme: dark` to render its subtree dark
+       (Storybook's side-by-side previews use this).
+   Increased contrast and reduced transparency are media overrides below.
+   Storybook ("Foundations") renders every token live.
    ════════════════════════════════════════════════════════════════════════ */
 
 :root {
-  /* ── 1. Primitives: iOS 26 system colors (HIG > Color > Specifications) ── */
-  --sys-red: #dc2626;
-  --sys-orange: #ff8d28;
-  --sys-yellow: #ffcc00;
-  --sys-green: #34c759;
-  --sys-mint: #00c8b3;
-  --sys-teal: #00c3d0;
-  --sys-cyan: #00c0e8;
-  --sys-blue: #0088ff;
-  --sys-indigo: #6155f5;
-  --sys-purple: #cb30e0;
-  --sys-pink: #ff2d55;
-  --sys-brown: #ac7f5e;
+  color-scheme: light dark;
+}
 
-  /* Increased-contrast variants — Apple's accessible versions, used wherever
-     a system color sits on text-size content so it passes WCAG 4.5:1. */
-  --sys-red-ic: #b91c1c;
-  --sys-green-ic: #008932;
-  --sys-indigo-ic: #564ade;
-  --sys-orange-ic: #c55300;
-  --sys-yellow-ic: #a16a00;
-  --sys-blue-ic: #1e6ef4;
+:root[data-theme='light'] {
+  color-scheme: light;
+}
 
-  /* FinAI brand: navy. Apple has no navy system color, so the brand hue gets
-     its own primitive set, built to the same rules as Apple's: a light
-     variant, a brighter dark-mode variant, and increased-contrast twins. */
-  /* FinAI brand: forest green. Creates a unified green family with the income
-     indicator; classic red stays as the sole warm accent for expenses. Apple
-     has no forest-green system color, so the brand hue gets its own primitive
-     set built to the same rules: a dark-mode fill lift, and IC twins. */
-  --brand-navy: #14532d;
-  --brand-navy-dark-fill: #166534;
-  --brand-navy-dark-text: #6ee7b7;
-  --brand-navy-ic: #0f3d24;
-  --brand-navy-ic-dark-fill: #125a2d;
-  --brand-navy-ic-dark-text: #86efac;
-  /* Money-in green: positive amounts and income series. Dark mode lifts it so it reads on black. */
-  --brand-green: #16a34a;
-  --brand-green-dark: #4ade80;
-  --brand-green-ic: #127a35;
-  --brand-green-ic-dark: #bbf7d0;
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
 
-  /* Income (teal) and expense (coral) — muted, modern tones that
-     read as money flow, not error/warning. Kept separate from --status-negative
-     (--danger) so expenses never look like failures. */
-  --sys-income: #3a8a7a;
-  --sys-income-dark: #5ab8a8;
-  --sys-income-ic: #2d6d60;
-  --sys-income-ic-dark: #7ad4c4;
-  --sys-outflow: #c46a6a;
-  --sys-outflow-dark: #d88a8a;
-  --sys-outflow-ic: #a04848;
-  --sys-outflow-ic-dark: #e8a0a0;
+:root {
+  /* ── 1. Primitives ──────────────────────────────────────────────────── */
+  /* iOS 26 system colors (light, dark). */
+  --sys-red: light-dark(#dc2626, #ef4444);
+  --sys-orange: light-dark(#ff8d28, #ff9230);
+  --sys-yellow: light-dark(#ffcc00, #ffd600);
+  --sys-green: light-dark(#34c759, #30d158);
+  --sys-mint: light-dark(#00c8b3, #00dac3);
+  --sys-teal: light-dark(#00c3d0, #00d2e0);
+  --sys-cyan: light-dark(#00c0e8, #3cd3fe);
+  --sys-blue: light-dark(#0088ff, #0091ff);
+  --sys-indigo: light-dark(#6155f5, #6d7cff);
+  --sys-purple: light-dark(#cb30e0, #db34f2);
+  --sys-pink: light-dark(#ff2d55, #ff375f);
+  --sys-brown: light-dark(#ac7f5e, #b78a66);
+
+  /* Increased-contrast twins: used wherever a system color carries
+     text-size content, so it clears WCAG 4.5:1. */
+  --sys-red-ic: light-dark(#b91c1c, #f87171);
+  --sys-green-ic: light-dark(#008932, #4ad968);
+  --sys-indigo-ic: light-dark(#564ade, #a7aaff);
+  --sys-orange-ic: light-dark(#c55300, #ffa056);
+  --sys-yellow-ic: light-dark(#a16a00, #fedf43);
+  --sys-blue-ic: light-dark(#1e6ef4, #5cb8ff);
 
   --sys-gray: #8e8e93;
-  --sys-gray-2: #aeaeb2;
-  --sys-gray-3: #c7c7cc;
-  --sys-gray-4: #d1d1d6;
-  --sys-gray-5: #e5e5ea;
-  --sys-gray-6: #f2f2f7;
+  --sys-gray-2: light-dark(#aeaeb2, #636366);
+  --sys-gray-3: light-dark(#c7c7cc, #48484a);
+  --sys-gray-4: light-dark(#d1d1d6, #3a3a3c);
+  --sys-gray-5: light-dark(#e5e5ea, #2c2c2e);
+  --sys-gray-6: light-dark(#f2f2f7, #1c1c1e);
 
-  /* ── 2. Semantic ── */
+  /* Brand: forest green. Apple has no forest green, so the brand gets its own
+     set built to the same rules: a fill (white labels sit on it), a text
+     variant (readable on the page), each lifted for dark mode, plus
+     increased-contrast twins. */
+  --brand-fill: light-dark(#14532d, #166534);
+  --brand-text: light-dark(#14532d, #6ee7b7);
+  --brand-fill-ic: light-dark(#0f3d24, #125a2d);
+  --brand-text-ic: light-dark(#0f3d24, #86efac);
 
-  /* Backgrounds (grouped set — FinAI is a grouped, card-based app). */
-  --bg-grouped: #f2f2f7;
-  --bg-grouped-secondary: #ffffff;
-  --bg-grouped-tertiary: #f2f2f7;
-  --bg-elevated: #ffffff;
+  /* Money flow: income teal, expense coral. Muted so they read as money
+     moving, not as success or error, and kept apart from --status-negative
+     so an expense never looks like a failure. */
+  --money-in: light-dark(#3a8a7a, #5ab8a8);
+  --money-out: light-dark(#c46a6a, #d88a8a);
+  --money-in-ic: light-dark(#2d6d60, #7ad4c4);
+  --money-out-ic: light-dark(#a04848, #e8a0a0);
 
-  /* Labels. Secondary is Apple's opaque accessible gray (not the 60% alpha
-     label) so small secondary text still clears 4.5:1 on every background. */
-  --label-primary: #000000;
-  --label-secondary: #6c6c70;
-  --label-tertiary: rgba(60, 60, 67, 0.3);
-  --label-quaternary: rgba(60, 60, 67, 0.18);
+  /* ── 2. Semantic ────────────────────────────────────────────────────── */
 
-  /* Fills — the backgrounds of controls, chips and fields. */
-  --fill-primary: rgba(120, 120, 128, 0.2);
-  --fill-secondary: rgba(120, 120, 128, 0.16);
-  --fill-tertiary: rgba(120, 120, 128, 0.12);
-  --fill-quaternary: rgba(120, 120, 128, 0.08);
+  /* Backgrounds (grouped set: Frugal AI is a grouped, card-based app). */
+  --bg-grouped: light-dark(#f6f7f8, #0b0b0d);
+  --bg-grouped-secondary: light-dark(#ffffff, #151518);
+  --bg-grouped-tertiary: light-dark(#f6f7f8, #1d1d21);
+  --bg-elevated: light-dark(#ffffff, #1d1d21);
+
+  /* Labels. Secondary is Apple's opaque accessible gray (not the 60%-alpha
+     label), so small secondary text clears 4.5:1 on every background.
+     Tertiary/quaternary are for placeholders and disabled glyphs only, never
+     for text someone has to read. */
+  --label-primary: light-dark(#111214, #f4f4f5);
+  --label-secondary: light-dark(#5f626a, #a1a1aa);
+  --label-tertiary: light-dark(#9a9ca3, #6b6b73);
+  --label-quaternary: light-dark(#c4c6cb, #45454c);
+
+  /* Fills: the backgrounds of controls, chips and fields. */
+  --fill-primary: light-dark(rgba(17, 18, 20, 0.12), rgba(255, 255, 255, 0.16));
+  --fill-secondary: light-dark(rgba(17, 18, 20, 0.08), rgba(255, 255, 255, 0.11));
+  --fill-tertiary: light-dark(rgba(17, 18, 20, 0.05), rgba(255, 255, 255, 0.07));
+  --fill-quaternary: light-dark(rgba(17, 18, 20, 0.03), rgba(255, 255, 255, 0.04));
 
   /* Separators. */
-  --separator: rgba(0, 0, 0, 0.12);
-  --separator-opaque: #c6c6c8;
-  /* Outline for tappable tiles: the opaque separator, 50% brighter. */
-  --stroke-control: #e3e3e4;
-  /* Raised thumb of a segmented control / switch. */
-  --control-thumb: #ffffff;
+  --separator: light-dark(#ebecee, #26262b);
+  --separator-opaque: light-dark(#d6d8dc, #34343a);
+  /* Outline of controls: inputs, outlined buttons, filter buttons, tiles. */
+  --stroke-control: light-dark(#dcdee2, #34343a);
+  --stroke-control-hover: light-dark(#c3c6cc, #46464e);
+  /* Raised thumb of a segmented control. */
+  --control-thumb: light-dark(#ffffff, #2c2c31);
 
-  /* Tint (app accent): FinAI Navy. --tint-fill backs filled controls with
-     white labels; --tint-text is the same hue tuned for text on surfaces. */
-  --tint-fill: var(--brand-navy);
-  --tint-text: var(--brand-navy);
-  --tint-soft: color-mix(in srgb, var(--brand-navy) 10%, transparent);
+  /* Tint (app accent). --tint-fill backs filled controls with white labels;
+     --tint-text is the same hue tuned for text and icons on surfaces. */
+  --tint-fill: var(--brand-fill);
+  --tint-text: var(--brand-text);
+  --tint-soft: light-dark(color-mix(in srgb, #14532d 10%, transparent), color-mix(in srgb, #6ee7b7 18%, transparent));
   --on-tint: #ffffff;
 
-  /* Status — success (green), destructive / negative money (red), warning.
-     Money itself is neutral: positive amounts use the label color and only
-     negative amounts turn red, so color flags what needs attention. */
-  --status-positive: var(--sys-green-ic);
+  /* Status: success, destructive / error, warning, attention. */
+  --status-positive: light-dark(#008932, #30d158);
   --status-negative: var(--sys-red-ic);
   --status-negative-fill: var(--sys-red);
   --status-warning: var(--sys-orange-ic);
@@ -124,27 +132,25 @@
   --status-attention: var(--sys-yellow-ic);
   --status-attention-soft: color-mix(in srgb, var(--sys-yellow) 20%, transparent);
 
-  /* Materials. Liquid Glass is reserved for the floating control layer
-     (navigation, popovers, sheets); standard materials sit in the content. */
-  --glass-bg: rgba(250, 250, 252, 0.72);
-  /* Text-heavy floating panels (menus, popovers) use the denser regular glass. */
-  --glass-bg-strong: rgba(250, 250, 252, 0.9);
-  --glass-edge: rgba(255, 255, 255, 0.7);
-  --glass-filter: blur(24px) saturate(180%);
-  --glass-shadow: 0 8px 40px rgba(0, 0, 0, 0.12);
-  --material-thin: rgba(255, 255, 255, 0.6);
-  --scrim: rgba(0, 0, 0, 0.35);
+  /* Overlays: popovers, menus, tooltips, sheets. Solid surfaces with a
+     hairline border and a soft shadow (no translucency: text over blurred
+     content reads poorly in a data-dense web app). */
+  --overlay-bg: var(--bg-elevated);
+  --overlay-border: light-dark(#e4e5e8, #2e2e34);
+  --overlay-shadow: 0 1px 2px light-dark(rgba(16, 24, 40, 0.06), rgba(0, 0, 0, 0.4)), 0 12px 32px -4px light-dark(rgba(16, 24, 40, 0.14), rgba(0, 0, 0, 0.6));
+  --scrim: light-dark(rgba(15, 17, 21, 0.4), rgba(0, 0, 0, 0.6));
 
-  /* Shape. Radii nest concentrically: an inner radius = outer − padding. */
-  --radius-xs: 6px;
-  --radius-sm: 10px;
-  --radius-md: 14px;
-  --radius-lg: 22px;
-  --radius-xl: 26px;
-  --radius-sheet: 34px;
+  /* Shape. Small, consistent radii: controls 8px, cards 12px, dialogs 14px.
+     Fully round is for avatars, badges and icon marks only. */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 14px;
+  --radius-sheet: 14px;
   --radius-full: 999px;
 
-  /* Space — a 4pt grid. */
+  /* Space: a 4pt grid. */
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;
@@ -154,53 +160,62 @@
   --space-7: 3rem;
   --hit-min: 44px;
   --control-height: 36px;
-  --field-height: 44px;
+  --control-height-sm: 30px;
+  --field-height: 38px;
+
+  /* Page widths (the Page component). One of three, chosen by content:
+     forms and settings read best narrow, lists at default, dashboards wide. */
+  --page-narrow: 640px;
+  --page-default: 960px;
+  --page-wide: 1120px;
 
   /* Elevation. */
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.06);
-  --shadow-md: 0 8px 40px rgba(0, 0, 0, 0.12);
-  --shadow-lg: 0 18px 60px rgba(0, 0, 0, 0.18);
-  --focus-ring: 0 0 0 4px color-mix(in srgb, var(--tint-fill) 30%, transparent);
+  --shadow-xs: 0 1px 2px light-dark(rgba(16, 24, 40, 0.05), rgba(0, 0, 0, 0.3));
+  --shadow-sm: 0 1px 3px light-dark(rgba(16, 24, 40, 0.08), rgba(0, 0, 0, 0.4)), 0 1px 2px light-dark(rgba(16, 24, 40, 0.04), rgba(0, 0, 0, 0.3));
+  --shadow-md: 0 4px 12px -2px light-dark(rgba(16, 24, 40, 0.1), rgba(0, 0, 0, 0.5));
+  --shadow-lg: var(--overlay-shadow);
+  --focus-ring: 0 0 0 3px color-mix(in srgb, var(--tint-fill) 28%, transparent);
 
-  /* Motion. --spring is a critically damped spring (damping 1.0, response
-     0.35s — Apple's default for UI) sampled into a linear() curve. */
+  /* Motion. Short and functional. --spring is a critically damped spring
+     sampled into a linear() curve, for panels that slide into place. */
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
   --spring: linear(0, 0.226 10%, 0.536 20%, 0.75 30%, 0.873 40%, 0.938 50%, 0.971 60%, 0.986 70%, 0.994 80%, 0.997 90%, 1);
   --duration-fast: 120ms;
   --duration-base: 250ms;
-  --duration-spring: 500ms;
+  --duration-spring: 320ms;
 
-  /* Typography. Figtree (display) stands in for Wealthsimple's The Future,
-     Inter (text) for Wealthsimple Sans; sizes, leading and weights follow
-     Apple's Dynamic Type "Large" scale, tracking follows SF's tables. */
+  /* Typography. Inter for everything a user reads; Figtree (display) only
+     for page titles and hero figures. A 14px web scale (desktop reading
+     distance), not a phone scale. Token names are historical: large-title is
+     the page title, headline the section title, body the default text. */
   --font-display: 'Figtree', 'Inter', system-ui, -apple-system, sans-serif;
   --font-text: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', monospace;
 
-  --type-large-title: 700 2.125rem/2.5625rem var(--font-display);
-  --type-title-1: 700 1.75rem/2.125rem var(--font-display);
-  --type-title-2: 700 1.375rem/1.75rem var(--font-display);
-  --type-title-3: 600 1.25rem/1.5625rem var(--font-display);
-  --type-headline: 600 1.0625rem/1.375rem var(--font-text);
-  --type-body: 400 1.0625rem/1.375rem var(--font-text);
-  --type-callout: 400 1rem/1.3125rem var(--font-text);
-  --type-subhead: 400 0.9375rem/1.25rem var(--font-text);
-  --type-footnote: 400 0.8125rem/1.125rem var(--font-text);
+  --type-large-title: 650 1.625rem/2rem var(--font-display);
+  --type-title-1: 650 1.5rem/1.875rem var(--font-display);
+  --type-title-2: 600 1.25rem/1.625rem var(--font-text);
+  --type-title-3: 600 1.0625rem/1.5rem var(--font-text);
+  --type-headline: 600 0.9375rem/1.375rem var(--font-text);
+  --type-body: 400 0.875rem/1.375rem var(--font-text);
+  --type-callout: 400 0.875rem/1.25rem var(--font-text);
+  --type-subhead: 400 0.8125rem/1.25rem var(--font-text);
+  --type-footnote: 400 0.75rem/1.125rem var(--font-text);
   --type-caption-1: 400 0.75rem/1rem var(--font-text);
-  --type-caption-2: 400 0.6875rem/0.8125rem var(--font-text);
+  --type-caption-2: 400 0.6875rem/0.875rem var(--font-text);
 
-  /* Categorical chart palette — CVD-aware order.
-     series-1 is forest green, series-2 uses blue for contrast. */
-  --series-1: var(--brand-navy);
+  /* Categorical chart palette, in CVD-aware order. Also gives each category
+     its stable color (lib/categoryColor.ts). */
+  --series-1: var(--brand-text);
   --series-2: var(--sys-blue-ic);
-  --series-3: #00a3b0;
-  --series-4: #8b5cf6;
+  --series-3: light-dark(#00a3b0, #00d2e0);
+  --series-4: light-dark(#8b5cf6, #a78bfa);
   --series-5: var(--sys-pink);
   --series-6: var(--sys-green-ic);
   --series-7: var(--sys-purple);
   --series-8: var(--sys-brown);
 
-  /* ── 3. App aliases (what the components reference) ── */
+  /* ── 3. App aliases (what the components reference) ─────────────────── */
   --bg: var(--bg-grouped);
   --surface: var(--bg-grouped-secondary);
   --surface-raised: var(--bg-elevated);
@@ -212,135 +227,34 @@
   --accent-contrast: var(--on-tint);
   --danger: var(--status-negative);
   --success: var(--status-positive);
-  /* Amounts: income in sage, expense in terracotta — distinct from --danger red. */
-  --amount-positive: var(--sys-income);
-  --outflow: var(--sys-outflow);
+  /* Amounts: income teal, expense coral (distinct from --danger). */
+  --amount-positive: var(--money-in);
+  --outflow: var(--money-out);
   --shadow-glow: var(--focus-ring);
   --font-body: var(--font-text);
   --transition: var(--duration-fast) var(--ease-out);
 
   font-family: var(--font-text);
-  color-scheme: light dark;
   color: var(--text);
   background: var(--bg);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --sys-red: #ef4444;
-    --sys-orange: #ff9230;
-    --sys-yellow: #ffd600;
-    --sys-green: #30d158;
-    --sys-mint: #00dac3;
-    --sys-teal: #00d2e0;
-    --sys-cyan: #3cd3fe;
-    --sys-blue: #0091ff;
-    --sys-indigo: #6d7cff;
-    --sys-purple: #db34f2;
-    --sys-pink: #ff375f;
-    --sys-brown: #b78a66;
-
-    --sys-red-ic: #f87171;
-    --sys-green-ic: #4ad968;
-    --sys-indigo-ic: #a7aaff;
-    --sys-orange-ic: #ffa056;
-    --sys-yellow-ic: #fedf43;
-    --sys-blue-ic: #5cb8ff;
-
-    --sys-gray-2: #636366;
-    --sys-gray-3: #48484a;
-    --sys-gray-4: #3a3a3c;
-    --sys-gray-5: #2c2c2e;
-    --sys-gray-6: #1c1c1e;
-
-    --bg-grouped: #000000;
-    --bg-grouped-secondary: #1c1c1e;
-    --bg-grouped-tertiary: #2c2c2e;
-    --bg-elevated: #2c2c2e;
-
-    --label-primary: #ffffff;
-    --label-secondary: #aeaeb2;
-    --label-tertiary: rgba(235, 235, 245, 0.3);
-    --label-quaternary: rgba(235, 235, 245, 0.16);
-
-    --fill-primary: rgba(120, 120, 128, 0.36);
-    --fill-secondary: rgba(120, 120, 128, 0.32);
-    --fill-tertiary: rgba(120, 120, 128, 0.24);
-    --fill-quaternary: rgba(120, 120, 128, 0.18);
-
-    --separator: rgba(255, 255, 255, 0.17);
-    --separator-opaque: #38383a;
-    --stroke-control: #545457;
-    --control-thumb: #636366;
-
-    /* Navy is too dark to read on black, so dark mode lifts it: a mid navy
-       for fills (white label ≥ 6:1, still visible on the black page) and a
-       light periwinkle for text and icons. */
-    --tint-fill: var(--brand-navy-dark-fill);
-    --tint-text: var(--brand-navy-dark-text);
-    --tint-soft: color-mix(in srgb, var(--brand-navy-dark-text) 18%, transparent);
-
-    --status-positive: var(--sys-green);
-    --status-negative: var(--sys-red-ic);
-    --amount-positive: var(--sys-income-dark);
-    --outflow: var(--sys-outflow-dark);
-
-    --glass-bg: rgba(44, 44, 48, 0.62);
-    --glass-bg-strong: rgba(44, 44, 48, 0.88);
-    --glass-edge: rgba(255, 255, 255, 0.1);
-    --glass-shadow: 0 8px 40px rgba(0, 0, 0, 0.45);
-    --material-thin: rgba(0, 0, 0, 0.41);
-    --scrim: rgba(0, 0, 0, 0.5);
-
-    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
-    --shadow-md: 0 8px 40px rgba(0, 0, 0, 0.45);
-    --shadow-lg: 0 18px 60px rgba(0, 0, 0, 0.55);
-
-    --series-1: var(--brand-navy-dark-text);
-    --series-3: var(--sys-teal);
-    --series-4: #a78bfa; /* lifted purple for dark bg */
-  }
-}
-
-/* Increase Contrast: opaque separators, accessible tints, darker secondary. */
+/* Increase Contrast: opaque separators, accessible tints, stronger secondary
+   labels, stronger control outlines. */
 @media (prefers-contrast: more) {
   :root {
-    --label-secondary: #3c3c43;
+    --label-secondary: light-dark(#3c3c43, #ebebf5);
     --separator: var(--separator-opaque);
-    --tint-fill: var(--brand-navy-ic);
-    --tint-text: var(--brand-navy-ic);
+    --tint-fill: var(--brand-fill-ic);
+    --tint-text: var(--brand-text-ic);
     --status-attention-soft: color-mix(in srgb, var(--sys-yellow) 32%, transparent);
     --stroke-control: var(--separator-opaque);
-    --amount-positive: var(--sys-income-ic);
-    --outflow: var(--sys-outflow-ic);
-    --glass-bg: rgba(250, 250, 252, 0.94);
-    --glass-bg-strong: rgba(250, 250, 252, 0.98);
-  }
-}
-
-@media (prefers-contrast: more) and (prefers-color-scheme: dark) {
-  :root {
-    --label-secondary: #ebebf5;
-    --tint-fill: var(--brand-navy-ic-dark-fill);
-    --tint-text: var(--brand-navy-ic-dark-text);
-    --status-attention-soft: color-mix(in srgb, var(--sys-yellow) 32%, transparent);
-    --stroke-control: var(--separator-opaque);
-    --amount-positive: var(--sys-income-ic-dark);
-    --outflow: var(--sys-outflow-ic-dark);
-    --glass-bg: rgba(44, 44, 48, 0.96);
-    --glass-bg-strong: rgba(44, 44, 48, 0.98);
-  }
-}
-
-/* Reduce Transparency: glass and materials become frosted-solid. */
-@media (prefers-reduced-transparency: reduce) {
-  :root {
-    --glass-bg: var(--bg-elevated);
-    --glass-bg-strong: var(--bg-elevated);
-    --glass-filter: none;
-    --material-thin: var(--bg-elevated);
+    --amount-positive: var(--money-in-ic);
+    --outflow: var(--money-out-ic);
+    --stroke-control: light-dark(#a9adb5, #5a5a63);
+    --overlay-border: var(--separator-opaque);
   }
 }
 
@@ -353,7 +267,9 @@
 body {
   margin: 0;
   font: var(--type-body);
-  letter-spacing: -0.01em;
+  letter-spacing: -0.006em;
+  text-rendering: optimizeLegibility;
+  font-feature-settings: 'cv11', 'ss01';
 }
 
 #root {
@@ -362,8 +278,7 @@ body {
   flex-direction: column;
 }
 
-/* Headings map onto Apple's text styles: h1 Large Title, h2 Title 3,
-   h3 Headline. Display sizes track tighter as they grow. */
+/* Bare headings: h1 page title, h2 section title, h3 sub-section. */
 h1 {
   font: var(--type-large-title);
   letter-spacing: -0.02em;
@@ -431,21 +346,31 @@ a {
 .type-caption { font: var(--type-caption-1); }
 
 /* ── Form controls ─────────────────────────────────────────────────────── */
-/* Apple grouped-form fields: a filled field (tertiary fill) with no border,
-   44pt tall, 10pt corners; focus draws the tint ring. */
+/* Bordered fields on the surface color, 38px tall, 8px corners; hover darkens
+   the border, focus draws the accent border and ring. */
 
 input,
 select,
 textarea {
   font: var(--type-body);
-  letter-spacing: -0.01em;
+  letter-spacing: -0.006em;
   color: var(--text);
-  background: var(--fill-tertiary);
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
+  background: var(--surface);
+  border: 1px solid var(--stroke-control);
+  border-radius: var(--radius-md);
   min-height: var(--field-height);
-  padding: 0.55rem 0.8rem;
+  padding: 0.45rem 0.75rem;
+  box-shadow: var(--shadow-xs);
   transition: border-color var(--transition), box-shadow var(--transition), background var(--transition);
+}
+
+/* Phones zoom into fields under 16px; keep them at 16px on touch screens. */
+@media (pointer: coarse) {
+  input,
+  select,
+  textarea {
+    font-size: 1rem;
+  }
 }
 
 textarea {
@@ -460,38 +385,46 @@ textarea::placeholder {
 input:hover:not(:disabled),
 select:hover:not(:disabled),
 textarea:hover:not(:disabled) {
-  background: var(--fill-secondary);
+  border-color: var(--stroke-control-hover);
 }
 
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
   outline: none;
-  background: var(--surface);
   border-color: var(--accent);
   box-shadow: var(--focus-ring);
 }
 
-/* Checkbox: Apple's round selection mark — a real checkbox underneath, so
-   keyboard and screen readers work as usual. */
+input:disabled,
+select:disabled,
+textarea:disabled {
+  background: var(--fill-quaternary);
+  color: var(--text-muted);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+/* Checkbox: a square box with a drawn check (a real checkbox underneath, so
+   keyboard and screen readers work as usual). */
 input[type='checkbox'] {
   appearance: none;
   flex: 0 0 auto;
-  width: 1.375rem;
-  height: 1.375rem;
+  width: 1rem;
+  height: 1rem;
   min-height: 0;
   margin: 0;
   padding: 0;
-  border: 1.5px solid var(--sys-gray-3);
-  border-radius: 50%;
-  background: transparent center / 0.85rem no-repeat;
+  border: 1px solid var(--stroke-control-hover);
+  border-radius: var(--radius-xs);
+  box-shadow: var(--shadow-xs);
+  background: var(--surface) center / 0.7rem no-repeat;
   cursor: pointer;
   transition: background-color var(--transition), border-color var(--transition);
 }
 
 input[type='checkbox']:hover {
   border-color: var(--accent);
-  background-color: transparent;
 }
 
 input[type='checkbox']:checked {
@@ -511,15 +444,16 @@ input[type='checkbox']:disabled {
   cursor: not-allowed;
 }
 
-/* Field labels: Apple's footnote style, secondary label color. */
+/* Field labels sit above their field: 13px medium, primary text color
+   (muted labels make forms hard to scan). */
 label {
   display: flex;
   flex-direction: column;
   gap: 0.375rem;
   min-width: 0; /* lets fields shrink inside a row instead of overflowing it */
-  font: var(--type-footnote);
+  font: var(--type-subhead);
   font-weight: 500;
-  color: var(--text-muted);
+  color: var(--text);
 }
 
 @media (prefers-reduced-motion: reduce) {

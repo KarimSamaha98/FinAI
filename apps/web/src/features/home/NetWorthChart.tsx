@@ -1,15 +1,14 @@
-import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import type { BucketGranularity, NetWorthSeriesPoint } from 'shared-types'
 import { formatCurrency } from '../../lib/formatCurrency'
+import { ChartTooltip } from '../../components/ChartTooltip'
+import { EmptyState } from '../../components/EmptyState'
 
 interface NetWorthChartProps {
   points: NetWorthSeriesPoint[]
   granularity: BucketGranularity
   currencyCode: string
-}
-
-interface TooltipEntry {
-  value: number
+  height?: number
 }
 
 function NetWorthTooltip({
@@ -19,35 +18,22 @@ function NetWorthTooltip({
   currencyCode,
 }: {
   active?: boolean
-  payload?: TooltipEntry[]
+  payload?: { value: number }[]
   label?: string
   currencyCode: string
 }) {
   if (!active || !payload?.length) return null
-  return (
-    <div
-      style={{
-        background: 'var(--surface-raised)',
-        border: '1px solid var(--border)',
-        borderRadius: 'var(--radius-sm)',
-        padding: '0.5rem 0.75rem',
-        boxShadow: 'var(--shadow-md)',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '0.25rem',
-      }}
-    >
-      <div style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>{label}</div>
-      <div className="mono" style={{ fontWeight: 700 }}>
-        {formatCurrency(payload[0].value, currencyCode)}
-      </div>
-    </div>
-  )
+  return <ChartTooltip title={label} rows={[{ value: formatCurrency(payload[0].value, currencyCode) }]} />
 }
 
-export function NetWorthChart({ points, granularity, currencyCode }: NetWorthChartProps) {
+/**
+ * Net worth over time: one metric, so one hue (the brand), drawn as an area
+ * so the trend reads at a glance. The value axis fits the data rather than
+ * starting at zero: net worth is a level, and the change is the story.
+ */
+export function NetWorthChart({ points, granularity, currencyCode, height = 260 }: NetWorthChartProps) {
   if (points.length === 0) {
-    return <p style={{ color: 'var(--text-muted)' }}>No data for this range.</p>
+    return <EmptyState title="No history for this range" description="Pick a longer range, or add transactions to an account." />
   }
 
   const compactCurrency = new Intl.NumberFormat(undefined, {
@@ -58,24 +44,43 @@ export function NetWorthChart({ points, granularity, currencyCode }: NetWorthCha
   })
 
   return (
-    <div style={{ width: '100%' }}>
-      <ResponsiveContainer width="100%" height={320}>
-        <LineChart data={points} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-          <CartesianGrid stroke="var(--border)" vertical={false} />
-          <XAxis dataKey="bucketLabel" stroke="var(--border)" tick={{ fill: 'var(--text-muted)', fontSize: 12 }} tickLine={false} />
-          <YAxis
-            stroke="var(--border)"
-            tick={{ fill: 'var(--text-muted)', fontSize: 12 }}
-            tickLine={false}
-            width={56}
-            tickFormatter={(value: number) => compactCurrency.format(value)}
-          />
-          <Tooltip content={<NetWorthTooltip currencyCode={currencyCode} />} cursor={{ stroke: 'var(--border)' }} isAnimationActive={false} />
-          {/* Same semantic color as the hero's positive total — one metric
-              over time, not a categorical series. */}
-          <Line dataKey="total" name={`Net worth (${granularity})`} stroke="var(--accent)" strokeWidth={2} dot={false} isAnimationActive={false} />
-        </LineChart>
-      </ResponsiveContainer>
-    </div>
+    <ResponsiveContainer width="100%" height={height}>
+      <AreaChart data={points} margin={{ top: 8, right: 4, left: 0, bottom: 0 }}>
+        <defs>
+          <linearGradient id="net-worth-fill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="var(--series-1)" stopOpacity={0.22} />
+            <stop offset="100%" stopColor="var(--series-1)" stopOpacity={0} />
+          </linearGradient>
+        </defs>
+        <CartesianGrid stroke="var(--separator)" strokeDasharray="2 4" vertical={false} />
+        <XAxis
+          dataKey="bucketLabel"
+          axisLine={false}
+          tickLine={false}
+          tick={{ fill: 'var(--text-muted)', fontSize: 12 }}
+          minTickGap={24}
+        />
+        <YAxis
+          orientation="right"
+          axisLine={false}
+          tickLine={false}
+          tick={{ fill: 'var(--text-muted)', fontSize: 12 }}
+          width={60}
+          domain={['auto', 'auto']}
+          tickFormatter={(value: number) => compactCurrency.format(value)}
+        />
+        <Tooltip content={<NetWorthTooltip currencyCode={currencyCode} />} cursor={{ stroke: 'var(--separator-opaque)' }} isAnimationActive={false} />
+        <Area
+          dataKey="total"
+          name={`Net worth (${granularity})`}
+          type="monotone"
+          stroke="var(--series-1)"
+          strokeWidth={2.25}
+          fill="url(#net-worth-fill)"
+          activeDot={{ r: 4, strokeWidth: 2, stroke: 'var(--surface)' }}
+          isAnimationActive={false}
+        />
+      </AreaChart>
+    </ResponsiveContainer>
   )
 }

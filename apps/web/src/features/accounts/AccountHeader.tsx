@@ -13,34 +13,37 @@ interface AccountHeaderProps {
   hasProfile: boolean | null
 }
 
+/** The selected account's balance, details and shortcuts, above its transactions. */
 export function AccountHeader({ account, hasProfile }: AccountHeaderProps) {
   const navigate = useNavigate()
   const setupState: ImportLocationState = { setupAccountId: account.id }
 
   return (
-    <Card style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)', marginBottom: 'var(--space-4)' }}>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-2)', justifyContent: 'space-between', alignItems: 'baseline' }}>
-        <h2 style={{ margin: 0 }}>{account.name}</h2>
-        <span style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>
+    <Card className="balance-card">
+      <div className="balance-card-head">
+        <h2 className="balance-card-title">{account.name}</h2>
+        <span className="balance-card-meta">
           {accountTypeLabel(account.type)}
           {account.institution ? ` · ${account.institution}` : ''}
         </span>
       </div>
-      <p className="mono" style={{ margin: 0, fontSize: '2rem', fontWeight: 600 }}>
+      <p className={`mono balance-card-amount${account.balance < 0 ? ' is-negative' : ''}`}>
         {formatCurrency(account.balance, account.balanceCurrencyCode)}
       </p>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-1) var(--space-3)', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
-        <span>Last transaction updated: {account.lastTransactionUpdatedAt ? formatDate(account.lastTransactionUpdatedAt.slice(0, 10)) : '—'}</span>
-      </div>
-      <div style={{ display: 'flex', gap: 'var(--space-2)', flexWrap: 'wrap', marginTop: 'var(--space-1)' }}>
-        {hasProfile === false && (
-          <Button variant="primary" onClick={() => navigate('/import', { state: setupState })}>
-            Add CSV profile
-          </Button>
-        )}
-        <Link to={`/accounts/${account.id}/settings`}>
-          <Button variant="secondary">Settings</Button>
-        </Link>
+      <div className="balance-card-foot">
+        <span className="balance-card-meta">
+          Last updated {account.lastTransactionUpdatedAt ? formatDate(account.lastTransactionUpdatedAt.slice(0, 10)) : 'never'}
+        </span>
+        <div className="cluster">
+          {hasProfile === false && (
+            <Button variant="tinted" onClick={() => navigate('/import', { state: setupState })}>
+              Add CSV profile
+            </Button>
+          )}
+          <Link to={`/accounts/${account.id}/settings`} className="btn btn-secondary">
+            Account settings
+          </Link>
+        </div>
       </div>
     </Card>
   )

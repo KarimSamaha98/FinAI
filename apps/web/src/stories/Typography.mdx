@@ -1,0 +1,23 @@
+import { Meta } from '@storybook/addon-docs/blocks'
+import { TypeScale } from './foundations'
+
+<Meta title="Foundations/Typography" />
+
+# Typography
+
+**Inter** for everything people read, at a 14px web base; **Figtree** only for page titles and hero
+figures. Use the `font: var(--type-…)` shorthand; don't set `font-size` by hand. (Token names are
+historical: `--type-large-title` is the page title.)
+
+Amounts use Inter with **tabular figures** (`.mono` or `font-variant-numeric: tabular-nums`), so columns of
+money line up without looking like code.
+
+<TypeScale />
+
+## Rules of thumb
+
+- One page title per screen, from `PageHeader`.
+- Card titles are Headline (15px); their description is Footnote in `--text-muted`.
+- Buttons and menu items are Callout (14px), medium/semibold. Field labels are Subhead (13px) medium, in the
+  primary text colour, above the field.
+- Sentence case for titles, labels and buttons ("Add transaction", not "Add Transaction").

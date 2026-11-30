@@ -2,6 +2,7 @@ import { format, parseISO } from 'date-fns'
 import { useDropdown } from '../hooks/useDropdown'
 import { useFloatingPanel } from '../hooks/useFloatingPanel'
 import { CalendarPanel } from './CalendarPanel'
+import { ChevronDownIcon } from './icons'
 
 interface FieldDatePickerProps {
   /** yyyy-MM-dd, or '' when empty. */
@@ -46,7 +47,7 @@ export function FieldDatePicker({
       >
         <span className="field-select-value">{display}</span>
         <span className="field-select-chevron" aria-hidden="true">
-          ▾
+          <ChevronDownIcon />
         </span>
       </button>
       {required && <input className="field-select-validity" tabIndex={-1} aria-hidden="true" required value={value} onChange={() => {}} />}

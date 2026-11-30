@@ -3,6 +3,8 @@ import type { TrendPoint } from 'shared-types'
 import { formatCurrency } from '../../lib/formatCurrency'
 import { ChevronLeftIcon, ChevronRightIcon } from '../../components/icons'
 import { ColumnHitTargets } from './ColumnHitTargets'
+import { ChartTooltip } from '../../components/ChartTooltip'
+import { IconButton } from '../../components/IconButton'
 
 interface IncomeExpenseChartProps {
   title?: string
@@ -25,12 +27,8 @@ function ChartHeader({ title, subtitle, onPageBack, onPageForward, stepLabel }: 
       {subtitle && <span className="chart-header-subtitle">{subtitle}</span>}
       {showArrows && (
         <div className="chart-header-arrows">
-          <button type="button" className="icon-button icon-button--small" onClick={onPageBack} disabled={!onPageBack} aria-label={`Back ${stepLabel}`}>
-            <ChevronLeftIcon />
-          </button>
-          <button type="button" className="icon-button icon-button--small" onClick={onPageForward} disabled={!onPageForward} aria-label={`Forward ${stepLabel}`}>
-            <ChevronRightIcon />
-          </button>
+          <IconButton variant="plain" size="small" icon={<ChevronLeftIcon />} label={`Back ${stepLabel}`} onClick={onPageBack} disabled={!onPageBack} />
+          <IconButton variant="plain" size="small" icon={<ChevronRightIcon />} label={`Forward ${stepLabel}`} onClick={onPageForward} disabled={!onPageForward} />
         </div>
       )}
     </div>
@@ -41,7 +39,7 @@ interface TooltipPayloadEntry {
   payload: { label: string; income: number; expense: number; isCurrent: boolean }
 }
 
-function ChartTooltip({ active, payload, label, currencyCode }: { active?: boolean; payload?: TooltipPayloadEntry[]; label?: string; currencyCode: string }) {
+function TrendTooltip({ active, payload, label, currencyCode }: { active?: boolean; payload?: TooltipPayloadEntry[]; label?: string; currencyCode: string }) {
   if (!active || !payload?.length) return null
 
   const dataPoint = payload[0].payload
@@ -51,42 +49,14 @@ function ChartTooltip({ active, payload, label, currencyCode }: { active?: boole
   const savingsRate = income > 0 ? (savings / income) * 100 : 0
 
   return (
-    <div
-      style={{
-        background: 'var(--surface-raised)',
-        border: '1px solid var(--border)',
-        borderRadius: 'var(--radius-sm)',
-        padding: '0.5rem 0.75rem',
-        boxShadow: 'var(--shadow-md)',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '0.25rem',
-      }}
-    >
-      <div style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>{label}</div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-        <span style={{ width: 10, height: 2, background: 'var(--amount-positive)', flex: '0 0 auto' }} />
-        <span className="mono" style={{ fontWeight: 700 }}>
-          {formatCurrency(income, currencyCode)}
-        </span>
-        <span style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>Income</span>
-      </div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-        <span style={{ width: 10, height: 2, background: 'var(--outflow)', flex: '0 0 auto' }} />
-        <span className="mono" style={{ fontWeight: 700 }}>
-          {formatCurrency(expense, currencyCode)}
-        </span>
-        <span style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>Expense</span>
-      </div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginTop: '0.25rem', paddingTop: '0.25rem', borderTop: '1px solid var(--border)' }}>
-        <span className="mono" style={{ fontWeight: 700, color: savings >= 0 ? 'var(--amount-positive)' : 'var(--danger)' }}>
-          {savings >= 0 ? '+' : ''}{formatCurrency(savings, currencyCode)}
-        </span>
-        <span style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>
-          Savings ({savingsRate.toFixed(1)}%)
-        </span>
-      </div>
-    </div>
+    <ChartTooltip
+      title={label}
+      rows={[
+        { color: 'var(--amount-positive)', value: formatCurrency(income, currencyCode), label: 'Income' },
+        { color: 'var(--outflow)', value: formatCurrency(expense, currencyCode), label: 'Expense' },
+      ]}
+      footer={`${savings >= 0 ? 'Saved' : 'Overspent'} ${formatCurrency(Math.abs(savings), currencyCode)} (${savingsRate.toFixed(1)}%)`}
+    />
   )
 }
 
@@ -185,7 +155,7 @@ export function IncomeExpenseChart({ title, subtitle, points, currencyCode, curr
             }}
             width={48}
           />
-          <Tooltip content={<ChartTooltip currencyCode={currencyCode} />} cursor={{ fill: 'var(--border)', opacity: 0.2 }} isAnimationActive={false} />
+          <Tooltip content={<TrendTooltip currencyCode={currencyCode} />} cursor={{ fill: 'var(--border)', opacity: 0.2 }} isAnimationActive={false} />
 
           <Bar dataKey="income" stackId="expense-split" maxBarSize={20} radius={[4, 4, 0, 0]}>
             {data.map((p, i) => {

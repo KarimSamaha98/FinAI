@@ -13,7 +13,7 @@ export function useMonthSplits() {
     try {
       setSplits(await apiClient.get<MonthSplit[]>('/month-splits'))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load month splits')
+      setError(err instanceof Error ? err.message : 'We couldn’t load splits. Try again.')
     } finally {
       setLoading(false)
     }

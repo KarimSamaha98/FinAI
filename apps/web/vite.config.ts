@@ -12,12 +12,13 @@ export default defineConfig({
         name: 'Frugal AI',
         short_name: 'Frugal AI',
         description: 'Personal finance and budgeting tracker',
-        theme_color: '#f2f2f7',
-        background_color: '#f2f2f7',
+        theme_color: '#f6f7f8',
+        background_color: '#f6f7f8',
         display: 'standalone',
         icons: [
           { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+          { src: 'icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
       workbox: {
@@ -35,6 +36,14 @@ export default defineConfig({
       },
     }),
   ],
+  build: {
+    // The token layer relies on native CSS light-dark() (index.css). Older CSS
+    // targets make the minifier polyfill it with variables that only react to
+    // color-scheme set in stylesheets, which breaks per-element theming (and
+    // Storybook's side-by-side view). These are the first versions with
+    // light-dark() support.
+    cssTarget: ['chrome123', 'edge123', 'firefox120', 'safari17.5'],
+  },
   server: {
     // Bind to all interfaces so the dev server is reachable from a phone on
     // the same Wi-Fi (e.g. http://<mac-ip>:5173).

@@ -18,7 +18,9 @@
     "generate:csv": "pnpm --filter api run generate:csv --",
     "sync:currencies": "pnpm --filter api run sync:currencies",
     "reset:demo": "pnpm exec supabase db reset && pnpm seed:demo:reset",
-    "setup:dev": "bash scripts/dev-setup.sh"
+    "setup:dev": "bash scripts/dev-setup.sh",
+    "storybook": "pnpm --filter shared-types run build && pnpm --filter web run storybook",
+    "build-storybook": "pnpm --filter shared-types run build && pnpm --filter web run build-storybook"
   },
   "devDependencies": {
     "supabase": "2.116.0"

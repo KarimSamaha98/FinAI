@@ -1,11 +1,11 @@
 import type { CSSProperties } from 'react'
-import { format, parseISO } from 'date-fns'
 import type { Account, Category, DisplayRow, MonthSplit } from 'shared-types'
 import { formatCurrency } from '../../lib/formatCurrency'
 import { formatDate, formatMonthYear } from '../../lib/formatDate'
-import { accountTypeIcon } from '../../lib/accountIcons'
+import { categoryColor } from '../../lib/categoryColor'
 import { CategoryIcon } from '../../components/categoryIcons'
-import { AccountIcon, LinkIcon, SplitIcon } from '../../components/icons'
+import { LinkIcon, MoreIcon, SplitIcon } from '../../components/icons'
+import { AccountMark } from './AccountMark'
 
 interface TransactionRowProps {
   row: DisplayRow
@@ -13,10 +13,12 @@ interface TransactionRowProps {
   accounts: Account[]
   /** Lookup for month-split metadata, used to describe split portions. */
   splitByTransactionId?: Map<string, MonthSplit>
-  /** Show the account pill — only worth it when more than one account is in view. */
+  /** Show the account (mark + name): only worth it when more than one account is in view. */
   showAccount?: boolean
-  /** Omit for a display-only row (e.g. the CSV wizard's preview). */
-  onClick?: () => void
+  /** Show the date in the meta line. Off when rows sit under a day header. */
+  showDate?: boolean
+  /** Opens the row's actions, anchored to the row. Omit for a display-only row (e.g. the CSV wizard's preview). */
+  onClick?: (anchor: HTMLElement) => void
 }
 
 /** 1-based index of a portion's month within its split, e.g. Sep within Sep–Aug = 1. */
@@ -26,43 +28,44 @@ function monthIndexIn(portionDate: string, startMonth: string): number {
   return portionYear * 12 + portionMonth - (startYear * 12 + startMonthNum) + 1
 }
 
+function shortDate(iso: string): string {
+  const [year, month, day] = iso.split('-').map(Number)
+  return new Date(year, month - 1, day).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+}
+
 /**
- * One ledger row. Plain rows pass through; month-split portions and
- * reconciliation nets carry a kind badge, a second metadata line, and the
- * category pill keeps its fixed slot on every kind. The account pill appears
- * only when more than one account is in view.
+ * The transaction card: one ledger row, read left to right as
+ * what → where → how much.
+ *
+ *   [category tile]  Description            [Linked]      −$54.71  ⋯
+ *                    Groceries · [icon] Everyday Checking
+ *
+ * The category is a tile in the category's chart colour (so a month scans by
+ * category, matching Insights) with its name spelled out in the meta line;
+ * uncategorized rows get a yellow dashed tile and say so. The account shows as
+ * its type icon + name when several accounts are in view. Linked and split
+ * rows carry an inline badge. Income is teal, expenses use the text colour.
  */
-export function TransactionRow({
-  row,
-  categories,
-  accounts,
-  splitByTransactionId,
-  showAccount = false,
-  onClick,
-}: TransactionRowProps) {
+export function TransactionRow({ row, categories, accounts, splitByTransactionId, showAccount = false, showDate = true, onClick }: TransactionRowProps) {
   const isSplitPortion = row.kind === 'month_split_portion'
   const isGroup = row.kind === 'reconciliation_net'
-  const isDerived = isSplitPortion || isGroup
   const split = isSplitPortion ? splitByTransactionId?.get(row.sourceTransactionIds[0]) : undefined
 
   const account = row.anchorAccountId ? accounts.find((a) => a.id === row.anchorAccountId) : undefined
-  const accountName = account?.name ?? 'No account'
-
   const category = categories.find((c) => c.id === row.categoryId)
   const categoryLabel = category?.name ?? 'Uncategorized'
+  const tint = categoryColor(row.categoryId, categories)
 
-  const meta = isSplitPortion
+  const splitMeta = isSplitPortion
     ? split
-      ? `Month ${monthIndexIn(row.date, split.startMonth)} of ${split.numMonths} · from ${formatMonthYear(split.startMonth)}`
+      ? `Month ${monthIndexIn(row.date, split.startMonth)} of ${split.numMonths}, from ${formatMonthYear(split.startMonth)}`
       : 'Split across months'
     : null
 
-  // Split portions are virtual rows dated on the 1st of each covered month,
-  // so they show a real date like any other row.
-  const dateLabel = formatDate(row.date)
   const description = row.description || 'No description'
   const kindLabel = isSplitPortion ? 'Split' : isGroup ? 'Linked' : null
-  const ariaLabel = [dateLabel, description, accountName, categoryLabel, kindLabel, meta, formatCurrency(row.amount, row.currencyCode)]
+  const amount = formatCurrency(row.amount, row.currencyCode)
+  const ariaLabel = [formatDate(row.date), description, amount, categoryLabel, showAccount ? account?.name : null, kindLabel, splitMeta]
     .filter(Boolean)
     .join(', ')
 
@@ -72,54 +75,52 @@ export function TransactionRow({
         type="button"
         className={`txn-row${onClick ? '' : ' is-static'}`}
         aria-label={ariaLabel}
-        onClick={onClick}
+        aria-haspopup={onClick ? 'menu' : undefined}
+        onClick={onClick ? (event) => onClick(event.currentTarget) : undefined}
       >
-        {/* A small calendar leaf; the full date shows on hover. */}
-        <span className="txn-row-date has-tooltip has-tooltip--right" data-tooltip={format(parseISO(row.date), 'MMMM do, yyyy')}>
-          <span className="txn-date-month">{format(parseISO(row.date), 'MMM')}</span>
-          <span className="txn-date-day">{format(parseISO(row.date), 'd')}</span>
+        <span className={`txn-category${category ? '' : ' is-empty'}`} style={tint ? ({ '--category-color': tint } as CSSProperties) : undefined} aria-hidden="true">
+          <CategoryIcon name={category?.icon ?? null} size={16} />
         </span>
 
-        <span className="txn-row-description-cell">
-          <span className="txn-row-description">{description}</span>
-          {(showAccount || meta) && (
-            <span className="txn-row-subline">
-              {showAccount && (
-                <span
-                  className={`txn-chip txn-chip--account${account ? ' is-tinted' : ''}`}
-                  // A 25% layer of the account's card colour over the grey chip.
-                  style={account ? ({ '--chip-tint': account.cardColor } as CSSProperties) : undefined}
-                >
-                  <span className="txn-chip-icon" aria-hidden="true">
-                    {account ? accountTypeIcon(account.type) : <AccountIcon />}
-                  </span>
-                  <span className="txn-chip-label">{accountName}</span>
-                </span>
-              )}
-              {meta && <span className="txn-row-meta">{meta}</span>}
-            </span>
-          )}
-        </span>
-
-        <span className="txn-row-chips">
-          {isDerived && (
-            <span className="txn-chip txn-chip--kind">
-              <span className="txn-chip-icon" aria-hidden="true">
+        <span className="txn-main">
+          <span className="txn-title">
+            <span className="txn-description">{description}</span>
+            {kindLabel && (
+              <span className="txn-kind">
                 {isSplitPortion ? <SplitIcon /> : <LinkIcon />}
+                {kindLabel}
               </span>
-              <span className="txn-chip-label">{kindLabel}</span>
-            </span>
-          )}
-          {/* Icon only; the name shows on hover (the row's aria-label already includes it). */}
-          <span className={`txn-category-icon has-tooltip has-tooltip--left${row.categoryId ? '' : ' is-empty'}`} data-tooltip={categoryLabel}>
-            <CategoryIcon name={category?.icon ?? null} />
+            )}
+          </span>
+          <span className="txn-meta">
+            <span className={`txn-meta-category${category ? '' : ' is-empty'}`}>{categoryLabel}</span>
+            {showAccount && account && (
+              <span className="txn-meta-account">
+                <AccountMark type={account.type} size="xs" />
+                {account.name}
+              </span>
+            )}
+            {splitMeta && <span>{splitMeta}</span>}
+            {showDate && <span className="txn-meta-date">{shortDate(row.date)}</span>}
           </span>
         </span>
 
-        <span className={`txn-row-amount${row.amount > 0 ? ' is-income' : ''}${row.amount === 0 ? ' is-zero' : ''}`}>
-          {formatCurrency(row.amount, row.currencyCode)}
-        </span>
+        <span className={`txn-amount${row.amount > 0 ? ' is-income' : ''}${row.amount === 0 ? ' is-zero' : ''}`}>{amount}</span>
+        {onClick && (
+          <span className="txn-more" aria-hidden="true">
+            <MoreIcon />
+          </span>
+        )}
       </button>
     </li>
   )
+}
+
+/** Sticky day divider in a date-sorted ledger ("Wednesday, Nov 26"). */
+export function TransactionDayHeader({ date }: { date: string }) {
+  const [year, month, day] = date.split('-').map(Number)
+  const value = new Date(year, month - 1, day)
+  const sameYear = value.getFullYear() === new Date().getFullYear()
+  const label = value.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric', year: sameYear ? undefined : 'numeric' })
+  return <li className="txn-day">{label}</li>
 }

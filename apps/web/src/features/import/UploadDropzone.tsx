@@ -1,4 +1,5 @@
 import { useRef, useState, type DragEvent } from 'react'
+import { UploadIcon } from '../../components/icons'
 
 const ACCEPT = '.csv,.xlsx,.xls'
 const MAX_MB = 5
@@ -32,17 +33,15 @@ export function UploadDropzone({ uploading, onFile, compact }: UploadDropzonePro
       onDragLeave={() => setDragging(false)}
       onDrop={handleDrop}
     >
-      {!compact && (
-        <span className="dropzone-badge" aria-hidden="true">
-          CSV
-        </span>
-      )}
-      <p className="dropzone-title">{uploading ? 'Uploading…' : compact ? 'Drop a bank CSV here' : 'Drop your bank export here'}</p>
+      <span className="dropzone-badge" aria-hidden="true">
+        <UploadIcon />
+      </span>
+      <p className="dropzone-title">{uploading ? 'Uploading…' : 'Drag a bank export here, or choose a file'}</p>
       <p className="dropzone-hint">
         CSV or Excel (.xlsx, .xls) · up to {MAX_MB} MB
       </p>
-      <button type="button" className="btn btn-primary" disabled={uploading} onClick={() => inputRef.current?.click()}>
-        Choose a file
+      <button type="button" className={`btn ${compact ? 'btn-secondary' : 'btn-primary'}`} disabled={uploading} onClick={() => inputRef.current?.click()}>
+        Choose file
       </button>
       <input
         ref={inputRef}

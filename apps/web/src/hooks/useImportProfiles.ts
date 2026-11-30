@@ -14,7 +14,7 @@ export function useImportProfiles(accountId?: string) {
       const query = accountId ? `?accountId=${accountId}` : ''
       setProfiles(await apiClient.get<ImportProfile[]>(`/import-profiles${query}`))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load import profiles')
+      setError(err instanceof Error ? err.message : 'We couldn’t load import profiles. Try again.')
     } finally {
       setLoading(false)
     }

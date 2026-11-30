@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { Bar, BarChart, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { ChartTooltip } from '../../components/ChartTooltip'
 import type { AmountKind, HeatmapDay } from 'shared-types'
 import { formatCurrency } from '../../lib/formatCurrency'
 import { format, parseISO } from 'date-fns'
@@ -22,25 +23,10 @@ interface TooltipPayloadEntry {
   payload: { monthLabel: string; total: number }
 }
 
-function ChartTooltip({ active, payload, currencyCode }: { active?: boolean; payload?: TooltipPayloadEntry[]; currencyCode: string }) {
+function MonthTooltip({ active, payload, currencyCode }: { active?: boolean; payload?: TooltipPayloadEntry[]; currencyCode: string }) {
   if (!active || !payload?.length) return null
   const { monthLabel, total } = payload[0].payload
-  return (
-    <div
-      style={{
-        background: 'var(--surface-raised)',
-        border: '1px solid var(--border)',
-        borderRadius: 'var(--radius-sm)',
-        padding: '0.4rem 0.65rem',
-        boxShadow: 'var(--shadow-md)',
-      }}
-    >
-      <div style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>{monthLabel}</div>
-      <div className="mono" style={{ fontWeight: 700, fontSize: '0.9rem' }}>
-        {formatCurrency(total, currencyCode)}
-      </div>
-    </div>
-  )
+  return <ChartTooltip title={monthLabel} rows={[{ value: formatCurrency(total, currencyCode) }]} />
 }
 
 export function MonthlyBarChart({ title, days, kind, currencyCode, loading, onSelect, selectedKey }: MonthlyBarChartProps) {
@@ -124,7 +110,7 @@ export function MonthlyBarChart({ title, days, kind, currencyCode, loading, onSe
             width={48}
           />
           <Tooltip
-            content={<ChartTooltip currencyCode={currencyCode} />}
+            content={<MonthTooltip currencyCode={currencyCode} />}
             cursor={{ fill: 'var(--border)', opacity: 0.2 }}
             isAnimationActive={false}
           />

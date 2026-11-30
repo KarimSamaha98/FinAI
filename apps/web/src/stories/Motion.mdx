@@ -1,0 +1,21 @@
+import { Meta } from '@storybook/addon-docs/blocks'
+import { MotionDemo } from './foundations'
+
+<Meta title="Foundations/Motion" />
+
+# Motion
+
+Motion is short and functional: hover and press feedback is a colour change, menus and popovers fade
+in with a 4px drop from their trigger, dialogs rise 8px, drawers slide.
+Everything collapses to instant under **Reduce Motion**.
+
+<MotionDemo easing="--ease-out" duration="--duration-base" />
+<MotionDemo easing="--spring" duration="--duration-spring" />
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `--duration-fast` | 120ms | Hover, press, color changes (`--transition`) |
+| `--duration-base` | 250ms | Popovers, segmented thumb, panel widths |
+| `--duration-spring` | 320ms | Drawers, the phone menu |
+| `--ease-out` | cubic-bezier(0.2, 0.8, 0.2, 1) | Default easing |
+| `--spring` | critically damped spring, sampled to `linear()` | Things that move into place |

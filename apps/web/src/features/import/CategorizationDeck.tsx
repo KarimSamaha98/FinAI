@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import type { Category, CandidateRow } from 'shared-types'
-import { Card } from '../../components/Card'
+import { EmptyState } from '../../components/EmptyState'
+import { IconButton } from '../../components/IconButton'
+import { ChevronLeftIcon } from '../../components/icons'
 import { Button } from '../../components/Button'
 import { CategoryIcon } from '../../components/categoryIcons'
 import { formatCurrency } from '../../lib/formatCurrency'
@@ -64,70 +66,62 @@ export function CategorizationDeck({ rows, categories, onDone, onProgress, showS
   }
 
   if (rows.length === 0) {
-    return <p style={{ color: 'var(--text-muted)' }}>Nothing to categorize — every row in this file was already in your transactions.</p>
+    return <EmptyState title="Nothing to categorize" description="Every row in this file is already in your transactions." />
   }
 
-  const isIncome = currentRow.amount >= 0
+  const isIncome = currentRow.amount > 0
   const remaining = rows.length - cursor
 
   return (
     <div className="categorize-deck">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <button type="button" className="text-button" onClick={goBack} disabled={cursor === 0}>
-          ← Previous
-        </button>
-        <span style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>
-          Transaction {cursor + 1} of {rows.length}
+      <div className="categorize-deck-progress">
+        <IconButton variant="plain" size="small" label="Previous transaction" icon={<ChevronLeftIcon />} onClick={goBack} disabled={cursor === 0} />
+        <div className="progress" role="progressbar" aria-valuemin={0} aria-valuemax={rows.length} aria-valuenow={cursor} aria-label="Categorized">
+          <span style={{ width: `${(cursor / rows.length) * 100}%` }} />
+        </div>
+        <span className="categorize-deck-count">
+          {cursor + 1} of {rows.length}
         </span>
       </div>
 
-      <Card className="categorize-deck-txn">
-        <div className="mono categorize-deck-amount" style={{ color: isIncome ? 'var(--amount-positive)' : 'var(--outflow)' }}>
-          {formatCurrency(currentRow.amount, currentRow.currencyCode)}
+      <div className="categorize-deck-txn">
+        <div className="categorize-deck-txn-text">
+          <span className="categorize-deck-description">{currentRow.description || 'No description'}</span>
+          <span className="categorize-deck-date">{formatDate(currentRow.date)}</span>
         </div>
-        <div className="categorize-deck-date">{formatDate(currentRow.date)}</div>
-        <div className="categorize-deck-description">{currentRow.description || 'Untitled'}</div>
-      </Card>
-
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
-        <h2 className="categorize-deck-heading">Categorize this transaction</h2>
-        <div role="group" aria-label="Categories" className="categorize-deck-options">
-          {allCategories.map((category) => {
-            const isSelected = category.id === selectedCategoryId
-            return (
-              <Button
-                key={category.id}
-                variant="secondary"
-                className={`categorize-deck-option${isSelected ? ' chip-selected' : ''}`}
-                aria-label={isSelected ? `${category.name} (selected)` : undefined}
-                onClick={() => choose(category.id)}
-              >
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
-                  <CategoryIcon name={category.icon} />
-                  {category.name}
-                </span>
-              </Button>
-            )
-          })}
-        </div>
+        <span className={`mono categorize-deck-amount${isIncome ? ' is-income' : ''}`}>{formatCurrency(currentRow.amount, currentRow.currencyCode)}</span>
       </div>
 
-      <hr style={{ border: 'none', borderTop: '1px solid var(--border)', margin: 0, width: '100%' }} />
+      <div role="group" aria-label="Choose a category" className="categorize-deck-options">
+        {allCategories.map((category) => {
+          const isSelected = category.id === selectedCategoryId
+          return (
+            <button
+              key={category.id}
+              type="button"
+              className={`category-option${isSelected ? ' is-selected' : ''}`}
+              aria-pressed={isSelected}
+              onClick={() => choose(category.id)}
+            >
+              <CategoryIcon name={category.icon} />
+              <span>{category.name}</span>
+            </button>
+          )
+        })}
+      </div>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
-        <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
-          <Button variant="primary" style={{ flex: 1 }} onClick={() => choose(null)}>
-            Skip
-          </Button>
+      <div className="categorize-deck-footer">
+        <p className="categorize-deck-hint">{skipHint ?? 'Skipped transactions import as Uncategorized. You can categorize them later.'}</p>
+        <div className="cluster">
           {showSkipAll && remaining > 1 && (
-            <Button variant="secondary" style={{ flex: 1 }} onClick={skipRemaining}>
-              Skip All
+            <Button variant="ghost" onClick={skipRemaining}>
+              Skip remaining {remaining}
             </Button>
           )}
+          <Button variant="secondary" onClick={() => choose(null)}>
+            Skip
+          </Button>
         </div>
-        <p className="categorize-deck-hint">
-          {skipHint ?? 'Skipped rows import as Uncategorized — you can recategorize them anytime.'}
-        </p>
       </div>
     </div>
   )

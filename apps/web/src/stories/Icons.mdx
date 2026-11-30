@@ -1,0 +1,31 @@
+import { Meta } from '@storybook/addon-docs/blocks'
+import { AppIconGallery, BrandSpecimen, CategoryIconGallery } from './foundations'
+
+<Meta title="Foundations/Icons" />
+
+# Icons
+
+Inline stroke icons, 24-unit grid, 1.8 stroke, `currentColor`, no icon dependency. They're always
+decorative (`aria-hidden`): whatever holds an icon carries the accessible name.
+
+## Brand mark
+
+`BrandMark` (`src/components/BrandMark.tsx`), drawn from the source artwork in
+`src/assets/brand/frugal_logo.svg`. It renders inline so the line weight stays legible at every size
+(about 1.75px in the sidebar) and draws in `--brand-text`: the brand green, lifting to a lighter green in
+dark mode. Next to it, the name is live text, never part of the image. Favicons and app icons in
+`public/` are rendered from the same paths.
+
+<BrandSpecimen />
+
+## App icons
+
+`src/components/icons.tsx`
+
+<AppIconGallery />
+
+## Category icons
+
+`src/components/categoryIcons.tsx`. Each category picks one; no two categories share an icon.
+
+<CategoryIconGallery />

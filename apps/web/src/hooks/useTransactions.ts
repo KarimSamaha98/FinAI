@@ -27,7 +27,7 @@ export function useTransactions(dateRange: DateRange, categoryIds: string[], acc
     try {
       setTransactions(await apiClient.get<Transaction[]>(`/transactions${query}`))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load transactions')
+      setError(err instanceof Error ? err.message : 'We couldn’t load transactions. Try again.')
     } finally {
       setLoading(false)
     }

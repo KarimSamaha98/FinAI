@@ -1,0 +1,42 @@
+import { Meta } from '@storybook/addon-docs/blocks'
+import { SpaceScale, RadiusScale, ElevationScale } from './foundations'
+
+<Meta title="Foundations/Layout & shape" />
+
+# Layout and shape
+
+## Spacing
+
+A 4px grid. Sections on a page are `--space-4` apart (the `Page` gap); fields in a form `--space-3`;
+controls in a row `--space-2`.
+
+<SpaceScale />
+
+## Page widths
+
+| Token | Width | Use |
+| --- | --- | --- |
+| `--page-narrow` | 640px | Forms, settings, single-column flows (Settings, Account settings, Import) |
+| `--page-default` | 960px | Lists and mixed content (Transactions, Insights) |
+| `--page-wide` | 1120px | Dashboards with side-by-side cards (Home) |
+
+## Radii
+
+Small and consistent: controls (buttons, inputs, filter buttons, icon buttons) are `--radius-md` (8px),
+cards and tiles `--radius-lg` (12px), dialogs `--radius-sheet` (14px), menu rows and badges `--radius-sm`
+(6px). Fully round (`--radius-full`) is only for avatars, swatches, category icons and the stepper.
+
+<RadiusScale />
+
+## Elevation
+
+Surfaces are separated by a hairline border plus `--shadow-xs`; only overlays (menus, popovers, dialogs,
+tooltips) lift off the page with `--overlay-shadow`. There is no translucency or blur.
+
+<ElevationScale />
+
+## Hit targets
+
+`--control-height` (36px; `--control-height-sm` 30px for filters and compact buttons) on pointer devices,
+growing to `--hit-min` (44px) on touch screens
+(`@media (pointer: coarse)`). Fields are `--field-height` (38px).

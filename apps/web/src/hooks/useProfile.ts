@@ -21,7 +21,7 @@ export function useProfile() {
     try {
       setProfile(await apiClient.get<Profile>('/users/me'))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load profile')
+      setError(err instanceof Error ? err.message : 'We couldn’t load profile. Try again.')
     } finally {
       setLoading(false)
     }

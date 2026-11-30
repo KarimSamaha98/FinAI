@@ -3,7 +3,10 @@ import type { Category, CategoryIconKey } from 'shared-types'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { Alert } from '../../components/Alert'
+import { Badge } from '../../components/Badge'
 import { Modal } from '../../components/Modal'
+import { IconButton } from '../../components/IconButton'
+import { LoadingState } from '../../components/Spinner'
 import { GripIcon, PencilIcon, TrashIcon } from '../../components/icons'
 import { CategoryIcon } from '../../components/categoryIcons'
 import { CATEGORY_ICON_KEYS, DEFAULT_CATEGORY_ICON } from '../../lib/categoryIconKeys'
@@ -47,20 +50,20 @@ function CategoryNameModal({
       await onSubmit(trimmed, icon)
       onClose()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Something went wrong')
+      setError(err instanceof Error ? err.message : 'Something went wrong. Try again.')
       setSaving(false)
     }
   }
 
   return (
     <Modal open onClose={onClose} title={title}>
-      <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
-        <label style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-1)' }}>
-          <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Category name</span>
+      <form onSubmit={handleSubmit} className="form-stack">
+        <label>
+          Category name
           <input type="text" value={name} maxLength={60} data-autofocus placeholder="e.g. Pets" onChange={(e) => setName(e.target.value)} />
         </label>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-1)' }}>
-          <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Icon</span>
+        <div className="field-group">
+          <span className="field-label">Icon</span>
           <div className="icon-picker" role="radiogroup" aria-label="Category icon">
             {CATEGORY_ICON_KEYS.map((option) => {
               const taken = takenIcons.has(option.key)
@@ -83,7 +86,7 @@ function CategoryNameModal({
           </div>
         </div>
         {error && <Alert variant="error">{error}</Alert>}
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--space-2)' }}>
+        <div className="sheet-actions">
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
@@ -120,6 +123,8 @@ function DeleteCategoryModal({
       .catch(() => setTransactionCount(null))
   }, [category.id, getUsage])
 
+  const [choice, setChoice] = useState<'archive' | 'remove'>('archive')
+
   async function run(action: 'archive' | 'remove') {
     setError(null)
     setBusy(action)
@@ -127,7 +132,7 @@ function DeleteCategoryModal({
       await (action === 'archive' ? onArchive() : onRemove())
       onClose()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Something went wrong')
+      setError(err instanceof Error ? err.message : 'Something went wrong. Try again.')
       setBusy(null)
     }
   }
@@ -140,24 +145,28 @@ function DeleteCategoryModal({
         : `${transactionCount} transactions`
 
   return (
-    <Modal open onClose={onClose} title={`Delete “${category.name}”?`}>
-      <p className="category-delete-question">Are you sure?</p>
-      <p className="category-delete-text">
-        <strong>Archive</strong> – Hides it from category pickers. Transactions that already have it keep it.
-      </p>
-      <p className="category-delete-text">
-        <strong className="category-delete-danger">Remove permanently</strong> –{' '}
-        {transactionCount === 0
-          ? 'Deletes the category. No transactions use it. This can’t be undone.'
-          : `Deletes the category and takes it off ${usedOn} and they become Uncategorized. This can’t be undone.`}
-      </p>
+    <Modal open onClose={onClose} size="sm" title={`Remove “${category.name}”?`} description={transactionCount === null ? undefined : `Used by ${usedOn}.`}>
+      <div className="option-list" role="radiogroup" aria-label="How to remove it">
+        <button type="button" role="radio" aria-checked={choice === 'archive'} className={`option-card${choice === 'archive' ? ' is-selected' : ''}`} onClick={() => setChoice('archive')}>
+          <span className="option-card-title">
+            Archive <Badge variant="neutral">Recommended</Badge>
+          </span>
+          <span className="option-card-detail">Hide it from pickers. Transactions keep it, so your history and Insights don’t change.</span>
+        </button>
+        <button type="button" role="radio" aria-checked={choice === 'remove'} className={`option-card${choice === 'remove' ? ' is-selected' : ''}`} onClick={() => setChoice('remove')}>
+          <span className="option-card-title">Delete permanently</span>
+          <span className="option-card-detail">
+            {transactionCount === 0 ? 'No transactions use it. This can’t be undone.' : `${usedOn.charAt(0).toUpperCase()}${usedOn.slice(1)} become Uncategorized. This can’t be undone.`}
+          </span>
+        </button>
+      </div>
       {error && <Alert variant="error">{error}</Alert>}
-      <div style={{ display: 'flex', justifyContent: 'flex-end', flexWrap: 'wrap', gap: 'var(--space-2)' }}>
-        <Button variant="danger" loading={busy === 'remove'} disabled={busy !== null} onClick={() => run('remove')}>
-          Remove permanently
+      <div className="sheet-actions">
+        <Button variant="secondary" onClick={onClose} disabled={busy !== null}>
+          Cancel
         </Button>
-        <Button variant="primary" loading={busy === 'archive'} disabled={busy !== null} onClick={() => run('archive')}>
-          Archive
+        <Button variant={choice === 'remove' ? 'danger' : 'primary'} loading={busy !== null} onClick={() => run(choice)}>
+          {choice === 'remove' ? 'Delete category' : 'Archive category'}
         </Button>
       </div>
     </Modal>
@@ -266,7 +275,9 @@ function ArrangeableCategoryList({
             style={{ transform: `translateY(${rowOffset(index)}px)` }}
           >
             <span className="category-list-name">
-              <CategoryIcon name={category.icon} size={16} />
+              <span className="category-list-icon">
+                <CategoryIcon name={category.icon} size={16} />
+              </span>
               {category.name}
             </span>
             <button
@@ -275,7 +286,7 @@ function ArrangeableCategoryList({
                 if (el) gripRefs.current.set(category.id, el)
                 else gripRefs.current.delete(category.id)
               }}
-              className="icon-button icon-button--small category-grip"
+              className="icon-button icon-button--plain icon-button--small category-grip"
               aria-label={`Arrange ${category.name}, position ${index + 1} of ${count}. Use the up and down arrow keys to move it.`}
               title="Drag to arrange"
               onPointerDown={(e) => handlePointerDown(e, index)}
@@ -286,24 +297,8 @@ function ArrangeableCategoryList({
             >
               <GripIcon />
             </button>
-            <button
-              type="button"
-              className="icon-button icon-button--small"
-              aria-label={`Rename ${category.name}`}
-              title="Rename"
-              onClick={() => onRename(category)}
-            >
-              <PencilIcon />
-            </button>
-            <button
-              type="button"
-              className="icon-button icon-button--small icon-button--danger"
-              aria-label={`Delete ${category.name}`}
-              title="Delete"
-              onClick={() => onDelete(category)}
-            >
-              <TrashIcon />
-            </button>
+            <IconButton variant="plain" size="small" label={`Rename ${category.name}`} title="Rename" icon={<PencilIcon />} onClick={() => onRename(category)} />
+            <IconButton variant="danger" size="small" label={`Delete ${category.name}`} title="Delete" icon={<TrashIcon />} onClick={() => onDelete(category)} />
           </li>
         ))}
       </ul>
@@ -322,18 +317,17 @@ export function CategoriesSection() {
   const close = () => setDialog(null)
 
   return (
-    <Card style={{ marginTop: 'var(--space-4)' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 'var(--space-2)' }}>
-        <h2 style={{ fontSize: '1rem', margin: 0 }}>Categories</h2>
-        <Button variant="primary" onClick={() => setDialog({ kind: 'add' })}>
-          Add Category
+    <Card
+      title="Categories"
+      description="Rename, reorder or remove categories. Drag a handle to set the order they appear in."
+      action={
+        <Button variant="tinted" onClick={() => setDialog({ kind: 'add' })}>
+          Add category
         </Button>
-      </div>
-      <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginTop: 'var(--space-1)' }}>
-        Add your own categories, rename them, or delete the ones you don’t use. Drag the handle to set the order they appear in.
-      </p>
+      }
+    >
       {error && <Alert variant="error">{error}</Alert>}
-      {loading && <p style={{ color: 'var(--text-muted)' }}>Loading…</p>}
+      {loading && <LoadingState label="Loading categories…" />}
 
       {!loading && (
         <ArrangeableCategoryList

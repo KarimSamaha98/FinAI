@@ -6,15 +6,21 @@ import type { DateRange } from '../../components/DateRangePicker'
 import { getPresetRange } from '../../lib/dateRangePresets'
 import { formatCurrency } from '../../lib/formatCurrency'
 import { formatDate } from '../../lib/formatDate'
+import { AccountMark } from '../accounts/AccountMark'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { Alert } from '../../components/Alert'
+import { Page } from '../../components/Page'
+import { PageHeader } from '../../components/PageHeader'
+import { EmptyState } from '../../components/EmptyState'
+import { Skeleton } from '../../components/Skeleton'
+import { ChevronRightIcon, InfoIcon, TransactionIcon } from '../../components/icons'
 import { isFxUnavailable } from '../../lib/apiClient'
 import { useNetWorth } from '../../hooks/useNetWorth'
 import { useNetWorthSeries } from '../../hooks/useNetWorthSeries'
 import { NetWorthChart } from './NetWorthChart'
 
-/** Home buckets: one per account type, fixed display order. Pure groupings — no subtotals. */
+/** Account groups, in display order. Pure groupings, no subtotals. */
 const HOME_BUCKETS: { type: AccountType; label: string }[] = [
   { type: 'checking', label: 'Checking' },
   { type: 'credit', label: 'Credit' },
@@ -23,26 +29,47 @@ const HOME_BUCKETS: { type: AccountType; label: string }[] = [
   { type: 'other', label: 'Other' },
 ]
 
-/** Negative balances read red; positive and zero keep the regular text color. Used for the net worth total. */
-function signedColor(amount: number): string | undefined {
-  return amount < 0 ? 'var(--danger)' : undefined
-}
-
-/** Account balances: positive green, negative red, zero neutral. */
-function balanceColor(amount: number): string | undefined {
-  if (amount > 0) return 'var(--amount-positive)'
-  return signedColor(amount)
+/**
+ * Balances are stocks, not flows, so they stay in the label color; only a
+ * negative balance (money owed) turns red. Teal/coral are kept for money
+ * moving in and out, on the Transactions and Insights screens.
+ */
+function balanceClass(amount: number): string {
+  return amount < 0 ? 'is-negative' : ''
 }
 
 function AccountRow({ account }: { account: NetWorthAccount }) {
   return (
     <Link to={`/accounts?selected=${account.id}`} className="home-account-row">
-      <span className="home-account-name">{account.name}</span>
-      <span className="home-account-institution">{account.institution ?? ''}</span>
-      <span className="mono home-account-balance" style={{ color: balanceColor(account.balance) }}>
+      <AccountMark type={account.type} />
+      <span className="home-account-text">
+        <span className="home-account-name">{account.name}</span>
+        {account.institution && <span className="home-account-institution">{account.institution}</span>}
+      </span>
+      <span className={`mono home-account-balance ${balanceClass(account.balance)}`}>
         {formatCurrency(account.balance, account.currencyCode)}
       </span>
+      <span className="home-account-chevron">
+        <ChevronRightIcon />
+      </span>
     </Link>
+  )
+}
+
+function HomeSkeleton() {
+  return (
+    <div className="home-grid" aria-hidden="true">
+      <Card className="home-hero">
+        <Skeleton width="9rem" height="0.8rem" />
+        <Skeleton width="16rem" height="2.6rem" />
+        <Skeleton shape="block" height={260} />
+      </Card>
+      <Card className="stack">
+        {Array.from({ length: 5 }).map((_, i) => (
+          <Skeleton key={i} height="2.25rem" shape="block" />
+        ))}
+      </Card>
+    </div>
   )
 }
 
@@ -51,96 +78,96 @@ export function HomeScreen() {
   const { netWorth, loading, error, refresh } = useNetWorth()
   const { series, loading: seriesLoading, error: seriesError, refresh: refreshSeries } = useNetWorthSeries(dateRange)
 
-  // A failed exchange-rate fetch means the totals can't be computed — show a
+  // A failed exchange-rate fetch means the totals can't be computed: show a
   // retry screen instead of misleading partial numbers.
   if (isFxUnavailable(error) || isFxUnavailable(seriesError)) {
     return (
-      <main style={{ padding: 'var(--space-4) var(--space-5)', maxWidth: 640, margin: '0 auto', width: '100%' }}>
-        <h1>Home</h1>
-        <Card className="home-empty">
-          <h2>Fetching data failed</h2>
-          <p>We couldn&apos;t fetch exchange rates, so your balances and net worth can&apos;t be shown right now.</p>
-          <Button
-            variant="primary"
-            onClick={() => {
-              refresh()
-              refreshSeries()
-            }}
-          >
-            Try again
-          </Button>
+      <Page width="wide">
+        <PageHeader title="Home" />
+        <Card>
+          <EmptyState
+            tone="error"
+            icon={<InfoIcon />}
+            title="Fetching data failed"
+            description="We couldn’t fetch exchange rates, so your balances and net worth can’t be shown right now."
+            action={
+              <Button
+                variant="primary"
+                onClick={() => {
+                  refresh()
+                  refreshSeries()
+                }}
+              >
+                Try again
+              </Button>
+            }
+          />
         </Card>
-      </main>
+      </Page>
     )
   }
 
-  const chartCard = (
-    <Card className="home-chart">
-      <div className="home-chart-header">
-        <h2>Net Worth Over Time</h2>
-        <DateRangePresetPicker value={dateRange} onChange={setDateRange} defaultPreset="6m" />
-      </div>
-      {seriesError && <Alert variant="error">{seriesError}</Alert>}
-      {seriesLoading && (
-        <p role="status" style={{ color: 'var(--text-muted)' }}>
-          Loading…
-        </p>
-      )}
-      {!seriesLoading && series && (
-        <NetWorthChart points={series.points} granularity={series.granularity} currencyCode={series.homeCurrencyCode} />
-      )}
-    </Card>
-  )
+  const hasAccounts = !!netWorth && netWorth.accounts.length > 0
 
   return (
-    <main style={{ padding: 'var(--space-4) var(--space-5)', maxWidth: 1100, margin: '0 auto', width: '100%' }}>
-      <h1>Home</h1>
+    <Page width="wide">
+      <PageHeader title="Home" />
       {error && <Alert variant="error">{error}</Alert>}
-      {loading && (
-        <p role="status" style={{ color: 'var(--text-muted)' }}>
-          Loading…
-        </p>
-      )}
+      {loading && <HomeSkeleton />}
 
-      {!loading && netWorth && netWorth.accounts.length > 0 && (
-        <>
+      {!loading && netWorth && hasAccounts && (
+        <div className="home-grid">
           <Card className="home-hero">
-            <span className="home-hero-label">Total Net Worth</span>
-            <span className="mono home-hero-amount" style={{ color: signedColor(netWorth.total) }}>
-              {formatCurrency(netWorth.total, netWorth.homeCurrencyCode)}
-            </span>
-            <span className="home-hero-asof">as of {formatDate(netWorth.asOf)}</span>
+            <div className="home-hero-head">
+              <div className="home-hero-figure">
+                <span className="home-hero-label">Net worth</span>
+                <span className={`mono home-hero-amount ${balanceClass(netWorth.total)}`}>
+                  {formatCurrency(netWorth.total, netWorth.homeCurrencyCode)}
+                </span>
+                <span className="home-hero-asof">as of {formatDate(netWorth.asOf)}</span>
+              </div>
+              <DateRangePresetPicker value={dateRange} onChange={setDateRange} defaultPreset="6m" />
+            </div>
+            {seriesError && <Alert variant="error">{seriesError}</Alert>}
+            <div className="home-hero-chart" aria-busy={seriesLoading}>
+              {seriesLoading && <Skeleton shape="block" height={260} />}
+              {!seriesLoading && series && (
+                <NetWorthChart points={series.points} granularity={series.granularity} currencyCode={series.homeCurrencyCode} />
+              )}
+            </div>
           </Card>
 
-          <div className="home-grid">
-            <div className="home-buckets">
-              {HOME_BUCKETS.map(({ type, label }) => {
-                const bucketAccounts = netWorth.accounts.filter((a) => a.type === type)
-                if (bucketAccounts.length === 0) return null
-                return (
-                  <Card key={type} className="home-bucket">
-                    <h2>{label}</h2>
-                    {bucketAccounts.map((account) => (
-                      <AccountRow key={account.id} account={account} />
-                    ))}
-                  </Card>
-                )
-              })}
-            </div>
-            {chartCard}
-          </div>
-        </>
+          <Card title="Accounts" flush className="home-accounts">
+            {HOME_BUCKETS.map(({ type, label }) => {
+              const bucketAccounts = netWorth.accounts.filter((a) => a.type === type)
+              if (bucketAccounts.length === 0) return null
+              return (
+                <section key={type} className="home-bucket" aria-label={label}>
+                  <h3 className="home-bucket-label">{label}</h3>
+                  {bucketAccounts.map((account) => (
+                    <AccountRow key={account.id} account={account} />
+                  ))}
+                </section>
+              )
+            })}
+          </Card>
+        </div>
       )}
 
-      {!loading && netWorth && netWorth.accounts.length === 0 && (
-        <Card className="home-empty">
-          <h2>No accounts yet</h2>
-          <p>Add your first account to see your net worth here.</p>
-          <Link to="/accounts" className="btn btn-primary">
-            Add an Account
-          </Link>
+      {!loading && netWorth && !hasAccounts && (
+        <Card>
+          <EmptyState
+            icon={<TransactionIcon />}
+            title="Add your first account"
+            description="Add a bank account, card or wallet and Frugal AI will track its balance and your net worth here."
+            action={
+              <Link to="/accounts" className="btn btn-primary">
+                Add an account
+              </Link>
+            }
+          />
         </Card>
       )}
-    </main>
+    </Page>
   )
 }

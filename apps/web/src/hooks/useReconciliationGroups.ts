@@ -13,7 +13,7 @@ export function useReconciliationGroups() {
     try {
       setGroups(await apiClient.get<ReconciliationGroupWithComputed[]>('/reconciliation-groups'))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load reconciliation groups')
+      setError(err instanceof Error ? err.message : 'We couldn’t load linked transactions. Try again.')
     } finally {
       setLoading(false)
     }

@@ -1,6 +1,7 @@
 import { format, parseISO } from 'date-fns'
 import { useDropdown } from '../hooks/useDropdown'
 import { CalendarPanel } from './CalendarPanel'
+import { ChevronDownIcon } from './icons'
 
 interface DatePickerDropdownProps {
   label: string
@@ -29,9 +30,10 @@ export function DatePickerDropdown({ label, value, onChange, min, max }: DatePic
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
       >
-        {label}: {value ? format(parseISO(value), 'MMM d, yyyy') : 'Any'}
+        <span className="dropdown-trigger-label">{label}</span>
+        {value ? format(parseISO(value), 'MMM d, yyyy') : 'Any'}
         <span className="dropdown-trigger-chevron" aria-hidden="true">
-          ▾
+          <ChevronDownIcon />
         </span>
       </button>
       {open && (

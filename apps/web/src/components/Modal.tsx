@@ -5,10 +5,18 @@ interface ModalProps {
   open: boolean
   onClose: () => void
   title: string
+  /** One line under the title: what this dialog does or what it acts on. */
+  description?: ReactNode
+  /** sm 26rem (confirmations), md 32rem (forms, default), lg 44rem (tables, pickers). */
+  size?: 'sm' | 'md' | 'lg'
   children: ReactNode
 }
 
-export function Modal({ open, onClose, title, children }: ModalProps) {
+/**
+ * A centred dialog (native <dialog>: focus trap, Escape, top layer). Put the
+ * buttons in a trailing `.sheet-actions` row; it renders as the footer bar.
+ */
+export function Modal({ open, onClose, title, description, size = 'md', children }: ModalProps) {
   const ref = useRef<HTMLDialogElement>(null)
 
   useEffect(() => {
@@ -26,10 +34,13 @@ export function Modal({ open, onClose, title, children }: ModalProps) {
   }, [open])
 
   return (
-    <dialog ref={ref} onClose={onClose} onCancel={onClose} className="sheet">
+    <dialog ref={ref} onClose={onClose} onCancel={onClose} className={`sheet sheet--${size}`}>
       <div className="sheet-body">
         <div className="sheet-header">
-          <h2 className="sheet-title">{title}</h2>
+          <div className="sheet-heading">
+            <h2 className="sheet-title">{title}</h2>
+            {description && <p className="sheet-description">{description}</p>}
+          </div>
           <button type="button" className="sheet-close" onClick={onClose} aria-label="Close">
             <CloseIcon />
           </button>

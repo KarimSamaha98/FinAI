@@ -54,9 +54,7 @@ export function SplitPanelCard({ subheader, hint, children, details, isSplit }: 
   }, [isSplit, details])
 
   return (
-    <Card style={{ padding: 'var(--space-4)' }}>
-      {subheader && <h4 className="insights-subheader">{subheader}</h4>}
-      {hint && <p className="insights-hint">{hint}</p>}
+    <Card title={subheader} description={hint}>
       <div className={`split-panel-card${isSplit ? ' is-split' : ''}`}>
         <div className="split-panel-chart">{children}</div>
         <div className="split-panel-drawer" aria-hidden={!isSplit}>

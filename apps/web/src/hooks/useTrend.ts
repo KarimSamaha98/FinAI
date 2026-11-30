@@ -23,7 +23,7 @@ export function useTrend(mode: InsightMode, period: string) {
       setPoints(response.points)
       setBounds({ earliestPeriod: response.earliestPeriod, latestPeriod: response.latestPeriod })
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load trend')
+      setError(err instanceof Error ? err.message : 'We couldn’t load trend. Try again.')
     } finally {
       setLoading(false)
     }

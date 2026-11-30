@@ -27,7 +27,7 @@ export function useImportantThings(mode: InsightMode, period: string) {
       const response = await apiClient.get<ImportantThingsResponse>(`/reporting/important-things${query}`)
       setData(response)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load important things')
+      setError(err instanceof Error ? err.message : 'We couldn’t load insights. Try again.')
     } finally {
       setLoading(false)
     }

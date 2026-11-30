@@ -4,6 +4,10 @@ import type { DisplayRow, InsightMode, TopTransaction } from 'shared-types'
 import { PeriodSentence } from '../../components/PeriodSentence'
 import { formatPeriod, periodRange, shiftPeriod } from '../../lib/period'
 import { Card } from '../../components/Card'
+import { Page } from '../../components/Page'
+import { PageHeader } from '../../components/PageHeader'
+import { EmptyState } from '../../components/EmptyState'
+import { SkeletonList } from '../../components/Skeleton'
 import { Alert } from '../../components/Alert'
 import { SegmentedControl } from '../../components/SegmentedControl'
 import { useProfile } from '../../hooks/useProfile'
@@ -229,8 +233,8 @@ export function ChartsPage() {
   }
 
   return (
-    <main style={{ padding: 'var(--space-4) var(--space-5)', maxWidth: 960, margin: '0 auto', width: '100%' }}>
-      <h1>Insights</h1>
+    <Page>
+      <PageHeader title="Insights" />
 
       <PeriodSentence
         mode={mode}
@@ -242,9 +246,7 @@ export function ChartsPage() {
       {error && <Alert variant="error">{error}</Alert>}
 
       {/* Trend chart */}
-      <Card style={{ padding: 'var(--space-4)', marginBottom: 'var(--space-5)' }}>
-        <h4 className="insights-subheader">{mode === 'monthly' ? 'Monthly trend' : 'Yearly trend'}</h4>
-        <p className="insights-hint">Click a bar to select that period</p>
+      <Card title={mode === 'monthly' ? 'Monthly trend' : 'Yearly trend'} description="Select a bar to jump to that period.">
         <IncomeExpenseChart
           subtitle={mode === 'monthly' ? trendRange : trendPoints.length > 0 ? `${trendPoints[0].period} – ${trendPoints[trendPoints.length - 1].period}` : ''}
           points={paddedTrendPoints}
@@ -283,8 +285,8 @@ export function ChartsPage() {
         <>
       {/* Expenses — By Category */}
       <SplitPanelCard
-        subheader="By Category"
-        hint="Click a category bar to see its transactions"
+        subheader="By category"
+        hint="Select a category to see its transactions."
         isSplit={isCategorySplit('expense')}
         details={splitDetails('category', 'expense')}
       >
@@ -300,68 +302,63 @@ export function ChartsPage() {
       </SplitPanelCard>
 
       {/* Expenses — By Date */}
-      <div style={{ marginTop: 'var(--space-5)' }}>
-        <SplitPanelCard
-          subheader="By Date"
-          hint="Click a date to see its transactions"
-          isSplit={isCalendarSplit('expense')}
-          details={splitDetails('calendar', 'expense')}
-        >
-          {mode === 'yearly' ? (
-            <MonthlyBarChart
-              title=""
-              days={expenseHeatmap.days}
-              kind="expense"
-              currencyCode={currencyCode}
-              loading={expenseHeatmap.loading}
-              selectedKey={isCalendarSplit('expense') ? activeSplit?.itemKey ?? null : null}
-              onSelect={(monthKey) => handleSplitSelect('calendar', monthKey, 'expense')}
-            />
-          ) : (
-            <CalendarHeatmap
-              title=""
-              days={expenseHeatmap.days}
-              kind="expense"
-              currencyCode={currencyCode}
-              period={period}
-              mode={mode}
-              loading={expenseHeatmap.loading}
-              selectedKey={isCalendarSplit('expense') ? activeSplit?.itemKey : null}
-              onSelect={(date) => handleSplitSelect('calendar', date, 'expense')}
-            />
-          )}
-        </SplitPanelCard>
-      </div>
+      <SplitPanelCard
+        subheader="By date"
+        hint="Select a date to see its transactions."
+        isSplit={isCalendarSplit('expense')}
+        details={splitDetails('calendar', 'expense')}
+      >
+        {mode === 'yearly' ? (
+          <MonthlyBarChart
+            title=""
+            days={expenseHeatmap.days}
+            kind="expense"
+            currencyCode={currencyCode}
+            loading={expenseHeatmap.loading}
+            selectedKey={isCalendarSplit('expense') ? activeSplit?.itemKey ?? null : null}
+            onSelect={(monthKey) => handleSplitSelect('calendar', monthKey, 'expense')}
+          />
+        ) : (
+          <CalendarHeatmap
+            title=""
+            days={expenseHeatmap.days}
+            kind="expense"
+            currencyCode={currencyCode}
+            period={period}
+            mode={mode}
+            loading={expenseHeatmap.loading}
+            selectedKey={isCalendarSplit('expense') ? activeSplit?.itemKey : null}
+            onSelect={(date) => handleSplitSelect('calendar', date, 'expense')}
+          />
+        )}
+      </SplitPanelCard>
 
       {/* Expenses — Top Expenses */}
-      <div style={{ marginTop: 'var(--space-5)' }}>
-        <Card style={{ padding: 'var(--space-4)' }}>
-          <h4 className="insights-subheader">Top Expenses</h4>
-          {importantThings.loading && <p style={{ color: 'var(--text-muted)' }}>Loading…</p>}
-          {!importantThings.loading && importantThings.topExpenses.length === 0 && <p style={{ color: 'var(--text-muted)' }}>No expenses for this period.</p>}
-          {!importantThings.loading && importantThings.topExpenses.length > 0 && (
-            <ul className="txn-list">
-              {importantThings.topExpenses.map((item) => (
-                <TransactionRow
-                  key={`${item.description}-${item.mostRecentDate}`}
-                  row={topTxnRow(item, 'expense')}
-                  categories={categories}
-                  accounts={accounts}
-                  showAccount={false}
-                />
-              ))}
-            </ul>
-          )}
-        </Card>
-      </div>
+      <Card title="Top expenses" description="The largest single payments this period.">
+        {importantThings.loading && <SkeletonList rows={3} />}
+        {!importantThings.loading && importantThings.topExpenses.length === 0 && <EmptyState title="No expenses for this period." />}
+        {!importantThings.loading && importantThings.topExpenses.length > 0 && (
+          <ul className="txn-list">
+            {importantThings.topExpenses.map((item) => (
+              <TransactionRow
+                key={`${item.description}-${item.mostRecentDate}`}
+                row={topTxnRow(item, 'expense')}
+                categories={categories}
+                accounts={accounts}
+                showAccount={false}
+              />
+            ))}
+          </ul>
+        )}
+      </Card>
 
         </>
       ) : (
         <>
       {/* Income — By Category */}
       <SplitPanelCard
-        subheader="By Category"
-        hint="Click a category bar to see its transactions"
+        subheader="By category"
+        hint="Select a category to see its transactions."
         isSplit={isCategorySplit('income')}
         details={splitDetails('category', 'income')}
       >
@@ -377,63 +374,58 @@ export function ChartsPage() {
       </SplitPanelCard>
 
       {/* Income — By Date */}
-      <div style={{ marginTop: 'var(--space-5)' }}>
-        <SplitPanelCard
-          subheader="By Date"
-          hint="Click a date to see its transactions"
-          isSplit={isCalendarSplit('income')}
-          details={splitDetails('calendar', 'income')}
-        >
-          {mode === 'yearly' ? (
-            <MonthlyBarChart
-              title=""
-              days={incomeHeatmap.days}
-              kind="income"
-              currencyCode={currencyCode}
-              loading={incomeHeatmap.loading}
-              selectedKey={isCalendarSplit('income') ? activeSplit?.itemKey ?? null : null}
-              onSelect={(monthKey) => handleSplitSelect('calendar', monthKey, 'income')}
-            />
-          ) : (
-            <CalendarHeatmap
-              title=""
-              days={incomeHeatmap.days}
-              kind="income"
-              currencyCode={currencyCode}
-              period={period}
-              mode={mode}
-              loading={incomeHeatmap.loading}
-              selectedKey={isCalendarSplit('income') ? activeSplit?.itemKey : null}
-              onSelect={(date) => handleSplitSelect('calendar', date, 'income')}
-            />
-          )}
-        </SplitPanelCard>
-      </div>
+      <SplitPanelCard
+        subheader="By date"
+        hint="Select a date to see its transactions."
+        isSplit={isCalendarSplit('income')}
+        details={splitDetails('calendar', 'income')}
+      >
+        {mode === 'yearly' ? (
+          <MonthlyBarChart
+            title=""
+            days={incomeHeatmap.days}
+            kind="income"
+            currencyCode={currencyCode}
+            loading={incomeHeatmap.loading}
+            selectedKey={isCalendarSplit('income') ? activeSplit?.itemKey ?? null : null}
+            onSelect={(monthKey) => handleSplitSelect('calendar', monthKey, 'income')}
+          />
+        ) : (
+          <CalendarHeatmap
+            title=""
+            days={incomeHeatmap.days}
+            kind="income"
+            currencyCode={currencyCode}
+            period={period}
+            mode={mode}
+            loading={incomeHeatmap.loading}
+            selectedKey={isCalendarSplit('income') ? activeSplit?.itemKey : null}
+            onSelect={(date) => handleSplitSelect('calendar', date, 'income')}
+          />
+        )}
+      </SplitPanelCard>
 
       {/* Income — Top Income */}
-      <div style={{ marginTop: 'var(--space-5)' }}>
-        <Card style={{ padding: 'var(--space-4)' }}>
-          <h4 className="insights-subheader">Top Income</h4>
-          {importantThings.loading && <p style={{ color: 'var(--text-muted)' }}>Loading…</p>}
-          {!importantThings.loading && importantThings.topIncome.length === 0 && <p style={{ color: 'var(--text-muted)' }}>No income for this period.</p>}
-          {!importantThings.loading && importantThings.topIncome.length > 0 && (
-            <ul className="txn-list">
-              {importantThings.topIncome.map((item) => (
-                <TransactionRow
-                  key={`${item.description}-${item.mostRecentDate}`}
-                  row={topTxnRow(item, 'income')}
-                  categories={categories}
-                  accounts={accounts}
-                  showAccount={false}
-                />
-              ))}
-            </ul>
-          )}
-        </Card>
-      </div>
+      <Card title="Top income" description="The largest single deposits this period.">
+        {importantThings.loading && <SkeletonList rows={3} />}
+        {!importantThings.loading && importantThings.topIncome.length === 0 && <EmptyState title="No income for this period." />}
+        {!importantThings.loading && importantThings.topIncome.length > 0 && (
+          <ul className="txn-list">
+            {importantThings.topIncome.map((item) => (
+              <TransactionRow
+                key={`${item.description}-${item.mostRecentDate}`}
+                row={topTxnRow(item, 'income')}
+                categories={categories}
+                accounts={accounts}
+                showAccount={false}
+              />
+            ))}
+          </ul>
+        )}
+      </Card>
 
         </>
       )}
-    </main>
+    </Page>
   )
 }

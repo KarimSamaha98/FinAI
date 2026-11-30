@@ -1,0 +1,90 @@
+import { Meta } from '@storybook/addon-docs/blocks'
+
+<Meta title="Introduction" />
+
+# Frugal AI design system
+
+This Storybook documents the web app's UI. Its stories render the **real components with the real CSS**
+(`src/index.css` for tokens, `src/styles/components.css` for components), so what you see here is what ships.
+Use the **Theme** toolbar button to switch between light, dark, and both side by side.
+
+```bash
+pnpm storybook            # from the repo root: http://localhost:6006
+pnpm build-storybook      # static build in apps/web/storybook-static
+```
+
+## The language
+
+Frugal AI is a web app for reading and fixing money data. Every screen should feel like one calm, dense,
+trustworthy tool, the way good finance and productivity web apps do: numbers are the loudest thing on
+screen, chrome stays quiet, and every action says what it does.
+
+### 1. Web conventions, not phone conventions
+A 14px text scale, rectangular 36px controls with 8px corners, bordered inputs with labels above them,
+square checkboxes, a solid sidebar, menus anchored to what they act on, centred dialogs with a footer.
+No translucency, no action sheets, no capsule buttons. Fully round shapes are for avatars, swatches,
+category icons and badges-as-marks only.
+
+### 2. Three surfaces, always in the same order
+The **page** (`--bg`, a faint grey) holds **cards** (`--surface`, white / near-black, hairline border,
+`--shadow-xs`). Cards hold **tiles** and **wells** one step back (`--bg` again). **Overlays** (menus,
+popovers, tooltips, dialogs) are solid surfaces with `--overlay-border` and `--overlay-shadow`.
+
+### 3. Every screen starts the same way
+`Page` sets one of three widths (`narrow` for forms and settings, `default` for lists and flows, `wide` for
+dashboards) and the vertical rhythm (`--space-4`). `PageHeader` is always first: optional back button before
+the title, a page title, an optional one-line description, and page actions on the right. Multi-step flows add
+a `Stepper` under the header and keep one stable title.
+
+### 4. Every section introduces itself the same way
+Give a `Card` a `title` and a `description`, plus an optional `action`. Settings that are a label + control
+pair use `.setting-row`. Choices with consequences use option cards, not bare buttons.
+
+### 5. Color means something
+| Color | Meaning |
+| --- | --- |
+| **Accent** (forest green, `--accent`) | Primary actions, selection, focus, progress. Not decoration: nav and tiles stay neutral. |
+| **Teal** (`--amount-positive`) | Money coming in: income amounts and income series. |
+| **Coral** (`--outflow`) | Money going out, **in charts** only, next to income. In lists, expenses keep the text colour. |
+| **Red** (`--danger`) | Errors, destructive actions, money owed (negative balances), changes for the worse. |
+| **Yellow** (`--status-attention`) | Waiting on the user, not an error (uncategorized transactions). |
+| **Series 1–8** | Categorical data: chart series, and each category's tile on the transaction card. |
+
+### 6. Actions
+- At most one `primary` button per screen or dialog; it sits last (rightmost).
+- Buttons name the action: "Save transaction", "Delete account", "Link transactions", never "OK" or "Yes".
+- Actions on a row live in a `Menu` anchored to it. Destructive items come last behind a divider.
+- Anything destructive asks first with a `ConfirmDialog` that states the consequence, and offers a safer
+  alternative where one exists ("Archive instead").
+
+### 7. Every async region has three states
+**Loading** (`Skeleton` shaped like the content, or `LoadingState`), **empty** (`EmptyState`: why it's
+empty and what to do next) and **error** (`Alert`, or `EmptyState tone="error"` with a retry). Error text
+is a sentence a person can act on; `apiClient` never lets status codes, paths or JSON reach the screen.
+
+### 8. Write like a person
+Sentence case everywhere. Say what happens ("Its 14 transactions become Uncategorized. This can't be
+undone."), not what the system is ("anchor", "profile", "reconciliation group"). Descriptions are one line.
+
+### 9. Tokens, not values
+Components reference tokens only. Inline `style` is for runtime values (a bar's width, an account colour).
+A new colour goes into the semantic tier of `index.css` as `light-dark(light, dark)`, plus an
+increased-contrast override if it carries text.
+
+### 10. Accessible by default
+Text clears 4.5:1 in both themes (`--text-muted` for secondary text; `--label-tertiary` only for
+placeholders and disabled glyphs). Every field has a visible label. Focus is always visible (the accent
+ring). Hit targets grow to 44px on touch screens. Icon-only buttons need a `label`. Menus and dialogs are
+fully keyboard operable. The **Accessibility** panel runs axe on every story.
+
+### Accounts are equal
+Frugal AI puts every account in one place, so accounts carry no colour of their own: an account is its
+type icon (`AccountMark`) plus its name, everywhere. Colour is reserved for categories, money and status.
+
+## Theming
+
+Each color token is declared once as `light-dark(light, dark)`. Which side applies is decided by `color-scheme`:
+
+- default: follows the OS (`color-scheme: light dark` on `:root`)
+- `<html data-theme="light|dark">`: forced (Settings → Appearance, stored in `localStorage` under `frugal.theme`)
+- any element with `color-scheme: dark` renders its subtree dark (the side-by-side view uses this)

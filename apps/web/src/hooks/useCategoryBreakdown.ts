@@ -22,7 +22,7 @@ export function useCategoryBreakdown(mode: InsightMode, period: string, kind: Am
       const response = await apiClient.get<CategoryBreakdownResponse>(`/reporting/category-breakdown${query}`)
       setPoints(response.points)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load category breakdown')
+      setError(err instanceof Error ? err.message : 'We couldn’t load category breakdown. Try again.')
     } finally {
       setLoading(false)
     }

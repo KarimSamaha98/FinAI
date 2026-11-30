@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useState } from 'react'
 import type { AccountSummary, AccountType, CreateAccountInput } from 'shared-types'
 import { Modal } from '../../components/Modal'
 import { Button } from '../../components/Button'
@@ -7,19 +7,15 @@ import { ACCOUNT_TYPE_OPTIONS } from '../../lib/accountTypes'
 import { FieldSelect } from '../../components/FieldSelect'
 import { FieldDatePicker } from '../../components/FieldDatePicker'
 import { useCurrencies } from '../../hooks/useCurrencies'
-import { CardAppearanceEditor, MAX_CARD_PHOTO_BYTES } from './CardAppearanceEditor'
 
 interface AccountFormProps {
   open: boolean
   onClose: () => void
   createAccount: (input: CreateAccountInput) => Promise<AccountSummary>
-  uploadCardImage: (accountId: string, file: File) => Promise<void>
-  /** Pre-selected card colour — the next one in the palette. */
-  defaultCardColor: string
   onCreated: (accountId: string) => void
 }
 
-export function AccountForm({ open, onClose, createAccount, uploadCardImage, defaultCardColor, onCreated }: AccountFormProps) {
+export function AccountForm({ open, onClose, createAccount, onCreated }: AccountFormProps) {
   const { options: currencyOptions } = useCurrencies()
   const [name, setName] = useState('')
   const [type, setType] = useState<AccountType>('checking')
@@ -27,24 +23,8 @@ export function AccountForm({ open, onClose, createAccount, uploadCardImage, def
   const [currencyCode, setCurrencyCode] = useState('USD')
   const [startingBalance, setStartingBalance] = useState('0')
   const [balanceAsOf, setBalanceAsOf] = useState(new Date().toISOString().slice(0, 10))
-  const [cardColor, setCardColor] = useState(defaultCardColor)
-  const [cardPhoto, setCardPhoto] = useState<File | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
-
-  const cardPhotoUrl = useMemo(() => (cardPhoto ? URL.createObjectURL(cardPhoto) : null), [cardPhoto])
-  useEffect(() => () => {
-    if (cardPhotoUrl) URL.revokeObjectURL(cardPhotoUrl)
-  }, [cardPhotoUrl])
-
-  function handlePhotoSelected(file: File) {
-    if (file.size > MAX_CARD_PHOTO_BYTES) {
-      setError('Card photo must be 5 MB or smaller')
-      return
-    }
-    setError(null)
-    setCardPhoto(file)
-  }
 
   async function handleSubmit() {
     setError(null)
@@ -59,19 +39,12 @@ export function AccountForm({ open, onClose, createAccount, uploadCardImage, def
     }
     setSubmitting(true)
     try {
-      const input: CreateAccountInput = { name, type, institution: institution || null, currencyCode, startingBalance: balance, balanceAsOf, cardColor }
+      const input: CreateAccountInput = { name, type, institution: institution || null, currencyCode, startingBalance: balance, balanceAsOf }
       const account = await createAccount(input)
-      if (cardPhoto) {
-        try {
-          await uploadCardImage(account.id, cardPhoto)
-        } catch {
-          // The account exists either way — the photo can be added again from its settings.
-        }
-      }
       onCreated(account.id)
       onClose()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to create account')
+      setError(err instanceof Error ? err.message : 'We couldn’t create the account. Try again.')
     } finally {
       setSubmitting(false)
     }
@@ -84,12 +57,12 @@ export function AccountForm({ open, onClose, createAccount, uploadCardImage, def
           Name
           <input type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. CIBC Costco" />
         </label>
-        <div style={{ display: 'flex', gap: 'var(--space-3)' }}>
-          <label style={{ flex: 1 }}>
+        <div className="field-row">
+          <label>
             Type
             <FieldSelect<AccountType> value={type} options={ACCOUNT_TYPE_OPTIONS} onChange={setType} />
           </label>
-          <label style={{ flex: 1 }}>
+          <label>
             Currency
             <FieldSelect value={currencyCode} options={currencyOptions} onChange={setCurrencyCode} />
           </label>
@@ -98,28 +71,19 @@ export function AccountForm({ open, onClose, createAccount, uploadCardImage, def
           Institution (optional)
           <input type="text" value={institution} onChange={(e) => setInstitution(e.target.value)} placeholder="e.g. CIBC" />
         </label>
-        <div style={{ display: 'flex', gap: 'var(--space-3)' }}>
-          <label style={{ flex: 1 }}>
+        <div className="field-row">
+          <label>
             Current balance
             <input type="number" step="0.01" value={startingBalance} onChange={(e) => setStartingBalance(e.target.value)} />
           </label>
-          <label style={{ flex: 1 }}>
-            as of
+          <label>
+            Balance date
             <FieldDatePicker required value={balanceAsOf} onChange={setBalanceAsOf} />
           </label>
         </div>
-        <CardAppearanceEditor
-          name={name}
-          color={cardColor}
-          photoUrl={cardPhotoUrl}
-          busy={submitting}
-          onColorChange={setCardColor}
-          onPhotoSelected={handlePhotoSelected}
-          onRemovePhoto={() => setCardPhoto(null)}
-        />
 
         {error && <Alert variant="error">{error}</Alert>}
-        <div style={{ display: 'flex', gap: 'var(--space-2)', justifyContent: 'flex-end' }}>
+        <div className="sheet-actions">
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
