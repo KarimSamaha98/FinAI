@@ -10,7 +10,8 @@ export type ThemePreference = 'system' | 'light' | 'dark'
 
 export const THEME_STORAGE_KEY = 'frugal.theme'
 
-const THEME_COLORS = { light: '#f2f2f7', dark: '#000000' } as const
+/** The page background (--bg) per theme, for the browser chrome. */
+const THEME_COLORS = { light: '#f6f7f8', dark: '#0b0b0d' } as const
 
 export function getThemePreference(): ThemePreference {
   try {

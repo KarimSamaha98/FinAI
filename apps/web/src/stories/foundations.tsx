@@ -5,6 +5,7 @@
 import type { CSSProperties, ReactNode } from 'react'
 import * as Icons from '../components/icons'
 import { CategoryIcon } from '../components/categoryIcons'
+import { BrandMark } from '../components/BrandMark'
 import { CATEGORY_ICON_KEYS, DEFAULT_CATEGORY_ICON } from '../lib/categoryIconKeys'
 
 export interface TokenSpec {
@@ -156,6 +157,31 @@ export function MotionDemo({ easing, duration }: { easing: string; duration: str
       <span className="sb-label">
         {easing} · {duration} (hover the track)
       </span>
+    </div>
+  )
+}
+
+/** The brand mark at the sizes it ships at, on light and dark. */
+export function BrandSpecimen() {
+  const sizes = [16, 28, 36, 64, 128]
+  return (
+    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', margin: '1rem 0 2rem' }}>
+      {(['light', 'dark'] as const).map((scheme) => (
+        <div key={scheme} style={{ colorScheme: scheme, background: 'var(--surface)', border: '1px solid var(--separator)', borderRadius: 'var(--radius-lg)', padding: '1.25rem' }}>
+          <div className="sb-row" style={{ alignItems: 'flex-end', gap: '1.25rem' }}>
+            {sizes.map((size) => (
+              <div key={size} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.4rem' }}>
+                <BrandMark size={size} />
+                <span className="sb-label">{size}px</span>
+              </div>
+            ))}
+          </div>
+          <div className="app-logo" style={{ marginTop: '1rem', paddingLeft: 0 }}>
+            <BrandMark size={28} className="app-logo-mark" />
+            Frugal AI
+          </div>
+        </div>
+      ))}
     </div>
   )
 }

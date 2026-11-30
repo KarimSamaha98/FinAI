@@ -315,8 +315,11 @@
 
 .app-logo-mark {
   flex: 0 0 auto;
-  width: auto;
-  height: 1.75rem;
+}
+
+/* The brand mark draws in the brand green (lighter in dark mode). */
+.brand-mark {
+  color: var(--brand-text);
 }
 
 .app-rail-head {
@@ -1121,8 +1124,7 @@ dialog::backdrop {
 }
 
 .auth-brand-icon {
-  width: auto;
-  height: 2.25rem;
+  flex: 0 0 auto;
 }
 
 .auth-panel {
