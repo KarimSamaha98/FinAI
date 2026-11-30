@@ -1,15 +1,17 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common'
-import { and, desc, eq, gte, inArray, isNull, lte } from 'drizzle-orm'
-import type { CategorizeTransactionsInput, CreateTransactionInput, Transaction, UpdateTransactionInput } from 'shared-types'
+import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common'
+import { and, desc, eq, gte, inArray, isNotNull, isNull, lte } from 'drizzle-orm'
+import { sharesProblem, type CategorizeTransactionsInput, type CreateTransactionInput, type FlagTransactionsInput, type Transaction, type UpdateTransactionInput } from 'shared-types'
 import { DB } from '../../db/db.module.js'
 import type { Db } from '../../db/client.js'
 import { runInTenantContext } from '../../db/tenant-context.js'
-import { reconciliationGroupMembers, reconciliationGroups, transactions } from '../../db/schema.js'
+import { transactions } from '../../db/schema.js'
 import { loadHomeCurrency } from '../../common/profile.js'
 import { mapPostgresError } from '../../common/postgres-error.js'
 import type { ListTransactionsFilter } from '../reporting/reporting-query.service.js'
 import { ExchangeRatesService } from '../exchange-rates/exchange-rates.service.js'
 import { type TransactionConversion } from '../exchange-rates/conversion.js'
+import { groupIdsOf, loadGroups, pruneGroups } from '../groups/group-store.js'
+import { loadShares, sharesPaidBy } from '../people/people-store.js'
 
 type TransactionRow = typeof transactions.$inferSelect
 
@@ -29,6 +31,7 @@ function toTransaction(row: TransactionRow): Transaction {
     exchangeRate: row.exchangeRate != null ? Number(row.exchangeRate) : null,
     convertedValue: row.convertedValue != null ? Number(row.convertedValue) : null,
     rateSource: row.rateSource,
+    flaggedAt: row.flaggedAt ? row.flaggedAt.toISOString() : null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   }
@@ -57,6 +60,7 @@ export class TransactionsService {
       if (filter.categoryIds?.length) conditions.push(inArray(transactions.categoryId, filter.categoryIds))
       if (filter.accountIds?.length) conditions.push(inArray(transactions.accountId, filter.accountIds))
       if (filter.uncategorizedOnly) conditions.push(isNull(transactions.categoryId))
+      if (filter.flaggedOnly) conditions.push(isNotNull(transactions.flaggedAt))
 
       const rows = await tx
         .select()
@@ -117,6 +121,35 @@ export class TransactionsService {
     const current = await runInTenantContext(this.db, userId, async (tx) => {
       const [row] = await tx.select().from(transactions).where(eq(transactions.id, id))
       if (!row) throw new NotFoundException('Transaction not found')
+      // Groups and people depend on this amount and currency: a link stays in
+      // one currency, a transfer side keeps its direction (its currency can
+      // change), people's shares must still fit and a payment must still
+      // cover what it pays.
+      const amountChanges = input.amount !== undefined && Number(input.amount) !== Number(row.amount)
+      const currencyChanges = input.currencyCode !== undefined && input.currencyCode !== row.currencyCode
+      if (amountChanges || currencyChanges) {
+        const groups = await loadGroups(tx, await groupIdsOf(tx, [id]))
+        const shares = await loadShares(tx, { transactionIds: [id] })
+        const payments = await sharesPaidBy(tx, [id])
+        const nextAmount = amountChanges ? Number(input.amount) : Number(row.amount)
+        const signFlips = Math.sign(nextAmount) !== Math.sign(Number(row.amount))
+        if (currencyChanges && groups.some((g) => g.group.kind === 'link')) {
+          throw new ConflictException('This transaction is linked. Unlink it before changing its currency.')
+        }
+        if (currencyChanges && (shares.length || payments.length)) {
+          throw new ConflictException('This transaction is shared with people or pays someone’s share. Take that off before changing its currency.')
+        }
+        if (signFlips && groups.some((g) => g.group.kind === 'transfer')) {
+          throw new ConflictException('This transaction is one side of a transfer. Unmatch it before changing money out to money in.')
+        }
+        if (shares.length && sharesProblem(nextAmount, shares.map((s) => Number(s.share.amount)))) {
+          throw new ConflictException('People’s shares wouldn’t fit in that amount. Change the split first.')
+        }
+        const paid = payments.reduce((sum, p) => sum + Math.abs(Math.round(Number(p.amount) * 100)), 0)
+        if (payments.length && (signFlips || Math.abs(Math.round(nextAmount * 100)) < paid)) {
+          throw new ConflictException('This transaction pays someone’s share. Change that payment first.')
+        }
+      }
       return { row, homeCurrencyCode: await loadHomeCurrency(tx, userId) }
     })
 
@@ -180,31 +213,38 @@ export class TransactionsService {
     })
   }
 
+  /**
+   * Flags transactions as needing attention, or clears their flags ("Mark as
+   * done"). Deliberately separate from update(): that recomputes the FX
+   * conversion, which a flag must never touch. Re-flagging keeps the original
+   * time; updatedAt is left alone (the transaction itself didn't change).
+   */
+  async setFlagged(userId: string, input: FlagTransactionsInput): Promise<{ updatedCount: number }> {
+    return runInTenantContext(this.db, userId, async (tx) => {
+      const updated = await tx
+        .update(transactions)
+        .set({ flaggedAt: input.flagged ? new Date() : null })
+        .where(
+          and(
+            inArray(transactions.id, input.transactionIds),
+            input.flagged ? isNull(transactions.flaggedAt) : isNotNull(transactions.flaggedAt),
+          ),
+        )
+        .returning({ id: transactions.id })
+      return { updatedCount: updated.length }
+    })
+  }
+
   async delete(userId: string, id: string): Promise<void> {
     return runInTenantContext(this.db, userId, async (tx) => {
-      // The membership row cascades with the transaction, but the group would
-      // survive with a single member and keep showing as a "linked" row.
-      const [membership] = await tx
-        .select({ groupId: reconciliationGroupMembers.groupId })
-        .from(reconciliationGroupMembers)
-        .where(eq(reconciliationGroupMembers.transactionId, id))
-
+      // Its group membership, shares and payments go with it (cascade); a
+      // group left with fewer than two transactions goes too.
+      const groupIds = await groupIdsOf(tx, [id])
       const [row] = await tx.delete(transactions).where(eq(transactions.id, id)).returning()
       if (!row) {
         throw new NotFoundException('Transaction not found')
       }
-
-      if (membership) {
-        const remaining = await tx
-          .select({ id: reconciliationGroupMembers.id })
-          .from(reconciliationGroupMembers)
-          .where(eq(reconciliationGroupMembers.groupId, membership.groupId))
-        // Same rule as unlinking (ReconciliationService.removeMember): a group needs two members.
-        if (remaining.length < 2) {
-          await tx.delete(reconciliationGroupMembers).where(eq(reconciliationGroupMembers.groupId, membership.groupId))
-          await tx.delete(reconciliationGroups).where(eq(reconciliationGroups.id, membership.groupId))
-        }
-      }
+      await pruneGroups(tx, groupIds)
     })
   }
 

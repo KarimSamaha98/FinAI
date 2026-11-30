@@ -32,6 +32,8 @@ export const profiles = pgTable('profiles', {
     .references(() => currencies.code),
   countryCode: text('country_code'),
   avatarPath: text('avatar_path'),
+  // Whether balances with people (owed to me / I owe) count in net worth.
+  countIousInNetWorth: boolean('count_ious_in_net_worth').notNull().default(true),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 })
 
@@ -144,22 +146,28 @@ export const transactions = pgTable('transactions', {
   exchangeRate: numeric('exchange_rate', { precision: 18, scale: 8 }),
   convertedValue: numeric('converted_value', { precision: 14, scale: 2 }),
   rateSource: text('rate_source', { enum: ['auto', 'manual'] }).notNull().default('auto'),
+  // "Needs attention" flag: when the user flagged it to act on later; null = not flagged.
+  flaggedAt: timestamp('flagged_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 })
 
-export const reconciliationGroups = pgTable('reconciliation_groups', {
+// Groups (see supabase/migrations/*_people_shares_and_transfers.sql): the
+// user's own transactions linked together, whole, one group per transaction.
+export const transactionGroups = pgTable('transaction_groups', {
   id: uuid('id').primaryKey().defaultRandom(),
   userId: uuid('user_id').notNull(),
   label: text('label'),
+  /** link: a purchase and its refund, anything that nets out · transfer: money moving between the user's own accounts. */
+  kind: text('kind', { enum: ['link', 'transfer'] }).notNull().default('link'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 })
 
-export const reconciliationGroupMembers = pgTable('reconciliation_group_members', {
+export const transactionGroupMembers = pgTable('transaction_group_members', {
   id: uuid('id').primaryKey().defaultRandom(),
   groupId: uuid('group_id')
     .notNull()
-    .references(() => reconciliationGroups.id),
+    .references(() => transactionGroups.id),
   transactionId: uuid('transaction_id')
     .notNull()
     .unique()
@@ -181,3 +189,31 @@ export const monthSplits = pgTable(
 )
 
 
+
+// ── People (see supabase/migrations/*_people_shares_and_transfers.sql) ─────
+
+export const contacts = pgTable('contacts', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull(),
+  displayName: text('display_name').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+})
+
+/**
+ * A person's share of a transaction, signed like a balance (+ they owe the
+ * user): pending until the transaction that pays it in full is matched.
+ */
+export const transactionShares = pgTable('transaction_shares', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull(),
+  transactionId: uuid('transaction_id')
+    .notNull()
+    .references(() => transactions.id),
+  contactId: uuid('contact_id')
+    .notNull()
+    .references(() => contacts.id),
+  amount: numeric('amount', { precision: 14, scale: 2 }).notNull(),
+  // The transaction that paid it; null while pending.
+  paidByTransactionId: uuid('paid_by_transaction_id').references(() => transactions.id),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+})
