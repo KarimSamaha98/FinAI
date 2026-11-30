@@ -54,8 +54,8 @@ Every color token is `light-dark(light, dark)`, resolved by `color-scheme`: the 
 - Sections are `Card`s with a `title` and optional `description` and `action`.
 - At most one `primary` button per view; destructive actions use `danger` and are never primary.
 - Tint = interactive. Teal = money in. Coral = money out, in charts. Red = errors, destructive, money owed.
-  Yellow = waiting on the user. Balances stay in the label color unless negative. Each account is marked
-  by a solid square in its colour (white type icon) next to its name, everywhere it appears.
+  Yellow = waiting on the user. Balances stay in the label color unless negative. Accounts have no colour
+  of their own: each is its type icon plus its name, everywhere.
 - Web conventions: labelled bordered fields, 8px-corner buttons, menus anchored to rows, dialogs with a footer;
   no translucency or action sheets. Destructive actions confirm with a ConfirmDialog.
 - Loading, empty and error states for every async region (`Skeleton` / `LoadingState`, `EmptyState`, `Alert`).

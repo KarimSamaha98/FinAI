@@ -41,7 +41,7 @@ function balanceClass(amount: number): string {
 function AccountRow({ account }: { account: NetWorthAccount }) {
   return (
     <Link to={`/accounts?selected=${account.id}`} className="home-account-row">
-      <AccountMark type={account.type} color={account.cardColor} />
+      <AccountMark type={account.type} />
       <span className="home-account-text">
         <span className="home-account-name">{account.name}</span>
         {account.institution && <span className="home-account-institution">{account.institution}</span>}

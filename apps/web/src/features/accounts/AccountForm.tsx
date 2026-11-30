@@ -7,18 +7,15 @@ import { ACCOUNT_TYPE_OPTIONS } from '../../lib/accountTypes'
 import { FieldSelect } from '../../components/FieldSelect'
 import { FieldDatePicker } from '../../components/FieldDatePicker'
 import { useCurrencies } from '../../hooks/useCurrencies'
-import { AccountColorPicker } from './AccountColorPicker'
 
 interface AccountFormProps {
   open: boolean
   onClose: () => void
   createAccount: (input: CreateAccountInput) => Promise<AccountSummary>
-  /** Pre-selected colour: the next one in the palette. */
-  defaultCardColor: string
   onCreated: (accountId: string) => void
 }
 
-export function AccountForm({ open, onClose, createAccount, defaultCardColor, onCreated }: AccountFormProps) {
+export function AccountForm({ open, onClose, createAccount, onCreated }: AccountFormProps) {
   const { options: currencyOptions } = useCurrencies()
   const [name, setName] = useState('')
   const [type, setType] = useState<AccountType>('checking')
@@ -26,7 +23,6 @@ export function AccountForm({ open, onClose, createAccount, defaultCardColor, on
   const [currencyCode, setCurrencyCode] = useState('USD')
   const [startingBalance, setStartingBalance] = useState('0')
   const [balanceAsOf, setBalanceAsOf] = useState(new Date().toISOString().slice(0, 10))
-  const [cardColor, setCardColor] = useState(defaultCardColor)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -43,7 +39,7 @@ export function AccountForm({ open, onClose, createAccount, defaultCardColor, on
     }
     setSubmitting(true)
     try {
-      const input: CreateAccountInput = { name, type, institution: institution || null, currencyCode, startingBalance: balance, balanceAsOf, cardColor }
+      const input: CreateAccountInput = { name, type, institution: institution || null, currencyCode, startingBalance: balance, balanceAsOf }
       const account = await createAccount(input)
       onCreated(account.id)
       onClose()
@@ -85,7 +81,6 @@ export function AccountForm({ open, onClose, createAccount, defaultCardColor, on
             <FieldDatePicker required value={balanceAsOf} onChange={setBalanceAsOf} />
           </label>
         </div>
-        <AccountColorPicker name={name} type={type} color={cardColor} disabled={submitting} onChange={setCardColor} />
 
         {error && <Alert variant="error">{error}</Alert>}
         <div className="sheet-actions">

@@ -49,7 +49,7 @@ export function AccountTiles({ accounts, selectedIds, onToggle, onSelectAll }: A
             title={`${account.name} · ${accountTypeLabel(account.type)}${account.institution ? ` · ${account.institution}` : ''}`}
             onClick={() => onToggle(account.id)}
           >
-            <AccountMark type={account.type} color={account.cardColor} size="sm" />
+            <AccountMark type={account.type} size="sm" />
             <span className="account-tile-text">
               <span className="account-tile-name">{account.name}</span>
               <span className={`account-tile-meta mono${account.balance < 0 ? ' is-negative' : ''}`}>

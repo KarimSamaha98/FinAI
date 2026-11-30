@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useAccounts } from '../../hooks/useAccounts'
 import { useImportProfiles } from '../../hooks/useImportProfiles'
@@ -13,7 +13,6 @@ import { ACCOUNT_TYPE_OPTIONS } from '../../lib/accountTypes'
 import { FieldSelect } from '../../components/FieldSelect'
 import { FieldDatePicker } from '../../components/FieldDatePicker'
 import { useCurrencies } from '../../hooks/useCurrencies'
-import { AccountColorPicker } from './AccountColorPicker'
 import { UpdateBalanceModal } from './UpdateBalanceModal'
 
 export function AccountSettingsPage() {
@@ -25,18 +24,8 @@ export function AccountSettingsPage() {
   const account = accounts.find((a) => a.id === id)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  // Shown immediately; saved after a short pause so dragging the custom colour picker doesn't fire a request per step.
   const [showUpdateBalance, setShowUpdateBalance] = useState(false)
-  const [pendingColor, setPendingColor] = useState<string | null>(null)
   const [confirming, setConfirming] = useState<'archive' | 'delete' | null>(null)
-  const colorSave = useRef<{ timer: ReturnType<typeof setTimeout>; save: () => void } | null>(null)
-  // Leaving the page mid-pause saves right away rather than dropping the change.
-  useEffect(() => () => {
-    if (colorSave.current) {
-      clearTimeout(colorSave.current.timer)
-      colorSave.current.save()
-    }
-  }, [])
 
   if (!account) return <LoadingState label="Loading account…" />
 
@@ -59,23 +48,6 @@ export function AccountSettingsPage() {
     }
   }
 
-  function handleColorChange(color: string) {
-    if (!account) return
-    const accountId = account.id
-    setPendingColor(color)
-    if (colorSave.current) clearTimeout(colorSave.current.timer)
-    const save = async () => {
-      colorSave.current = null
-      try {
-        await updateAccount(accountId, { cardColor: color })
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'We couldn’t save the colour. Try again.')
-      } finally {
-        setPendingColor(null)
-      }
-    }
-    colorSave.current = { timer: setTimeout(save, 400), save }
-  }
 
   async function archive() {
     if (!account) return
@@ -163,9 +135,6 @@ export function AccountSettingsPage() {
         />
       )}
 
-      <Card title="Colour" description="Marks this account on its tile, in pickers and on every transaction.">
-        <AccountColorPicker name={account.name} type={account.type} color={pendingColor ?? account.cardColor} disabled={saving} onChange={handleColorChange} />
-      </Card>
 
       <Card title="Imports" description="How Frugal AI reads this bank’s export files.">
         {profile ? (

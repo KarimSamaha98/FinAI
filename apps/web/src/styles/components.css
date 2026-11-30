@@ -1362,11 +1362,11 @@ dialog::backdrop {
 }
 
 /* ── Accounts: mark, tiles, appearance editor ──────────────────────────── */
-/* An account is marked by a small square: its logo, or its type icon on a
-   quiet tint of its colour. Tiles are neutral; selection is an accent ring. */
+/* An account is represented by its type icon on a neutral tile, beside its
+   name. No per-account colour: accounts stay visually equal. Selection is an
+   accent ring. */
 
 .account-mark {
-  --account-color: var(--sys-gray);
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
@@ -1374,9 +1374,9 @@ dialog::backdrop {
   width: 32px;
   height: 32px;
   border-radius: var(--radius-md);
-  background: var(--account-color);
-  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.08);
-  color: #ffffff;
+  background: var(--bg);
+  box-shadow: inset 0 0 0 1px var(--separator);
+  color: var(--text-muted);
 }
 
 .account-mark svg {
@@ -1384,16 +1384,17 @@ dialog::backdrop {
   height: 16px;
 }
 
+/* Inline (transaction rows): just the icon, no tile. */
 .account-mark--xs {
-  width: 16px;
-  height: 16px;
-  border-radius: 4px;
+  width: 14px;
+  height: 14px;
+  background: none;
+  box-shadow: none;
 }
 
 .account-mark--xs svg {
-  width: 10px;
-  height: 10px;
-  stroke-width: 2.4;
+  width: 13px;
+  height: 13px;
 }
 
 .account-mark--sm {
@@ -1493,76 +1494,6 @@ dialog::backdrop {
 
 .account-tile-meta.is-negative {
   color: var(--danger);
-}
-
-.account-color-picker {
-  margin: 0;
-  padding: 0;
-  border: 0;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.account-color-picker-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--space-3);
-  border: 1px solid var(--separator);
-  border-radius: var(--radius-lg);
-  background: var(--bg);
-}
-
-.account-color-picker-preview {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  font: var(--type-callout);
-  font-weight: 600;
-  min-width: 0;
-}
-
-.swatches {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
-.swatch {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  min-height: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 18%, transparent);
-  cursor: pointer;
-}
-
-.swatch.is-selected {
-  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent);
-}
-
-.swatch--custom {
-  flex-direction: row;
-  border: 1px dashed var(--stroke-control-hover);
-  box-shadow: none;
-  color: var(--text-muted);
-  font: var(--type-subhead);
-}
-
-.swatch:focus-visible,
-.swatch--custom:focus-within {
-  outline: none;
-  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent);
 }
 
 .field-hint {
@@ -1793,10 +1724,6 @@ dialog::backdrop {
   position: sticky;
   top: 0;
   z-index: 1;
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-3);
   margin: 0 calc(-1 * var(--space-2));
   padding: 0.6rem calc(var(--space-2) + 12px) 0.35rem;
   background: color-mix(in srgb, var(--surface) 94%, transparent);
@@ -1816,9 +1743,6 @@ dialog::backdrop {
   border-top: 1px solid var(--separator);
 }
 
-.txn-day-total {
-  font-variant-numeric: tabular-nums;
-}
 
 /* Narrow lists: the badge drops under the description, the meta wraps less. */
 @container (max-width: 520px) {

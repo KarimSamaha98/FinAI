@@ -68,14 +68,14 @@ function Carousel() {
 /** The account switcher: select tiles to narrow the ledger to them. */
 export const AccountSwitcher: Story = { render: () => <Carousel /> }
 
-/** Account marks: a solid square in the account colour with a white type icon, in four sizes (xs is used inline in transaction rows). */
+/** Account marks: the account's type icon on a neutral tile, in four sizes (xs is the bare icon used inline in transaction rows). */
 export const AccountMarks: Story = {
   render: () => (
     <div className="sb-stack">
       {(['xs', 'sm', 'md', 'lg'] as const).map((size) => (
         <div key={size} className="sb-row">
           {accounts.map((a) => (
-            <AccountMark key={a.id} type={a.type} color={a.cardColor} size={size} />
+            <AccountMark key={a.id} type={a.type} size={size} />
           ))}
         </div>
       ))}

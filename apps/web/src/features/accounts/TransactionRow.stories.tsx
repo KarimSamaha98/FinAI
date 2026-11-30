@@ -21,15 +21,14 @@ function row(overrides: Partial<DisplayRow>): DisplayRow {
  * - **Category tile** in the category's chart colour (yellow and dashed when
  *   uncategorized), so a month scans by category.
  * - **Description**, with an inline **Linked** / **Split** badge.
- * - **Meta line**: category name · account (its colour mark + name, when
+ * - **Meta line**: category name · account (its type icon + name, when
  *   several accounts are in view) · split detail · date (dropped under a day
  *   header).
  * - **Amount**: income teal, expenses in the text colour.
  * - **More** (⋯): opens the row's actions; visible on hover, always on touch.
  *
  * Rows live inside `<ul className="txn-list">` (frame and hairlines). A
- * date-sorted ledger puts a `TransactionDayHeader` (sticky, with the day's
- * net) above each day's rows.
+ * date-sorted ledger puts a sticky `TransactionDayHeader` above each day's rows.
  */
 const meta = {
   title: 'Components/Transaction card',
@@ -96,7 +95,7 @@ export const Narrow: Story = {
   parameters: { listWidth: 380 },
 }
 
-/** The Transactions page sorted by date: day headers with each day's net; rows drop their date. */
+/** The Transactions page sorted by date: a sticky header per day; rows drop their date. */
 export const GroupedByDay: Story = {
   render: (args) => {
     const sorted = [...rows].sort((a, b) => b.date.localeCompare(a.date))
@@ -105,13 +104,7 @@ export const GroupedByDay: Story = {
         {sorted.map((r, i) => (
           <Fragment key={r.sourceTransactionIds[0]}>
             {(i === 0 || sorted[i - 1].date !== r.date) && (
-              <TransactionDayHeader
-                date={r.date}
-                total={`US$${sorted
-                  .filter((x) => x.date === r.date)
-                  .reduce((sum, x) => sum + x.amount, 0)
-                  .toFixed(2)}`}
-              />
+              <TransactionDayHeader date={r.date} />
             )}
             <TransactionRow {...args} row={r} showDate={false} />
           </Fragment>

@@ -38,12 +38,12 @@ function shortDate(iso: string): string {
  * what → where → how much.
  *
  *   [category tile]  Description            [Linked]      −$54.71  ⋯
- *                    Groceries · ■ Everyday Checking
+ *                    Groceries · [icon] Everyday Checking
  *
  * The category is a tile in the category's chart colour (so a month scans by
  * category, matching Insights) with its name spelled out in the meta line;
  * uncategorized rows get a yellow dashed tile and say so. The account shows as
- * its coloured mark + name when several accounts are in view. Linked and split
+ * its type icon + name when several accounts are in view. Linked and split
  * rows carry an inline badge. Income is teal, expenses use the text colour.
  */
 export function TransactionRow({ row, categories, accounts, splitByTransactionId, showAccount = false, showDate = true, onClick }: TransactionRowProps) {
@@ -96,7 +96,7 @@ export function TransactionRow({ row, categories, accounts, splitByTransactionId
             <span className={`txn-meta-category${category ? '' : ' is-empty'}`}>{categoryLabel}</span>
             {showAccount && account && (
               <span className="txn-meta-account">
-                <AccountMark type={account.type} color={account.cardColor} size="xs" />
+                <AccountMark type={account.type} size="xs" />
                 {account.name}
               </span>
             )}
@@ -116,22 +116,11 @@ export function TransactionRow({ row, categories, accounts, splitByTransactionId
   )
 }
 
-interface TransactionDayHeaderProps {
-  date: string
-  /** The day's net in the home currency; omitted when a row has no converted value yet. */
-  total?: string
-}
-
-/** Sticky day divider in a date-sorted ledger: "Wednesday, Nov 26" and the day's net. */
-export function TransactionDayHeader({ date, total }: TransactionDayHeaderProps) {
+/** Sticky day divider in a date-sorted ledger ("Wednesday, Nov 26"). */
+export function TransactionDayHeader({ date }: { date: string }) {
   const [year, month, day] = date.split('-').map(Number)
   const value = new Date(year, month - 1, day)
   const sameYear = value.getFullYear() === new Date().getFullYear()
   const label = value.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric', year: sameYear ? undefined : 'numeric' })
-  return (
-    <li className="txn-day">
-      <span className="txn-day-label">{label}</span>
-      {total && <span className="txn-day-total mono">{total}</span>}
-    </li>
-  )
+  return <li className="txn-day">{label}</li>
 }

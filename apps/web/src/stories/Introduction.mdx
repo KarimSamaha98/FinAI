@@ -48,7 +48,6 @@ pair use `.setting-row`. Choices with consequences use option cards, not bare bu
 | **Coral** (`--outflow`) | Money going out, **in charts** only, next to income. In lists, expenses keep the text colour. |
 | **Red** (`--danger`) | Errors, destructive actions, money owed (negative balances), changes for the worse. |
 | **Yellow** (`--status-attention`) | Waiting on the user, not an error (uncategorized transactions). |
-| **Account colour** | The account's identity: a solid mark (white type icon) on its tile, in pickers, on Home and on every transaction row, always next to its name. Eight distinct defaults. |
 | **Series 1–8** | Categorical data: chart series, and each category's tile on the transaction card. |
 
 ### 6. Actions
@@ -77,6 +76,10 @@ Text clears 4.5:1 in both themes (`--text-muted` for secondary text; `--label-te
 placeholders and disabled glyphs). Every field has a visible label. Focus is always visible (the accent
 ring). Hit targets grow to 44px on touch screens. Icon-only buttons need a `label`. Menus and dialogs are
 fully keyboard operable. The **Accessibility** panel runs axe on every story.
+
+### Accounts are equal
+Frugal AI puts every account in one place, so accounts carry no colour of their own: an account is its
+type icon (`AccountMark`) plus its name, everywhere. Colour is reserved for categories, money and status.
 
 ## Theming
 

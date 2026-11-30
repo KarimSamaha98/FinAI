@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { CARD_COLOR_PALETTE, type CommitImportRunResult, type CreateImportProfileInput, type ParseWithProfileResult } from 'shared-types'
+import { type CommitImportRunResult, type CreateImportProfileInput, type ParseWithProfileResult } from 'shared-types'
 import { apiClient } from '../../lib/apiClient'
 import { useCategories } from '../../hooks/useCategories'
 import { useImportProfiles } from '../../hooks/useImportProfiles'
@@ -224,7 +224,6 @@ export function ImportWizardPage() {
           open={showAccountForm}
           onClose={() => setShowAccountForm(false)}
           createAccount={createAccount}
-          defaultCardColor={CARD_COLOR_PALETTE[accounts.length % CARD_COLOR_PALETTE.length]}
           // A brand-new account has no CSV profile, so go straight to setting one up with this file.
           onCreated={(accountId) => {
             setChosenAccountId(accountId)

@@ -457,6 +457,5 @@ function toNetWorthAccount(summary: AccountSummary, balance: number): NetWorthAc
     type: summary.type,
     currencyCode: summary.balanceCurrencyCode,
     balance: roundMoney(balance),
-    cardColor: summary.cardColor,
   }
 }
