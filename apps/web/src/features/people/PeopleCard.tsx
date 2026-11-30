@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { Card } from '../../components/Card'
-import { PrivateAmount } from '../../components/PrivateAmount'
 import { Skeleton } from '../../components/Skeleton'
+import { formatCurrency } from '../../lib/formatCurrency'
 import { usePeople } from '../../hooks/usePeople'
 import { PersonInitials } from './PersonInitials'
 import { personStatus } from './peopleText'
@@ -44,7 +44,7 @@ export function PeopleCard() {
                   {status.label}
                 </span>
                 <span role="cell" className="people-row-amount">
-                  {person.net !== 0 && <PrivateAmount amount={Math.abs(person.net)} currencyCode={currency} className="mono" />}
+                  {person.net !== 0 && <span className="mono">{formatCurrency(Math.abs(person.net), currency)}</span>}
                 </span>
               </Link>
             )

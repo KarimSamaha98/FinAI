@@ -7,7 +7,7 @@ import { EmptyState } from '../../components/EmptyState'
 import { PeopleIcon } from '../../components/icons'
 import { Alert } from '../../components/Alert'
 import { Skeleton } from '../../components/Skeleton'
-import { PrivateAmount } from '../../components/PrivateAmount'
+import { formatCurrency } from '../../lib/formatCurrency'
 import { useUrlState } from '../../hooks/useUrlState'
 import { useContacts, usePeople } from '../../hooks/usePeople'
 import { PersonInitials } from './PersonInitials'
@@ -69,7 +69,7 @@ export function PeoplePage() {
                         {contact.displayName}
                         <span className={`people-list-status is-${status.tone}`}>{status.label}</span>
                       </span>
-                      {balance && balance.net !== 0 && currency && <PrivateAmount amount={Math.abs(balance.net)} currencyCode={currency} className="mono people-list-amount" />}
+                      {balance && balance.net !== 0 && currency && <span className="mono people-list-amount">{formatCurrency(Math.abs(balance.net), currency)}</span>}
                     </button>
                   </li>
                 )

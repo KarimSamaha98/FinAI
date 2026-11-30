@@ -4,8 +4,7 @@ import { DateRangePresetPicker } from '../../components/DateRangePresetPicker'
 import { rangeFromParams, rangeToParams, type DateRangePreset } from '../../lib/dateRangePresets'
 import { useUrlState } from '../../hooks/useUrlState'
 import { useScrollRestoreWhenReady } from '../../hooks/useScrollRestoreWhenReady'
-import { formatCurrency, maskedCurrency } from '../../lib/formatCurrency'
-import { usePrivacy } from '../../context/PrivacyContext'
+import { formatCurrency } from '../../lib/formatCurrency'
 import { PrivateAmount } from '../../components/PrivateAmount'
 import { PrivacyToggle } from '../../components/PrivacyToggle'
 import { PeopleCard } from '../people/PeopleCard'
@@ -77,11 +76,14 @@ function HomeSkeleton() {
   )
 }
 
-/** "Includes CA$242 owed to you" (or "you owe"): the net balance with people the total counts. Amounts hide in privacy mode. */
+/**
+ * "Includes CA$242 owed to you" (or "you owe"): the net balance with people
+ * the total counts. Balances with people always show; privacy mode is for
+ * the user's own money.
+ */
 function PeopleNote({ balance, included, currencyCode }: { balance: number; included: boolean; currencyCode: string }) {
-  const { hidden } = usePrivacy()
   if (balance === 0) return null
-  const amount = hidden ? maskedCurrency(currencyCode) : formatCurrency(Math.abs(balance), currencyCode)
+  const amount = formatCurrency(Math.abs(balance), currencyCode)
   const part = balance > 0 ? `${amount} owed to you` : `${amount} you owe`
   return <span className="home-hero-people">{included ? `Includes ${part}` : `Not counting ${part}`}</span>
 }

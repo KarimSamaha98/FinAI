@@ -5,14 +5,12 @@ import { Card } from '../../components/Card'
 import { Alert } from '../../components/Alert'
 import { Button } from '../../components/Button'
 import { Skeleton } from '../../components/Skeleton'
-import { PrivateAmount } from '../../components/PrivateAmount'
 import { Menu } from '../../components/Menu'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { EmptyState } from '../../components/EmptyState'
 import { formatCurrency } from '../../lib/formatCurrency'
 import { formatDate } from '../../lib/formatDate'
 import { isFxUnavailable } from '../../lib/apiClient'
-import { usePrivacy } from '../../context/PrivacyContext'
 import { peopleApi, usePerson } from '../../hooks/usePeople'
 import { PersonInitials } from './PersonInitials'
 import { SettleUpWizard } from './SettleUpWizard'
@@ -28,7 +26,6 @@ interface PersonDetailProps {
 /** One person: the balance with them, and every transaction they share. The People page's right-hand panel. */
 export function PersonDetail({ contactId, onBack }: PersonDetailProps) {
   const { person, loading, error } = usePerson(contactId)
-  const { hidden } = usePrivacy()
   const [settling, setSettling] = useState(false)
   // A pending share's menu (anchored to its row), and the person's Edit menu (anchored to the button).
   const [shareMenu, setShareMenu] = useState<{ share: PersonShareItem; anchor: HTMLElement } | null>(null)
@@ -73,7 +70,7 @@ export function PersonDetail({ contactId, onBack }: PersonDetailProps) {
             <div className="person-hero-text">
               <h2 className="person-hero-name">{name}</h2>
               <span className={`person-status is-${status.tone}`}>{status.label}</span>
-              {summary.net !== 0 && <PrivateAmount amount={Math.abs(summary.net)} currencyCode={summary.homeCurrencyCode} className="mono person-hero-amount" />}
+              {summary.net !== 0 && <span className="mono person-hero-amount">{formatCurrency(Math.abs(summary.net), summary.homeCurrencyCode)}</span>}
             </div>
             <div className="person-hero-actions">
               <Button variant="secondary" aria-haspopup="menu" onClick={(e) => setEditMenu(e.currentTarget)}>
@@ -101,7 +98,6 @@ export function PersonDetail({ contactId, onBack }: PersonDetailProps) {
                 <ShareRow
                   key={share.shareId}
                   share={share}
-                  hidden={hidden}
                   // Something to do: forgive what's still pending.
                   onOpen={share.outstanding !== 0 ? (anchor) => setShareMenu({ share, anchor }) : null}
                 />
@@ -180,7 +176,7 @@ function statusText(share: PersonShareItem, name: string): string {
  * One line per share: what, when, where it stands, and what's still pending
  * (+ they owe the user, − the user owes them); settled ones show the share.
  */
-function ShareRow({ share, hidden, onOpen }: { share: PersonShareItem; hidden: boolean; onOpen: ((anchor: HTMLElement) => void) | null }) {
+function ShareRow({ share, onOpen }: { share: PersonShareItem; onOpen: ((anchor: HTMLElement) => void) | null }) {
   const open = share.outstanding !== 0
   const shown = open ? share.outstanding : share.amount
   const content = (
@@ -193,7 +189,7 @@ function ShareRow({ share, hidden, onOpen }: { share: PersonShareItem; hidden: b
       </span>
       <span className={`mono person-row-amount ${open ? (shown > 0 ? 'is-owed' : 'is-owe') : 'is-settled'}`}>
         {open ? (shown > 0 ? '+' : '−') : ''}
-        {hidden ? '••••' : formatCurrency(Math.abs(shown), share.currencyCode)}
+        {formatCurrency(Math.abs(shown), share.currencyCode)}
       </span>
     </>
   )
