@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { Fragment, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { CARD_COLOR_PALETTE, type DisplayRow, type MonthSplit, type Transaction, type TransactionView } from 'shared-types'
 import { SelectDropdown } from '../../components/SelectDropdown'
@@ -40,7 +40,8 @@ import { nextAccountSelection } from '../../lib/accountSelection'
 import { SelectionSummary } from './SelectionSummary'
 import { AccountHeader } from './AccountHeader'
 import { AccountForm } from './AccountForm'
-import { TransactionRow } from './TransactionRow'
+import { TransactionDayHeader, TransactionRow } from './TransactionRow'
+import { useProfile } from '../../hooks/useProfile'
 import { formatCurrency } from '../../lib/formatCurrency'
 import { formatDate } from '../../lib/formatDate'
 import {
@@ -155,12 +156,29 @@ export function AccountsScreen() {
   const { groups, createGroup, addMember, removeMember, deleteGroup } = useReconciliationGroups()
   const { splits, createSplit, updateSplit } = useMonthSplits()
 
+  const { profile } = useProfile()
   // Search + sort are presentation-only over the already-tenant-scoped rows.
   const accountNameById = useMemo(() => new Map(accounts.map((a) => [a.id, a.name])), [accounts])
   const visibleRows = useMemo(
     () => sortDisplayRows(filterRowsByDescription(rows, search), sortField, sortDirection, accountNameById),
     [rows, search, sortField, sortDirection, accountNameById],
   )
+
+  /** Each day's net in the home currency (left out while any row still awaits an exchange rate). */
+  const dayTotals = useMemo(() => {
+    const totals = new Map<string, string>()
+    const home = profile?.homeCurrencyCode
+    if (!home) return totals
+    const byDay = new Map<string, number | null>()
+    for (const row of visibleRows) {
+      // Rows already in the home currency add up exactly as displayed; others use their converted value.
+      const value = row.currencyCode === home ? row.amount : row.convertedValue
+      const current = byDay.has(row.date) ? byDay.get(row.date)! : 0
+      byDay.set(row.date, current === null || value === null ? null : current + value)
+    }
+    for (const [day, total] of byDay) if (total !== null) totals.set(day, formatCurrency(total, home))
+    return totals
+  }, [visibleRows, profile?.homeCurrencyCode])
   const splitByTransactionId = useMemo(() => new Map(splits.map((s) => [s.transactionId, s])), [splits])
 
   const selectedAccount = singleSelectedId ? accounts.find((a) => a.id === singleSelectedId) : undefined
@@ -367,17 +385,25 @@ export function AccountsScreen() {
 
       {visibleRows.length > 0 && (
         <ul className="txn-list">
-          {visibleRows.map((row, index) => (
-            <TransactionRow
-              key={`${row.kind}-${index}-${row.sourceTransactionIds[0]}`}
-              row={row}
-              categories={categories}
-              accounts={accounts}
-              splitByTransactionId={splitByTransactionId}
-              showAccount={showAccountPerRow}
-              onClick={(anchor) => setActionRow({ row, anchor })}
-            />
-          ))}
+          {visibleRows.map((row, index) => {
+            // Date-sorted: a sticky header opens each day, and rows drop their own date.
+            const groupByDay = sortField === 'date'
+            const startsDay = groupByDay && (index === 0 || visibleRows[index - 1].date !== row.date)
+            return (
+              <Fragment key={`${row.kind}-${index}-${row.sourceTransactionIds[0]}`}>
+                {startsDay && <TransactionDayHeader date={row.date} total={dayTotals.get(row.date)} />}
+                <TransactionRow
+                  row={row}
+                  categories={categories}
+                  accounts={accounts}
+                  splitByTransactionId={splitByTransactionId}
+                  showAccount={showAccountPerRow}
+                  showDate={!groupByDay}
+                  onClick={(anchor) => setActionRow({ row, anchor })}
+                />
+              </Fragment>
+            )
+          })}
         </ul>
       )}
 

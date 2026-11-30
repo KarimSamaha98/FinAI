@@ -1570,23 +1570,15 @@ dialog::backdrop {
   color: var(--text-muted);
 }
 
-/* ── Transaction rows ──────────────────────────────────────────────────── */
-/* An inset grouped list: one rounded section, rows separated by inset
-   hairlines (no per-row tiles), a quaternary fill on hover. Text-first rows
-   per HIG: description (body), date + meta (footnote), chips, amount
-   (headline, tabular). In a list, spending is the norm, so expenses keep the
-   label color and only income stands out in teal. Charts still draw expenses
-   in coral, where the two flows sit side by side. */
+/* ── Transaction card (TransactionRow) + day headers ──────────────────── */
+/* One list frame; rows separated by inset hairlines. Each row reads
+   what → where → how much: a category tile in the category's chart colour,
+   the description with an inline kind badge, a meta line (category · account
+   · split detail · date), the amount, and a "more" affordance. In a list,
+   spending is the norm, so expenses keep the text colour and only income
+   stands out in teal. Date-sorted ledgers group rows under sticky day headers. */
 
 .txn-list {
-  --txn-bg: transparent;
-  --txn-bg-hover: var(--fill-quaternary);
-  --txn-text: var(--text);
-  --txn-muted: var(--text-muted);
-  --txn-meta: var(--text-muted);
-  --txn-expense: var(--text);
-  --txn-income: var(--amount-positive);
-
   list-style: none;
   margin: 0;
   padding: var(--space-1) var(--space-2);
@@ -1596,7 +1588,6 @@ dialog::backdrop {
   background: var(--surface);
   display: flex;
   flex-direction: column;
-  gap: 0;
   /* Layout follows the list's own width, which the sidebar narrows. */
   container-type: inline-size;
 }
@@ -1605,319 +1596,249 @@ dialog::backdrop {
   position: relative;
 }
 
-/* Inset hairline between rows. */
+/* Inset hairline between rows (not after a day header). */
 .txn-item + .txn-item::before {
   content: '';
   position: absolute;
   top: 0;
-  left: 12px;
+  left: 60px;
   right: 12px;
   height: 1px;
   background: var(--separator);
-  transform: scaleY(0.5);
-  transform-origin: top;
   pointer-events: none;
 }
 
 .txn-row {
   width: 100%;
   display: grid;
-  /* The amount column has a fixed minimum so the category pill (to its left)
-     stays aligned across rows regardless of how many digits each amount has. */
-  grid-template-columns: 40px minmax(0, 1fr) auto minmax(6.5rem, max-content) 24px;
-  grid-template-areas: 'date description chips amount more';
+  grid-template-columns: 36px minmax(0, 1fr) auto 24px;
   align-items: center;
-  column-gap: 16px;
-  min-height: var(--hit-min);
-  padding: 10px 12px;
+  column-gap: 12px;
+  min-height: 56px;
+  padding: 8px 12px;
   border: 0;
   border-radius: var(--radius-md);
-  background: var(--txn-bg);
-  color: var(--txn-text);
+  background: transparent;
+  color: var(--text);
   font: inherit;
   text-align: left;
   cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
   transition: background var(--transition);
 }
 
 .txn-row:hover {
-  background: var(--txn-bg-hover);
-}
-
-.txn-row:active {
-  background: var(--fill-tertiary);
+  background: var(--fill-quaternary);
 }
 
 .txn-row.is-static {
+  grid-template-columns: 36px minmax(0, 1fr) auto;
   cursor: default;
 }
 
-.txn-row.is-static:hover,
-.txn-row.is-static:active {
-  background: var(--txn-bg);
+.txn-row.is-static:hover {
+  background: transparent;
 }
 
 .txn-row:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
-.txn-row-date {
-  grid-area: date;
+/* Category tile: the category colour as a soft fill, the icon in full colour. */
+.txn-category {
+  --category-color: var(--sys-gray);
   display: inline-flex;
-  flex-direction: column;
-  align-items: center;
-  justify-self: center;
-  min-width: 36px;
-  white-space: nowrap;
-}
-
-.txn-date-month {
-  font: 600 0.6875rem/1 var(--font-text);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--txn-muted);
-}
-
-.txn-date-day {
-  margin-top: 2px;
-  font: 700 1.375rem/1 var(--font-display);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.01em;
-  color: var(--txn-text);
-}
-
-.txn-row-description-cell {
-  grid-area: description;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 1px;
-  min-width: 0;
-  /* Reserve two lines (title + meta) so rows without a meta line match the
-     taller ones; the single-line case centres. */
-  min-height: 40px;
-}
-
-.txn-row-description {
-  font: var(--type-body);
-  font-weight: 500;
-  letter-spacing: -0.01em;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.txn-row-subline {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  margin-top: 3px;
-}
-
-.txn-row-subline .txn-chip {
-  flex: 0 1 auto;
-}
-
-.txn-row-meta {
-  font: var(--type-footnote);
-  font-variant-numeric: tabular-nums;
-  color: var(--txn-meta);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.txn-row-chips {
-  grid-area: chips;
-  display: flex;
-  justify-content: flex-end;
-  gap: 6px;
-}
-
-/* Chips: small gray capsules (tertiary fill), icon + label. */
-.txn-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  min-width: 0;
-  padding: 3px 9px;
-  border: 0;
-  border-radius: var(--radius-full);
-  background: var(--fill-tertiary);
-  color: var(--txn-text);
-  font: var(--type-caption-1);
-  font-weight: 500;
-  white-space: nowrap;
-}
-
-.txn-chip-label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.txn-chip-icon {
-  display: inline-flex;
-  flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-  color: var(--txn-muted);
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--category-color) 14%, var(--surface));
+  color: var(--category-color);
 }
 
-.txn-chip-icon svg {
-  width: 13px;
-  height: 13px;
-}
-
-/* Account pill: a 25% layer of the account's card colour over the grey fill. */
-/* Account pill: neutral; a small dot in the account's colour ties it to
-   its tile without tinting the whole row. */
-.txn-chip--account.is-tinted::before {
-  content: '';
-  flex: 0 0 auto;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--chip-tint);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 12%, transparent);
-}
-
-/* Account pill and category pill both truncate rather than blow out the row. */
-.txn-chip--account,
-.txn-chip--category {
-  max-width: 12rem;
-}
-
-/* Category: a round icon; its name appears on hover, to the left so the
-   list's rounded edge never clips it. */
-.txn-category-icon {
-  position: relative;
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: var(--radius-full);
-  background: var(--fill-tertiary);
-  color: var(--txn-muted);
-}
-
-.txn-category-icon svg {
-  width: 14px;
-  height: 14px;
-}
-
-/* Uncategorized: the attention yellow, matching the "uncategorized" notice. */
-.txn-category-icon.is-empty {
-  background: var(--status-attention-soft);
+.txn-category.is-empty {
+  background: color-mix(in srgb, var(--sys-yellow) 12%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sys-yellow) 55%, transparent);
   color: var(--status-attention);
 }
 
-/* Hover labels: data-tooltip text beside the element (--left or --right). */
-.has-tooltip {
-  position: relative;
+.txn-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
-.has-tooltip::after {
-  content: attr(data-tooltip);
-  position: absolute;
-  top: 50%;
-  z-index: 2;
-  padding: 3px 8px;
+.txn-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.txn-description {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: var(--type-callout);
+  font-weight: 550;
+}
+
+.txn-kind {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px;
   border-radius: var(--radius-sm);
-  background: var(--label-primary);
-  color: var(--bg);
-  font: var(--type-caption-1);
+  background: var(--fill-tertiary);
+  color: var(--text-muted);
+  font: var(--type-caption-2);
+  font-weight: 600;
+}
+
+.txn-kind svg {
+  width: 11px;
+  height: 11px;
+}
+
+.txn-meta {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  font: var(--type-footnote);
+  color: var(--text-muted);
+}
+
+/* Meta items separated by a middle dot. */
+.txn-meta > * + *::before {
+  content: '·';
+  margin: 0 0.4rem;
+  color: var(--label-tertiary);
+}
+
+.txn-meta > * {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.txn-meta-category.is-empty {
+  color: var(--status-attention);
   font-weight: 500;
-  letter-spacing: 0;
-  text-transform: none;
-  white-space: nowrap;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity var(--duration-fast) var(--ease-out), transform var(--duration-fast) var(--ease-out);
 }
 
-.has-tooltip--left::after {
-  right: calc(100% + 6px);
-  transform: translate(4px, -50%);
+.txn-meta-account {
+  gap: 5px;
+  color: var(--text);
 }
 
-.has-tooltip--right::after {
-  left: calc(100% + 6px);
-  transform: translate(-4px, -50%);
+.txn-meta-account .account-mark {
+  flex: 0 0 auto;
 }
 
-.has-tooltip:hover::after {
-  opacity: 1;
-  transform: translate(0, -50%);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .has-tooltip::after {
-    transition: opacity var(--duration-fast) linear;
-    transform: translate(0, -50%);
-  }
-}
-
-/* Uncategorized: an outlined (empty) capsule. */
-.txn-chip--category.is-empty {
-  background: transparent;
-  box-shadow: inset 0 0 0 1px var(--separator-opaque);
-  color: var(--txn-muted);
-}
-
-.txn-row-amount {
-  grid-area: amount;
-  font: var(--type-headline);
+.txn-amount {
+  justify-self: end;
+  font: var(--type-callout);
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.01em;
-  text-align: right;
   white-space: nowrap;
-  color: var(--txn-expense);
+  color: var(--text);
 }
 
-.txn-row-amount.is-income {
-  color: var(--txn-income);
+.txn-amount.is-income {
+  color: var(--amount-positive);
 }
 
-.txn-row-amount.is-zero {
-  color: var(--txn-muted);
+.txn-amount.is-zero {
+  color: var(--text-muted);
 }
 
-/* Narrow lists: description (+ account) above the date; the compact chips
-   (kind + category icon) sit at the end of the date line, under the amount. */
-@container (max-width: 720px) {
+/* The trailing "more" affordance: shown on hover/focus (always on touch). */
+.txn-more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  opacity: 0;
+  transition: opacity var(--transition);
+}
+
+.txn-more svg {
+  width: 16px;
+  height: 16px;
+}
+
+.txn-row:hover .txn-more,
+.txn-row:focus-visible .txn-more {
+  opacity: 1;
+}
+
+@media (pointer: coarse) {
+  .txn-more {
+    opacity: 1;
+  }
+}
+
+/* Day header: sticky while its rows scroll past. */
+.txn-day {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin: 0 calc(-1 * var(--space-2));
+  padding: 0.6rem calc(var(--space-2) + 12px) 0.35rem;
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
+  border-bottom: 1px solid var(--separator);
+  font: var(--type-footnote);
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.txn-day:first-child {
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  margin-top: calc(-1 * var(--space-1));
+}
+
+.txn-day:not(:first-child) {
+  margin-top: var(--space-2);
+  border-top: 1px solid var(--separator);
+}
+
+.txn-day-total {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Narrow lists: the badge drops under the description, the meta wraps less. */
+@container (max-width: 520px) {
   .txn-row {
-    grid-template-columns: 36px minmax(0, 1fr) auto 20px;
-    grid-template-areas:
-      'date description amount more'
-      'date description chips more';
-    column-gap: 12px;
-    row-gap: 4px;
-    padding: 10px 12px;
+    grid-template-columns: 32px minmax(0, 1fr) auto 18px;
+    column-gap: 10px;
+    padding: 8px 6px;
   }
 
-  .txn-row-amount {
-    align-self: end;
+  .txn-row.is-static {
+    grid-template-columns: 32px minmax(0, 1fr) auto;
   }
 
-  .txn-row-chips {
-    align-self: start;
+  .txn-category {
+    width: 32px;
+    height: 32px;
   }
 
-  /* Linked/Split collapse to their icon so the description keeps its width. */
-  .txn-chip--kind {
-    padding: 0;
-    width: 28px;
-    height: 28px;
-    justify-content: center;
-  }
-
-  .txn-chip--kind .txn-chip-label {
-    display: none;
+  .txn-meta-date {
+    display: none !important;
   }
 }
 
@@ -3899,34 +3820,6 @@ dialog::backdrop {
   font-weight: 600;
 }
 
-/* Ledger: the trailing "more" affordance appears on hover/focus. */
-.txn-row-more {
-  grid-area: more;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  color: var(--text-muted);
-  opacity: 0;
-  transition: opacity var(--transition);
-}
-
-.txn-row-more svg {
-  width: 16px;
-  height: 16px;
-}
-
-.txn-row:hover .txn-row-more,
-.txn-row:focus-visible .txn-row-more,
-.txn-row[aria-expanded='true'] .txn-row-more {
-  opacity: 1;
-}
-
-@media (pointer: coarse) {
-  .txn-row-more {
-    opacity: 1;
-  }
-}
 
 /* Settings rows: label + description on the left, a control on the right. */
 .setting-rows {
@@ -4324,4 +4217,11 @@ dialog::backdrop {
 .fx-rate-row input {
   flex: 1;
   min-width: 0;
+}
+
+/* Phones: day headers stick below the app's top bar instead of under it. */
+@media (max-width: 767px) {
+  .txn-day {
+    top: calc(max(var(--space-2), env(safe-area-inset-top)) + var(--hit-min) + var(--space-2) + 1px);
+  }
 }
