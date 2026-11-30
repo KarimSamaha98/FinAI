@@ -1,8 +1,6 @@
 import type { CandidateRow, Category } from 'shared-types'
 import { Button } from '../../components/Button'
 import { Badge } from '../../components/Badge'
-import { Card } from '../../components/Card'
-import { Stat, StatGroup } from '../../components/Stat'
 import { CategorySelect } from '../../components/CategorySelect'
 import { formatCurrency } from '../../lib/formatCurrency'
 import { formatDate } from '../../lib/formatDate'
@@ -27,21 +25,16 @@ interface ImportReviewProps {
 export function ImportReview({ rows, skippedDuplicates = 0, categories, choices, onChange, onConfirm, committing }: ImportReviewProps) {
   const autoCount = rows.filter((row) => row.suggestedCategoryId && choices[row.rowIndex] === row.suggestedCategoryId).length
   const uncategorizedCount = rows.filter((row) => !choices[row.rowIndex]).length
-  const currency = rows[0]?.currencyCode ?? 'USD'
-  const singleCurrency = rows.every((row) => row.currencyCode === currency)
-  const moneyOut = rows.filter((row) => row.amount < 0).reduce((sum, row) => sum + row.amount, 0)
-  const moneyIn = rows.filter((row) => row.amount > 0).reduce((sum, row) => sum + row.amount, 0)
+  // Only what changes the import: skipped duplicates and how rows will be categorized.
+  const notes = [
+    skippedDuplicates > 0 && `${skippedDuplicates} ${skippedDuplicates === 1 ? 'row was' : 'rows were'} skipped because ${skippedDuplicates === 1 ? 'it’s' : 'they’re'} already in your transactions.`,
+    autoCount > 0 && `${autoCount} categorized automatically from earlier transactions with the same name.`,
+    uncategorizedCount > 0 && `${uncategorizedCount} will import as Uncategorized.`,
+  ].filter(Boolean)
 
   return (
     <div className="stack">
-      <Card>
-        <StatGroup>
-          <Stat label="Transactions" value={rows.length} caption={skippedDuplicates > 0 ? `${skippedDuplicates} duplicates skipped` : undefined} />
-          <Stat label="Money out" value={singleCurrency ? formatCurrency(moneyOut, currency) : '—'} />
-          <Stat label="Money in" value={singleCurrency ? formatCurrency(moneyIn, currency) : '—'} tone={moneyIn > 0 ? 'income' : 'neutral'} />
-          <Stat label="Uncategorized" value={uncategorizedCount} caption={autoCount > 0 ? `${autoCount} auto-categorized` : undefined} />
-        </StatGroup>
-      </Card>
+      {notes.length > 0 && <p className="wizard-hint">{notes.join(' ')}</p>}
 
       <ul className="import-review-list">
         {rows.map((row) => {
