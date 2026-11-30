@@ -303,7 +303,9 @@
 
 /* ── Brand lockup (BrandLockup) ──────────────────────────────────────── */
 /* Mark and name in one colour (the brand green, lighter in dark mode), the
-   name in Figtree bold, tracked tight; both centred on one line. */
+   name in Figtree bold, tracked tight. The name is centred on the pig's body,
+   not the whole drawing: the hand and coin are a light extension at the top,
+   so true centring makes the name float high. The nudge is 1/9 of the mark. */
 .brand-mark {
   flex: 0 0 auto;
   color: var(--brand-text);
@@ -327,6 +329,7 @@
 
 .brand-lockup--sm .brand-lockup-name {
   font-size: 1.1875rem;
+  transform: translateY(4px);
 }
 
 .brand-lockup--md {
@@ -335,6 +338,7 @@
 
 .brand-lockup--md .brand-lockup-name {
   font-size: 1.5rem;
+  transform: translateY(5px);
 }
 
 .app-rail-head .brand-lockup {
