@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import type { Account, Category, ReconciliationGroupWithComputed, Transaction } from 'shared-types'
+import type { Account, Category, Group, Transaction } from 'shared-types'
 import { Modal } from '../../components/Modal'
 import { SearchInput } from '../../components/SearchInput'
 import { EmptyState } from '../../components/EmptyState'
@@ -13,13 +13,15 @@ interface ReconcilePickerProps {
   open: boolean
   onClose: () => void
   anchor: Transaction
-  existingGroup: ReconciliationGroupWithComputed | null
-  allGroups: ReconciliationGroupWithComputed[]
+  /** The link the anchor is already in, if any: picked transactions join it. */
+  existingGroup: Group | null
+  /** Every group (links and transfers): their transactions can't be picked. */
+  allGroups: Group[]
   transactions: Transaction[]
   categories: Category[]
   accounts: Account[]
   onCreateGroup: (label: string | null, transactionIds: string[]) => Promise<void>
-  onAddMember: (groupId: string, transactionId: string) => Promise<void>
+  onAddMembers: (groupId: string, transactionIds: string[]) => Promise<void>
 }
 
 function categoryName(categories: Category[], categoryId: string | null) {
@@ -40,7 +42,7 @@ export function ReconcilePicker({
   categories,
   accounts,
   onCreateGroup,
-  onAddMember,
+  onAddMembers,
 }: ReconcilePickerProps) {
   const [label, setLabel] = useState('')
   const [search, setSearch] = useState('')
@@ -50,7 +52,7 @@ export function ReconcilePicker({
   const [error, setError] = useState<string | null>(null)
 
   const alreadyGroupedIds = useMemo(
-    () => new Set(allGroups.flatMap((g) => g.memberTransactionIds)),
+    () => new Set(allGroups.flatMap((g) => g.members.map((m) => m.transactionId))),
     [allGroups],
   )
 
@@ -76,9 +78,7 @@ export function ReconcilePicker({
     setError(null)
     try {
       if (existingGroup) {
-        for (const id of selectedIds) {
-          await onAddMember(existingGroup.id, id)
-        }
+        await onAddMembers(existingGroup.id, selectedIds)
       } else {
         await onCreateGroup(label.trim() || null, [anchor.id, ...selectedIds])
       }

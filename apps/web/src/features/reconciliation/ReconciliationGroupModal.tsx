@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { Account, Category, ReconciliationGroupWithComputed, Transaction } from 'shared-types'
+import type { Account, Category, Group, Transaction } from 'shared-types'
 import { apiClient } from '../../lib/apiClient'
 import { Skeleton } from '../../components/Skeleton'
 import { Alert } from '../../components/Alert'
@@ -14,7 +14,8 @@ import { formatDate } from '../../lib/formatDate'
 interface ReconciliationGroupModalProps {
   open: boolean
   onClose: () => void
-  group: ReconciliationGroupWithComputed
+  /** A link (purchase + refund): whole transactions in one currency. */
+  group: Group
   transactions: Transaction[]
   categories: Category[]
   accounts: Account[]
@@ -48,10 +49,11 @@ export function ReconciliationGroupModal({
   // month, are fetched by id so the group always shows every member.
   const [fetched, setFetched] = useState<Record<string, Transaction>>({})
   const [fetchError, setFetchError] = useState<string | null>(null)
-  const memberKey = group.memberTransactionIds.join(',')
+  const memberIds = group.members.map((m) => m.transactionId)
+  const memberKey = memberIds.join(',')
   useEffect(() => {
     const loaded = new Set(transactions.map((t) => t.id))
-    const missing = group.memberTransactionIds.filter((id) => !loaded.has(id))
+    const missing = memberIds.filter((id) => !loaded.has(id))
     if (missing.length === 0) return
     let cancelled = false
     Promise.all(missing.map((id) => apiClient.get<Transaction>(`/transactions/${id}`)))
@@ -69,11 +71,9 @@ export function ReconciliationGroupModal({
   }, [memberKey, transactions])
   const findMember = (id: string) => transactions.find((t) => t.id === id) ?? fetched[id]
 
-  // All members share one currency (enforced at creation). Despite its name,
-  // netAmountHomeCurrency is in that shared currency, not the user's home
-  // currency; the anchor's own currencyCode is the correct one to display it in.
+  // All members share one currency (enforced when linking): the net is in it.
   const anchor = findMember(group.anchorTransactionId)
-  const netCurrency = anchor?.currencyCode ?? 'USD'
+  const netCurrency = group.currencyCode
 
   return (
     <Modal
@@ -81,11 +81,11 @@ export function ReconciliationGroupModal({
       onClose={onClose}
       size="lg"
       title={group.label || 'Manage linked transactions'}
-      description={`These ${group.memberTransactionIds.length} transactions show as one row in your ledger, at their net amount, under the main transaction’s category (${categoryName(categories, group.anchorCategoryId)}). Unlinking never deletes a transaction.`}
+      description={`These ${memberIds.length} transactions show as one row in your ledger, at their net amount, under the main transaction’s category (${categoryName(categories, group.anchorCategoryId)}). Unlinking never deletes a transaction.`}
     >
       {fetchError && <Alert variant="error">{fetchError}</Alert>}
       <div className="select-table">
-        {group.memberTransactionIds.map((id) => {
+        {memberIds.map((id) => {
           const member = findMember(id)
           if (!member) {
             return (
@@ -117,7 +117,7 @@ export function ReconciliationGroupModal({
           <span className="select-row-main">
             <span className="select-row-title">Net</span>
           </span>
-          <span className="mono select-row-amount">{formatCurrency(group.netAmountHomeCurrency, netCurrency)}</span>
+          <span className="mono select-row-amount">{formatCurrency(group.net ?? 0, netCurrency)}</span>
           <span style={{ width: 32 }} />
         </div>
       </div>

@@ -20,10 +20,11 @@ function row(overrides: Partial<DisplayRow>): DisplayRow {
  *
  * - **Category tile** in the category's chart colour (yellow and dashed when
  *   uncategorized), so a month scans by category.
- * - **Description**, with an inline **Linked** / **Split** badge.
+ * - **Description**, with an inline **Linked** / **Split** / **Transfer** /
+ *   **Shared** / **Payment** badge, and a flag when it needs attention.
  * - **Meta line**: category name · account (its type icon + name, when
- *   several accounts are in view) · split detail · date (dropped under a day
- *   header).
+ *   several accounts are in view) · split detail · transfer route · who it's
+ *   shared with and what's pending · date (dropped under a day header).
  * - **Amount**: income teal, expenses in the text colour.
  * - **More** (⋯): opens the row's actions; visible on hover, always on touch.
  *
@@ -63,12 +64,56 @@ export const Uncategorized: Story = {
   args: { row: row({ description: 'Amazon Order', amount: -107.82, categoryId: null }) },
 }
 
-/** Several transactions linked into one row (e.g. a dinner and its repayments), shown at their net. */
+/** Several of your own transactions linked into one row (e.g. a purchase and its refund), shown at their net. */
 export const Linked: Story = {
-  args: { row: row({ kind: 'reconciliation_net', description: 'Dinner with Alex & Sam', amount: 0, categoryId: categories[1].id, reconciliationGroupId: '00000000-0000-4000-8000-000000000400' }) },
+  args: { row: row({ kind: 'reconciliation_net', description: 'Returned jacket', amount: 0, categoryId: categories[1].id, reconciliationGroupId: '00000000-0000-4000-8000-000000000400' }) },
 }
 
 /** One month's portion of a transaction spread across months. */
+/** Flagged for later ("needs attention"): a flag before the description. */
+export const Flagged: Story = {
+  args: { row: row({ flagged: true }) },
+}
+
+/** A transaction shared with people: the real view shows the user's part; the meta says who and what's still pending. */
+export const Shared: Story = {
+  args: {
+    row: row({
+      description: 'Dinner with Alex, Sam & Jordan',
+      amount: -40,
+      convertedValue: -40,
+      people: { role: 'split', names: ['Alex', 'Sam', 'Jordan'], contactIds: [], outstanding: 40, splitTransactionIds: [base.sourceTransactionIds[0]] },
+    }),
+  },
+}
+
+/** Money that paid someone's share (nominal view; in the real view a fully used payment is hidden). */
+export const Payment: Story = {
+  args: {
+    row: row({
+      description: 'E-transfer from Sam',
+      amount: 40,
+      convertedValue: 40,
+      categoryId: null,
+      people: { role: 'payment', names: ['Sam'], contactIds: [], outstanding: 0, splitTransactionIds: [base.sourceTransactionIds[0]] },
+    }),
+  },
+}
+
+/** A transfer between the user's accounts: one row whose amount is what's left (usually 0), with the route. */
+export const Transfer: Story = {
+  args: {
+    row: row({
+      kind: 'reconciliation_net',
+      description: 'Visa payment',
+      amount: 0,
+      convertedValue: 0,
+      categoryId: null,
+      transfer: { fromAccountId: accounts[0].id, toAccountId: accounts[1].id, sent: 200, sentCurrencyCode: 'USD', received: 200, receivedCurrencyCode: 'USD' },
+    }),
+  },
+}
+
 export const SplitPortion: Story = {
   args: {
     row: row({ kind: 'month_split_portion', description: 'Annual Travel Insurance', amount: -100 / 12, date: '2026-11-01', sourceTransactionIds: [splitSource], monthSplitId: split.id }),

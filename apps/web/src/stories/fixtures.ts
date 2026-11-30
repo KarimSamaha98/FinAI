@@ -73,6 +73,9 @@ function row(n: number, date: string, description: string, amount: number, categ
     monthSplitId: null,
     convertedValue: amount,
     rateSource: 'auto',
+    flagged: false,
+    people: null,
+    transfer: null,
     ...extra,
   }
 }

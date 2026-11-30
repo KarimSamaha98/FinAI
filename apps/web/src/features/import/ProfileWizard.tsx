@@ -287,6 +287,9 @@ export function ProfileWizard({ accountId, account, accountCurrency, defaultName
         monthSplitId: null,
         convertedValue: null,
         rateSource: 'auto',
+        flagged: false,
+        people: null,
+        transfer: null,
       })
     }
   }

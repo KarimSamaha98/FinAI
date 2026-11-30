@@ -1,6 +1,6 @@
 # FinAI
 
-A personal finance and budgeting tracker, usable on laptop and phone, that goes beyond a plain ledger: it can reconcile shared expenses with friends (non-Splitwise, link-based), spread a large annual/periodic payment across months for reporting, and show either the raw ("nominal") transaction history or a "real" view that nets out reconciliations and month-splits.
+A personal finance and budgeting tracker, usable on laptop and phone, that goes beyond a plain ledger: it keeps a running balance with the people you share costs with (share a transaction with people, then match each pending share to the payment that settles it), links your own transfers and refunds, spreads a large annual/periodic payment across months for reporting, and show either the raw ("nominal") transaction history or a "real" view that nets out reconciliations, month-splits and other people's shares.
 
 ## 1. Objective
 
@@ -178,7 +178,7 @@ erDiagram
 - **Canonical amount sign**: every transaction's `amount` is stored negative-for-expense, positive-for-income, regardless of how the source bank file expressed it. Each import profile's `column_mapping` carries a sign convention (single amount column with `positive_is_expense`/`positive_is_income`, separate expense/income columns, or a "directional" source/target-account layout) applied once at ingestion, so every downstream consumer (charts, sums, reconciliation nets) is a plain `SUM(amount)`.
 - **Accounts have no fixed set of currencies**: `accounts.currency_code` is just the account's display/balance currency — individual transactions keep their own `currency_code` (a multi-currency account like Wise can hold several). A profile's currency can likewise be fixed or read per-row from a column.
 - **Account balance is computed, not stored**: `starting_balance` + the sum of that account's transactions dated *after* `balance_as_of`, converted to the account's currency. The cutoff exists because the starting-balance snapshot (taken from a bank/third-party app) already reflects every transaction up to that date — counting those again would double-count a historical backfill import.
-- **Reconciliation is non-destructive**: linking transactions into a `reconciliation_groups` row + `reconciliation_group_members` rows never mutates the underlying transactions. The net amount and the group's "anchor" category (taken from whichever member has the largest absolute amount) are computed on read, never stored. Reconciliation stays deliberately generic — no schema distinction between a credit-card payment, an inter-account transfer, or a reimbursement; the UI just displays which accounts are involved.
+- **Groups and shares are non-destructive**: linking transactions into a `transaction_groups` row + `transaction_group_members` rows (kind `link` for a purchase and its refund, `transfer` for money between the user's accounts), or sharing one with people (`transaction_shares`, each paid in full by one transaction), never mutates the underlying transactions. Nets, the group's "anchor" category (the member with the largest absolute amount) and the user's part of a shared transaction are computed on read, never stored. See AGENTS.md for the rules.
 - **Month-splits are virtual**: `month_splits` stores only `start_month` + `num_months`; the per-month portion (`amount / num_months`) is computed on read and shown in each applicable month for "real" view, while "nominal" view always shows the original, untouched transaction.
 - **A transaction can't be both** reconciled and month-split (enforced at the service layer, not the DB) — this is a deliberate v1 simplification to avoid an ambiguous combined real-view computation.
 - **FX rates are per-user**, one *current* (non-historical) rate per currency pair, manually set in Settings — not a rate history table, not a third-party FX API.
@@ -190,7 +190,7 @@ flowchart TD
     Q["Query: dateRange, categoryIds, view"] --> N{"view = real?"}
     N -- nominal --> R1["Return raw transaction rows, unmodified"]
     N -- real --> W["Fetch nominal transactions in a widened date window<br/>(covers splits/groups whose real-view dates<br/>might fall outside the requested range)"]
-    W --> G["Fetch reconciliation_group_members<br/>and month_splits touching those transaction ids"]
+    W --> G["Fetch transaction_group_members, shares/payments<br/>and month_splits touching those transaction ids"]
     G --> C["Collapse: replace each grouped/split raw row<br/>with computed synthetic row(s)<br/>(net-per-group, or one row per covered month)"]
     C --> F["Re-apply the caller's actual date range<br/>+ category filter"]
     F --> X["Convert to home currency<br/>(each transaction's stored converted_value)"]
@@ -269,7 +269,7 @@ Google/Apple sign-in buttons are wired up in the UI, but need OAuth client crede
 
 ### Demo data (local)
 
-`pnpm setup:dev` is a one-shot local bring-up (install → Supabase start → shared-types build → demo seed); it's idempotent and safe to re-run. The seeder creates a **demo user** — `demo@finai.test` / `demo-password-123` (override via `DEMO_USER_EMAIL` / `DEMO_USER_PASSWORD` in `apps/api/.env`) — with a deterministic ~12-month dataset: accounts across every type (incl. `cash`) and currency, FX rates, reconciliation groups, a month-split, and an import profile. The `Legacy GBP Account` intentionally has no FX rate so the "excluded from net worth" warnings are exercised.
+`pnpm setup:dev` is a one-shot local bring-up (install → Supabase start → shared-types build → demo seed); it's idempotent and safe to re-run. The seeder creates a **demo user** — `demo@finai.test` / `demo-password-123` (override via `DEMO_USER_EMAIL` / `DEMO_USER_PASSWORD` in `apps/api/.env`) — with a deterministic ~12-month dataset: accounts across every type (incl. `cash`) and currency, FX rates, links and transfers, a dinner shared with three people (one share still pending), a month-split, and an import profile. The `Legacy GBP Account` intentionally has no FX rate so the "excluded from net worth" warnings are exercised.
 
 - `pnpm seed:demo` — create the demo user if missing; no-op if it already exists (never clobbers manual test edits)
 - `pnpm seed:demo:reset` — delete the demo user (all their data cascades) and reseed a fresh deterministic dataset
