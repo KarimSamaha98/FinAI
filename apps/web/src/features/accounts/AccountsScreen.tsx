@@ -39,6 +39,7 @@ import { ReconciliationGroupModal } from '../reconciliation/ReconciliationGroupM
 import { SplitModal } from '../month-split/SplitModal'
 import { SharedModal } from '../groups/SharedModal'
 import { SplitWizard } from '../groups/SplitWizard'
+import { PayBackWizard } from '../groups/PayBackWizard'
 import { TransferModal } from '../groups/TransferModal'
 import { TransferWizard } from '../groups/TransferWizard'
 import { AccountTiles } from './AccountTiles'
@@ -129,6 +130,8 @@ export function AccountsScreen() {
   const [viewingShared, setViewingShared] = useState<string | null>(null)
   const [sharing, setSharing] = useState<{ transactionId: string; payFor?: string } | null>(null)
   const [transferring, setTransferring] = useState<Transaction | null>(null)
+  // Money in matched to what someone owes ("Someone paid you back").
+  const [payingBack, setPayingBack] = useState<Transaction | null>(null)
   const [actionRow, setActionRow] = useState<{ row: DisplayRow; anchor: HTMLElement } | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
 
@@ -308,7 +311,12 @@ export function AccountsScreen() {
 
     const actions: MenuItem[] = [{ label: 'Edit', icon: <PencilIcon />, onSelect: () => setEditingId(anchorTransaction.id) }, flagAction]
     if (anchorTransaction.amount !== 0) {
-      actions.push({ label: 'Split with people', icon: <PeopleIcon />, onSelect: () => setSharing({ transactionId: anchorTransaction.id }) })
+      // In People, money out is split with people; money in can only be someone paying you back.
+      actions.push(
+        anchorTransaction.amount < 0
+          ? { label: 'Split with people', icon: <PeopleIcon />, onSelect: () => setSharing({ transactionId: anchorTransaction.id }) }
+          : { label: 'Someone paid you back', icon: <PeopleIcon />, onSelect: () => setPayingBack(anchorTransaction) },
+      )
       if (anchorTransaction.accountId && accounts.length > 1) {
         actions.push({ label: 'Match transfer', icon: <TransferIcon />, onSelect: () => setTransferring(anchorTransaction) })
       }
@@ -613,6 +621,7 @@ export function AccountsScreen() {
         />
       )}
       {sharing && <SplitWizard transactionId={sharing.transactionId} payFor={sharing.payFor} onClose={() => setSharing(null)} />}
+      {payingBack && <PayBackWizard transaction={payingBack} onClose={() => setPayingBack(null)} />}
       {transferring && <TransferWizard transaction={transferring} accounts={accounts} onClose={() => setTransferring(null)} />}
 
       {splitTarget && (

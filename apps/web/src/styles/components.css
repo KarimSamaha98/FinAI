@@ -4929,6 +4929,17 @@ dialog::backdrop {
   color: var(--text-muted);
 }
 
+/* A person's ledger ends on the balance: the lines above add up to it (0 when settled up). */
+.person-row--total {
+  border-top: 1px solid var(--separator);
+  border-radius: 0;
+  cursor: default;
+}
+
+.person-row--total .person-row-title {
+  font-weight: 600;
+}
+
 /* Split rows: person · their value · their share */
 .split-rows {
   display: flex;

@@ -6,14 +6,12 @@ import { Alert } from '../../components/Alert'
 import { SegmentedControl } from '../../components/SegmentedControl'
 import { Button } from '../../components/Button'
 import { Skeleton } from '../../components/Skeleton'
-import { ChevronRightIcon, CloseIcon, PeopleIcon } from '../../components/icons'
+import { CloseIcon } from '../../components/icons'
 import { formatCurrency } from '../../lib/formatCurrency'
 import { formatDate } from '../../lib/formatDate'
-import { apiErrorMessage, peopleApi, useContacts, usePeople, useSplitGroup, useSplitPaymentCandidates } from '../../hooks/usePeople'
+import { apiErrorMessage, peopleApi, useContacts, useSplitGroup, useSplitPaymentCandidates } from '../../hooks/usePeople'
 import { ContactPicker } from '../people/ContactPicker'
-import { PersonInitials } from '../people/PersonInitials'
 import { TransactionPicker } from './TransactionPicker'
-import { SharePicker } from './SharePicker'
 import { PersonCard } from './PersonCard'
 import { personStatusText } from './personStatus'
 
@@ -46,7 +44,7 @@ interface PersonDraft {
   payment: Payment | null
 }
 
-type Step = 'with' | 'split' | 'payback'
+type Step = 'with' | 'split'
 
 const MODE_OPTIONS: { value: SplitMode; label: string }[] = [
   { value: 'equal', label: 'Equal' },
@@ -65,14 +63,14 @@ const toCents = (value: number) => Math.round(value * 100)
 const today = new Date().toISOString().slice(0, 10)
 
 /**
- * Sharing one transaction with people: who's in on it, how it's split, and
- * which transaction paid each person's share (in full). Only the amounts are saved;
- * Equal / Amount / % is a calculator. Money coming in can instead pay back
- * what someone owes. Editing a split opens the same wizard.
+ * Sharing money you paid out with people: who's in on it, how it's split,
+ * and which transaction paid each person's share (in full). Only the amounts
+ * are saved; Equal / Amount / % is a calculator. Money coming in isn't split:
+ * it can only pay back what someone owes (PayBackWizard). Editing a split
+ * opens the same wizard.
  */
 export function SplitWizard({ transactionId, payFor, onClose }: SplitWizardProps) {
   const { split, loading } = useSplitGroup(transactionId)
-  const { people } = usePeople()
   if (loading || !split) {
     return (
       <WizardModal open title="Split with people" steps={[{ key: 'with', label: 'With' }]} currentStep="with" onClose={onClose}>
@@ -80,17 +78,12 @@ export function SplitWizard({ transactionId, payFor, onClose }: SplitWizardProps
       </WizardModal>
     )
   }
-  const transaction = split.transaction
-  const editing = split.shares.length > 0
-  // Money some people's balances could take: offer to pay them back instead.
-  const canPayBack =
-    !editing && (people?.people ?? []).some((p) => p.balances.some((b) => b.currencyCode === transaction.currencyCode && Math.sign(b.amount) === Math.sign(transaction.amount)))
-  return <SplitFlow main={transaction} split={split} canPayBack={canPayBack} payFor={payFor ?? null} onClose={onClose} />
+  return <SplitFlow main={split.transaction} split={split} payFor={payFor ?? null} onClose={onClose} />
 }
 
 /** Reopening a split: Equal when everyone (and the user, if in) has the same part; otherwise the amounts. */
 function initialMode(split: SplitGroup): { mode: SplitMode; includeMe: boolean } {
-  if (split.shares.length === 0) return { mode: 'equal', includeMe: split.transaction.amount < 0 }
+  if (split.shares.length === 0) return { mode: 'equal', includeMe: true }
   const parts = split.shares.map((s) => toCents(Math.abs(s.amount)))
   const mine = toCents(Math.abs(split.myShare))
   const spread = Math.max(...parts) - Math.min(...parts)
@@ -102,12 +95,11 @@ function initialMode(split: SplitGroup): { mode: SplitMode; includeMe: boolean }
 interface SplitFlowProps {
   main: SplitMainTransaction
   split: SplitGroup
-  canPayBack: boolean
   payFor: string | null
   onClose: () => void
 }
 
-function SplitFlow({ main, split, canPayBack, payFor, onClose }: SplitFlowProps) {
+function SplitFlow({ main, split, payFor, onClose }: SplitFlowProps) {
   const { contacts } = useContacts()
   const { candidates, loading: candidatesLoading } = useSplitPaymentCandidates(main.id)
   const currency = main.currencyCode
@@ -186,25 +178,6 @@ function SplitFlow({ main, split, canPayBack, payFor, onClose }: SplitFlowProps)
     }
   }
 
-  if (step === 'payback') {
-    return (
-      <WizardModal
-        open
-        title={title}
-        subtitle={subtitle}
-        steps={[
-          { key: 'with', label: 'With' },
-          { key: 'payback', label: 'Pay back' },
-        ]}
-        currentStep="payback"
-        dirty
-        onClose={onClose}
-      >
-        <PayBackStep main={main} onBack={() => setStep('with')} onDone={onClose} />
-      </WizardModal>
-    )
-  }
-
   const steps: WizardStepDef[] = [
     { key: 'with', label: 'With' },
     { key: 'split', label: 'Split' },
@@ -218,21 +191,11 @@ function SplitFlow({ main, split, canPayBack, payFor, onClose }: SplitFlowProps)
           onSubmit={() => (stopSharing ? void save() : setStep('split'))}
           footer={{ primary: stopSharing ? { label: 'Stop sharing', loading: saving } : { label: 'Continue', disabled: people.length === 0 } }}
         >
-          {canPayBack && (
-            <button type="button" className="group-payback" onClick={() => setStep('payback')}>
-              <PeopleIcon />
-              <span className="group-payback-text">
-                <span className="group-payback-title">{main.amount > 0 ? 'Someone paying you back?' : 'Paying someone back?'}</span>
-                <span className="group-payback-sub">{main.amount > 0 ? 'Match it to what they owe you' : 'Match it to what you owe them'}</span>
-              </span>
-              <ChevronRightIcon />
-            </button>
-          )}
           <section className="wizard-question">
             <h2>Who’s in on it?</h2>
             <ContactPicker multiple selectedIds={people.map((p) => p.contactId)} onChange={setSelected} />
             <p className="wizard-hint">
-              {main.amount < 0 ? 'Each person owes you their part until a payment from them is matched to it.' : 'You owe each person their part until you pay them back.'}
+              Each person owes you their part until a payment from them is matched to it.
             </p>
           </section>
           {error && <Alert variant="error">{error}</Alert>}
@@ -280,7 +243,7 @@ function SplitFlow({ main, split, canPayBack, payFor, onClose }: SplitFlowProps)
           footer={{ back: { label: 'Back', onClick: () => setStep('with') }, primary: { label: 'Save', disabled: !!result.problem, loading: saving } }}
         >
           <section className="wizard-question">
-            <h2>{total < 0 ? 'How is it split?' : 'Whose money is it?'}</h2>
+            <h2>How is it split?</h2>
             <SegmentedControl value={mode} options={MODE_OPTIONS} onChange={changeMode} ariaLabel="How to split" />
             <ul className="person-cards">
               <PersonCard
@@ -365,68 +328,5 @@ function SplitFlow({ main, split, canPayBack, payFor, onClose }: SplitFlowProps)
         </WizardStep>
       )}
     </WizardModal>
-  )
-}
-
-/** Money in (or out) that pays back what one person owes (or is owed): whole pending shares, as many as it covers. */
-function PayBackStep({ main, onBack, onDone }: { main: SplitMainTransaction; onBack: () => void; onDone: () => void }) {
-  const { people } = usePeople()
-  const eligible = (people?.people ?? []).filter((p) => p.balances.some((b) => b.currencyCode === main.currencyCode && Math.sign(b.amount) === Math.sign(main.amount)))
-  const [contactId, setContactId] = useState<string | null>(eligible.length === 1 ? eligible[0].contact.id : null)
-  const [shareIds, setShareIds] = useState<string[] | null>(null)
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const name = eligible.find((p) => p.contact.id === contactId)?.contact.displayName ?? ''
-
-  async function save() {
-    if (!contactId || !shareIds) return
-    setSaving(true)
-    setError(null)
-    try {
-      await peopleApi.settleUp(contactId, { method: 'match', transactionId: main.id, shareIds })
-      onDone()
-    } catch (err) {
-      setError(apiErrorMessage(err, 'We couldn’t save. Try again.'))
-      setSaving(false)
-    }
-  }
-
-  return (
-    <WizardStep
-      onSubmit={() => void save()}
-      footer={{ back: { label: 'Back', onClick: onBack }, primary: { label: 'Save', disabled: !contactId || !shareIds, loading: saving } }}
-    >
-      <section className="wizard-question">
-        <h2>{main.amount > 0 ? 'Who paid you back?' : 'Who did you pay back?'}</h2>
-        <ul className="split-rows" role="listbox" aria-label="People">
-          {eligible.map((p) => (
-            <li key={p.contact.id}>
-              <button
-                type="button"
-                role="option"
-                aria-selected={contactId === p.contact.id}
-                className={`settle-candidate${contactId === p.contact.id ? ' is-selected' : ''}`}
-                onClick={() => {
-                  setContactId(p.contact.id)
-                  setShareIds(null)
-                }}
-              >
-                <PersonInitials name={p.contact.displayName} />
-                <span className="settle-candidate-main">
-                  <span className="settle-candidate-title">{p.contact.displayName}</span>
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      </section>
-      {contactId && (
-        <section className="wizard-question">
-          <h2>What does it pay for?</h2>
-          <SharePicker key={contactId} contactId={contactId} name={name} available={main.amount} currencyCode={main.currencyCode} onChange={setShareIds} />
-        </section>
-      )}
-      {error && <Alert variant="error">{error}</Alert>}
-    </WizardStep>
   )
 }

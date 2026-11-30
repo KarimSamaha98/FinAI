@@ -164,8 +164,8 @@ export class PeopleService {
 
   /**
    * Replaces the people a transaction is shared with and what paid each
-   * share, in one write. Shares are opposite the transaction (an expense:
-   * they owe the user) and together fit inside it. A share is paid whole, by
+   * share, in one write. Only money out can be shared: each share is what
+   * that person owes the user, and together they fit inside it. A share is paid whole, by
    * a transaction going the share's way (money in for what they owe), in the
    * same currency, with room left for it (it may pay other shares too). No
    * shares: the transaction isn't shared.
@@ -174,6 +174,12 @@ export class PeopleService {
     return runInTenantContext(this.db, userId, async (tx) => {
       const transaction = await this.requireTransaction(tx, transactionId)
       const amount = Number(transaction.amount)
+      // Only money the user paid out is split: people then owe their part.
+      // Money coming in can only pay back what someone owes (settle up).
+      // Taking people off an older split of money in still works.
+      if (input.shares.length && amount > 0) {
+        throw new BadRequestException('Only money you paid out can be split with people. Money coming in can pay back what someone owes you.')
+      }
       const sign = amount < 0 ? 1 : -1
       const shares = input.shares.map((s) => ({ ...s, amount: (sign * cents(s.amount)) / 100 }))
 
