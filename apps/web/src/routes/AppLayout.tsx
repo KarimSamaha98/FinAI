@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabaseClient'
 import { IconButton } from '../components/IconButton'
-import { BrandMark } from '../components/BrandMark'
+import { BrandLockup } from '../components/BrandMark'
 import { Avatar } from '../components/Avatar'
 import { CloseIcon, HomeIcon, InsightsIcon, LogoutIcon, MenuIcon, SettingsIcon, TransactionIcon } from '../components/icons'
 import { useProfile } from '../hooks/useProfile'
@@ -65,7 +65,7 @@ export function AppLayout() {
   return (
     <div className={`app-shell${menuOpen ? ' is-menu-open' : ''}`}>
       <header className="app-topbar">
-        <span className="app-logo"><BrandMark size={28} className="app-logo-mark" />Frugal AI</span>
+        <BrandLockup />
         <button
           ref={menuButtonRef}
           type="button"
@@ -83,7 +83,7 @@ export function AppLayout() {
 
       <aside id="app-rail" ref={railRef} className="app-rail" aria-label="Main menu">
         <div className="app-rail-head">
-          <span className="app-logo"><BrandMark size={28} className="app-logo-mark" />Frugal AI</span>
+          <BrandLockup />
           <IconButton className="app-menu-close" variant="plain" label="Close menu" icon={<CloseIcon />} onClick={closeMenu} />
         </div>
         <nav className="app-rail-nav" aria-label="Primary">

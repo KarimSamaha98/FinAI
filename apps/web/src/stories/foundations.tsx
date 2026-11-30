@@ -5,7 +5,7 @@
 import type { CSSProperties, ReactNode } from 'react'
 import * as Icons from '../components/icons'
 import { CategoryIcon } from '../components/categoryIcons'
-import { BrandMark } from '../components/BrandMark'
+import { BrandLockup, BrandMark } from '../components/BrandMark'
 import { CATEGORY_ICON_KEYS, DEFAULT_CATEGORY_ICON } from '../lib/categoryIconKeys'
 
 export interface TokenSpec {
@@ -176,9 +176,9 @@ export function BrandSpecimen() {
               </div>
             ))}
           </div>
-          <div className="app-logo" style={{ marginTop: '1rem', paddingLeft: 0 }}>
-            <BrandMark size={28} className="app-logo-mark" />
-            Frugal AI
+          <div className="sb-row" style={{ marginTop: '1.25rem', gap: '2rem' }}>
+            <BrandLockup />
+            <BrandLockup size="md" />
           </div>
         </div>
       ))}

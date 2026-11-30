@@ -301,32 +301,51 @@
   border-right: 1px solid var(--separator);
 }
 
-.app-logo {
+/* ── Brand lockup (BrandLockup) ──────────────────────────────────────── */
+/* Mark and name in one colour (the brand green, lighter in dark mode), the
+   name in Figtree bold, tracked tight; both centred on one line. */
+.brand-mark {
+  flex: 0 0 auto;
+  color: var(--brand-text);
+}
+
+.brand-lockup {
   display: inline-flex;
   align-items: center;
-  gap: 0.55rem;
-  font: 650 1.0625rem/1.5rem var(--font-display);
-  letter-spacing: -0.02em;
-  white-space: nowrap;
-  color: var(--text);
-  text-decoration: none;
-  padding-left: 0.5rem;
-}
-
-.app-logo-mark {
-  flex: 0 0 auto;
-}
-
-/* The brand mark draws in the brand green (lighter in dark mode). */
-.brand-mark {
+  gap: 0.625rem;
   color: var(--brand-text);
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+.brand-lockup-name {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1;
+}
+
+.brand-lockup--sm .brand-lockup-name {
+  font-size: 1.1875rem;
+}
+
+.brand-lockup--md {
+  gap: 0.75rem;
+}
+
+.brand-lockup--md .brand-lockup-name {
+  font-size: 1.5rem;
+}
+
+.app-rail-head .brand-lockup {
+  padding-left: 0.25rem;
 }
 
 .app-rail-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 2.25rem;
+  min-height: 2.5rem;
 }
 
 .app-rail-nav {
@@ -456,10 +475,6 @@
     padding-top: max(var(--space-2), env(safe-area-inset-top));
     background: var(--surface);
     border-bottom: 1px solid var(--separator);
-  }
-
-  .app-topbar .app-logo {
-    padding-left: 0;
   }
 
   .app-rail-head .app-menu-close {
@@ -1112,19 +1127,6 @@ dialog::backdrop {
   gap: var(--space-5);
   padding: var(--space-6) var(--space-4);
   background: var(--bg);
-}
-
-.auth-brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.6rem;
-  font: 650 1.25rem/1.5rem var(--font-display);
-  letter-spacing: -0.02em;
-  color: var(--text);
-}
-
-.auth-brand-icon {
-  flex: 0 0 auto;
 }
 
 .auth-panel {

@@ -9,7 +9,7 @@ import { Alert } from '../../components/Alert'
 import { FieldSelect } from '../../components/FieldSelect'
 import { Button } from '../../components/Button'
 import { Avatar } from '../../components/Avatar'
-import { BrandMark } from '../../components/BrandMark'
+import { BrandLockup } from '../../components/BrandMark'
 
 type Mode = 'login' | 'signup'
 
@@ -131,10 +131,7 @@ export function LoginPage() {
 
   return (
     <div className="auth-shell">
-      <div className="auth-brand">
-        <BrandMark size={36} className="auth-brand-icon" />
-        <span>Frugal AI</span>
-      </div>
+      <BrandLockup size="md" />
       <div className={`auth-panel${isSignup ? ' auth-panel-wide' : ''}`}>
         <div className="auth-heading">
           <h1 className="auth-title">{isSignup ? 'Create your account' : 'Log in'}</h1>

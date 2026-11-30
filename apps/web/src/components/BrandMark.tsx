@@ -26,9 +26,13 @@ interface BrandMarkProps {
   className?: string
 }
 
-/** Stroke weight for a given size: about 1/16 of the size when small, closer to the drawing's own proportion when large. */
+/**
+ * Stroke weight for a given size: about 1/14 of the size when small (2.5px
+ * at the sidebar's 36px, so the line art holds its own next to bold type),
+ * closer to the drawing's own proportion when large.
+ */
 function strokeFor(size: number): number {
-  return Math.max(1.25, Math.min(size / 16, 1.5 + size * 0.02))
+  return Math.max(1.5, Math.min(size / 14, 1.75 + size * 0.02))
 }
 
 export function BrandMark({ size = 28, className }: BrandMarkProps) {
@@ -50,5 +54,27 @@ export function BrandMark({ size = 28, className }: BrandMarkProps) {
         <path key={d.slice(0, 16)} d={d} strokeWidth={stroke} vectorEffect="non-scaling-stroke" />
       ))}
     </svg>
+  )
+}
+
+interface BrandLockupProps {
+  /** sm: sidebar and phone top bar (36px mark). md: log in / sign up (44px mark). */
+  size?: 'sm' | 'md'
+  className?: string
+}
+
+const LOCKUP_MARK = { sm: 36, md: 44 } as const
+
+/**
+ * The logo: mark + "Frugal AI" set in Figtree bold, both in the brand green
+ * (lighter in dark mode), so they read as one unit at the same visual weight.
+ * The name is live text (crisp at any zoom, translatable, selectable).
+ */
+export function BrandLockup({ size = 'sm', className }: BrandLockupProps) {
+  return (
+    <span className={['brand-lockup', `brand-lockup--${size}`, className].filter(Boolean).join(' ')}>
+      <BrandMark size={LOCKUP_MARK[size]} />
+      <span className="brand-lockup-name">Frugal AI</span>
+    </span>
   )
 }
