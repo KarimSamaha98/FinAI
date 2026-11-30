@@ -9,9 +9,8 @@ import { Card } from '../../components/Card'
 import { formatCurrency } from '../../lib/formatCurrency'
 
 /**
- * The Transactions screen's building blocks. Ledger rows: date, description
- * (with account pill when several accounts are in view), kind badge, category
- * icon, amount. Expenses keep the label color; income is teal.
+ * The Transactions screen's building blocks, assembled. The transaction card
+ * itself (every variant) is documented in Components/Transaction card.
  */
 const meta = {
   title: 'Patterns/Ledger',
