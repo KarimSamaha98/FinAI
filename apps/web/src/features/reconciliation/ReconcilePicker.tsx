@@ -101,7 +101,7 @@ export function ReconcilePicker({
       open={open}
       onClose={onClose}
       size="lg"
-      title={existingGroup ? 'Link more transactions' : 'Link transactions'}
+      title={existingGroup ? 'Add linked transactions' : 'Link transactions'}
       description="Linked transactions show as one row with their net amount, for example a bill you paid and a friend’s repayment, or a transfer between two of your accounts."
     >
       <div className="link-anchor">

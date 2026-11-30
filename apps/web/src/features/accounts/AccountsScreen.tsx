@@ -232,12 +232,9 @@ export function AccountsScreen() {
     // outside the loaded filters. It can't be split: a transaction is either
     // linked or split, never both.
     if (row.kind === 'reconciliation_net' && row.reconciliationGroupId) {
+      // One entry point: adding and unlinking members both happen in the group dialog.
       const groupId = row.reconciliationGroupId
-      const group = groups.find((g) => g.id === groupId)
-      const groupAnchor = group ? findTransaction(group.anchorTransactionId) : undefined
-      const linkActions: MenuItem[] = [{ label: 'View linked transactions', icon: <LinkIcon />, onSelect: () => setViewingGroupId(groupId) }]
-      if (groupAnchor) linkActions.push({ label: 'Link more transactions', icon: <LinkIcon />, onSelect: () => setReconcileAnchor(groupAnchor) })
-      return linkActions
+      return [{ label: 'Manage linked transactions', icon: <LinkIcon />, onSelect: () => setViewingGroupId(groupId) }]
     }
 
     const anchorTransaction = findTransaction(row.sourceTransactionIds[0])
@@ -509,6 +506,10 @@ export function AccountsScreen() {
           accounts={accounts}
           onRemoveMember={handleRemoveMember}
           onDeleteGroup={handleDeleteGroup}
+          onAddMembers={(anchor) => {
+            setViewingGroupId(null)
+            setReconcileAnchor(anchor)
+          }}
         />
       )}
 

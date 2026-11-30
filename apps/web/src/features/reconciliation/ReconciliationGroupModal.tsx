@@ -7,7 +7,7 @@ import { Modal } from '../../components/Modal'
 import { Button } from '../../components/Button'
 import { Badge } from '../../components/Badge'
 import { IconButton } from '../../components/IconButton'
-import { CloseIcon } from '../../components/icons'
+import { CloseIcon, PlusIcon } from '../../components/icons'
 import { formatCurrency } from '../../lib/formatCurrency'
 import { formatDate } from '../../lib/formatDate'
 
@@ -20,6 +20,8 @@ interface ReconciliationGroupModalProps {
   accounts: Account[]
   onRemoveMember: (groupId: string, transactionId: string) => Promise<void>
   onDeleteGroup: (groupId: string) => Promise<void>
+  /** Opens the picker to link more transactions into this group (passed its main transaction). */
+  onAddMembers: (anchor: Transaction) => void
 }
 
 function categoryName(categories: Category[], categoryId: string | null): string {
@@ -39,6 +41,7 @@ export function ReconciliationGroupModal({
   accounts,
   onRemoveMember,
   onDeleteGroup,
+  onAddMembers,
 }: ReconciliationGroupModalProps) {
   // `transactions` only holds what the ledger loaded for its current filters
   // (date range, categories). Members outside them, e.g. a repayment dated last
@@ -77,7 +80,7 @@ export function ReconciliationGroupModal({
       open={open}
       onClose={onClose}
       size="lg"
-      title={group.label || 'Linked transactions'}
+      title={group.label || 'Manage linked transactions'}
       description={`These ${group.memberTransactionIds.length} transactions show as one row in your ledger, at their net amount, under the main transaction’s category (${categoryName(categories, group.anchorCategoryId)}). Unlinking never deletes a transaction.`}
     >
       {fetchError && <Alert variant="error">{fetchError}</Alert>}
@@ -117,6 +120,13 @@ export function ReconciliationGroupModal({
           <span className="mono select-row-amount">{formatCurrency(group.netAmountHomeCurrency, netCurrency)}</span>
           <span style={{ width: 32 }} />
         </div>
+      </div>
+
+      <div>
+        <Button variant="ghost" size="sm" disabled={!anchor} onClick={() => anchor && onAddMembers(anchor)}>
+          <PlusIcon />
+          Add transactions
+        </Button>
       </div>
 
       <div className="sheet-actions sheet-actions--split">
