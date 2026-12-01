@@ -93,7 +93,7 @@ export const rows: DisplayRow[] = [
 // ── People ────────────────────────────────────────────────────────────────
 
 function contact(n: number, displayName: string): Contact {
-  return { id: id(500 + n), displayName, createdAt: NOW }
+  return { id: id(500 + n), displayName, link: null, createdAt: NOW }
 }
 
 export const contacts: Contact[] = [contact(1, 'Sam Lee'), contact(2, 'Priya Patel'), contact(3, 'Alex Martin')]
@@ -110,7 +110,7 @@ export const tickets = row(13, '2026-11-18', 'Concert tickets', -90, null, 1, { 
 export const groceries = row(14, '2026-11-25', 'Costco run', -64, 0, 0, { people: split(sam) })
 
 function shareItem(n: number, r: DisplayRow, amount: number): PersonShareItem {
-  return { shareId: id(600 + n), transactionId: r.sourceTransactionIds[0], date: r.date, description: r.description, currencyCode: 'USD', amount }
+  return { shareId: id(600 + n), transactionId: r.sourceTransactionIds[0], date: r.date, description: r.description, currencyCode: 'USD', amount, matched: false }
 }
 
 /** Sam: 32 (Costco) + 30 (dinner) + 45 (tickets) − 75 (e-transfer) = 32. */
@@ -120,7 +120,25 @@ export const priyaSummary: PersonSummary = { contact: priya, homeCurrencyCode: '
 export const samDetail: PersonDetail = {
   summary: samSummary,
   shares: [shareItem(1, groceries, 32), shareItem(4, samPayment, -75), shareItem(2, dinner, 30), shareItem(3, tickets, 45)],
+  linkedShares: [],
   transactions: [samPayment, groceries, dinner, tickets],
+}
+
+/**
+ * Sam as a linked Frugal user: on top of the user's own shares, Sam split a
+ * $60 cab with the user (−$30: the user owes Sam for it), and Sam's side of
+ * the $75 e-transfer, already counted by the user's own record of it.
+ * 32 − 30 = 2.
+ */
+export const linkedSam: Contact = { ...sam, link: { active: true, frugalName: 'Sam Lee' } }
+export const linkedSamDetail: PersonDetail = {
+  ...samDetail,
+  summary: { ...samSummary, contact: linkedSam, net: 2, balances: [{ currencyCode: 'USD', amount: 2 }] },
+  shares: samDetail.shares.map((s) => (s.amount === -75 ? { ...s, matched: true } : s)),
+  linkedShares: [
+    { shareId: id(701), date: '2026-11-26', description: 'Uber to the airport', currencyCode: 'USD', transactionAmount: -60, amount: -30, counted: true },
+    { shareId: id(702), date: '2026-11-25', description: 'E-transfer to Alex', currencyCode: 'USD', transactionAmount: -75, amount: -75, counted: false },
+  ],
 }
 
 export const peopleSummary: PeopleSummary = { homeCurrencyCode: 'USD', people: [samSummary, priyaSummary] }

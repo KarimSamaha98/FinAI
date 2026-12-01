@@ -1,5 +1,6 @@
 import { Fragment, useState } from 'react'
-import { ChevronLeftIcon, InfoIcon, PencilIcon, PeopleIcon, TrashIcon } from '../../components/icons'
+import { ChevronLeftIcon, InfoIcon, LinkIcon, PencilIcon, PeopleIcon, TrashIcon } from '../../components/icons'
+import { Badge } from '../../components/Badge'
 import { Card } from '../../components/Card'
 import { Alert } from '../../components/Alert'
 import { Button } from '../../components/Button'
@@ -18,6 +19,8 @@ import { SharedModal } from '../groups/SharedModal'
 import { PersonInitials } from './PersonInitials'
 import { SettleUpWizard } from './SettleUpWizard'
 import { RenameSheet } from './RenameSheet'
+import { LinkPersonSheet } from './AddPersonSheet'
+import { LinkedShares } from './LinkedShares'
 import { balancesDetail, personStatus } from './peopleText'
 
 interface PersonDetailProps {
@@ -45,10 +48,14 @@ export function PersonDetail({ contactId, onBack }: PersonDetailProps) {
   const [editMenu, setEditMenu] = useState<HTMLElement | null>(null)
   const [renaming, setRenaming] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [linking, setLinking] = useState(false)
+  const [unlinking, setUnlinking] = useState(false)
 
   const summary = person?.summary
   const name = summary?.contact.displayName ?? ''
   const rows = person?.transactions ?? []
+  const link = summary?.contact.link ?? null
+  const linkedShares = person?.linkedShares ?? []
 
   const back = (
     <button type="button" className="text-button person-detail-back" onClick={onBack}>
@@ -85,7 +92,18 @@ export function PersonDetail({ contactId, onBack }: PersonDetailProps) {
           <Card className="person-hero">
             <PersonInitials name={name} size="lg" />
             <div className="person-hero-text">
-              <h2 className="person-hero-name">{name}</h2>
+              <h2 className="person-hero-name">
+                {name}
+                {link && (
+                  <Badge
+                    variant={link.active ? 'accent' : 'neutral'}
+                    className="person-link-badge"
+                    title={link.active ? `${link.frugalName} on Frugal: you both see this balance` : `${link.frugalName} on Frugal: the link isn’t active`}
+                  >
+                    <LinkIcon /> On Frugal
+                  </Badge>
+                )}
+              </h2>
               <span className={`person-status is-${status.tone}`}>{status.label}</span>
               {summary.net !== 0 && <PrivateAmount className="mono person-hero-amount" amount={Math.abs(summary.net)} currencyCode={summary.homeCurrencyCode} />}
               {detail && <span className="person-hero-detail">{detail}</span>}
@@ -102,15 +120,21 @@ export function PersonDetail({ contactId, onBack }: PersonDetailProps) {
             </div>
           </Card>
 
-          {rows.length === 0 ? (
+          {link && <LinkedShares name={name} items={linkedShares} />}
+
+          {rows.length === 0 && linkedShares.length === 0 ? (
             <Card>
               <EmptyState
                 icon={<PeopleIcon />}
                 title={`Nothing with ${name} yet`}
-                description="Open a transaction in Transactions and choose “Split with people” to share it with them."
+                description={
+                  link
+                    ? `Open a transaction in Transactions and choose “Split with people” to share it with them. What ${name} shares with you shows up here too.`
+                    : 'Open a transaction in Transactions and choose “Split with people” to share it with them.'
+                }
               />
             </Card>
-          ) : (
+          ) : rows.length === 0 ? null : (
             <ul className="txn-list" aria-label={`Transactions with ${name}`}>
               {rows.map((row, index) => (
                 <Fragment key={row.sourceTransactionIds[0]}>
@@ -130,6 +154,9 @@ export function PersonDetail({ contactId, onBack }: PersonDetailProps) {
         aria-label={`Edit ${name}`}
         items={[
           { label: 'Rename', icon: <PencilIcon />, onSelect: () => setRenaming(true) },
+          link
+            ? { label: 'Unlink from Frugal', icon: <LinkIcon />, onSelect: () => setUnlinking(true) }
+            : { label: 'Link to their Frugal account', icon: <LinkIcon />, onSelect: () => setLinking(true) },
           { label: 'Delete', icon: <TrashIcon />, danger: true, onSelect: () => setDeleting(true) },
         ]}
       />
@@ -149,6 +176,21 @@ export function PersonDetail({ contactId, onBack }: PersonDetailProps) {
             : `${name} will be removed from your people.`}
         </p>
       </ConfirmDialog>
+      <ConfirmDialog
+        open={unlinking}
+        onClose={() => setUnlinking(false)}
+        title={`Unlink ${name}?`}
+        confirmLabel="Unlink"
+        onConfirm={async () => {
+          await peopleApi.unlinkContact(contactId)
+        }}
+      >
+        <p>
+          You’ll each keep the other as a plain name with your own shares, but you’ll stop seeing what they share with you (and they’ll stop seeing yours), so
+          your balances may no longer match. Linking again brings it all back.
+        </p>
+      </ConfirmDialog>
+      {linking && <LinkPersonSheet contactId={contactId} name={name} onClose={() => setLinking(false)} />}
       {renaming && <RenameSheet contactId={contactId} name={name} onClose={() => setRenaming(false)} />}
       {settling && summary && <SettleUpWizard summary={summary} onClose={() => setSettling(false)} />}
       {viewingShared && (

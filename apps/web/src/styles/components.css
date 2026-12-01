@@ -5559,3 +5559,110 @@ dialog::backdrop {
     transition: none;
   }
 }
+
+/* ── Linked people (another Frugal user as a person) ─────────────────────── */
+
+.people-list-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.people-list-linked {
+  display: inline-flex;
+  flex: none;
+  color: var(--accent-text);
+}
+
+.people-list-linked svg {
+  width: 0.85rem;
+  height: 0.85rem;
+}
+
+.person-hero-name {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.person-link-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.person-link-badge svg {
+  width: 0.8rem;
+  height: 0.8rem;
+}
+
+.add-person-hint {
+  margin: 0;
+  font: var(--type-footnote);
+  color: var(--text-muted);
+}
+
+
+.linked-shares {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.linked-share {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-5);
+}
+
+.linked-share + .linked-share {
+  border-top: 1px solid var(--separator);
+}
+
+.linked-share-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.linked-share-title {
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.linked-share-meta {
+  font: var(--type-footnote);
+  color: var(--text-muted);
+}
+
+.linked-share-effect {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.2rem;
+  flex: none;
+}
+
+.linked-share-amount {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.linked-share-amount.is-owed {
+  color: var(--accent-text);
+}
+
+.linked-share-amount.is-owe {
+  color: var(--outflow);
+}
+
+.linked-share.is-not-counted .linked-share-amount {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}

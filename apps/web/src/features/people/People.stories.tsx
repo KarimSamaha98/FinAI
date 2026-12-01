@@ -4,8 +4,9 @@ import { PersonDetail } from './PersonDetail'
 import { PeoplePage } from './PeoplePage'
 import { PeopleCard } from './PeopleCard'
 import { PersonInitials } from './PersonInitials'
+import { AddPersonSheet, LinkPersonSheet } from './AddPersonSheet'
 import { withApiData } from '../../stories/apiData'
-import { accountSummaries, categories, contacts, peopleSummary, samDetail, samSummary } from '../../stories/fixtures'
+import { accountSummaries, categories, contacts, linkedSam, linkedSamDetail, peopleSummary, samDetail, samSummary } from '../../stories/fixtures'
 
 /**
  * People: the People page, a person's page, and Home's People card.
@@ -55,12 +56,38 @@ export const SettledUp: Story = {
 
 /** Someone added but nothing shared with them yet. */
 export const NothingYet: Story = {
-  decorators: [withApiData({ ...base, [`/people/${sam.id}`]: { summary: { ...samSummary, net: 0, balances: [] }, shares: [], transactions: [] } })],
+  decorators: [withApiData({ ...base, [`/people/${sam.id}`]: { summary: { ...samSummary, net: 0, balances: [] }, shares: [], linkedShares: [], transactions: [] } })],
   render: () => (
     <div style={{ maxWidth: 720 }}>
       <PersonDetail contactId={sam.id} onBack={() => {}} />
     </div>
   ),
+}
+
+/**
+ * Sam is a linked Frugal user: the "On Frugal" badge, and "Shared by Sam
+ * Lee" lists what Sam split with you from their side. Sam's record of the
+ * $75 e-transfer is "Counted once", because yours already counts it.
+ */
+export const LinkedPerson: Story = {
+  decorators: [withApiData({ ...base, '/contacts': [linkedSam, ...contacts.slice(1)], [`/people/${sam.id}`]: linkedSamDetail })],
+  render: () => (
+    <div style={{ maxWidth: 720 }}>
+      <PersonDetail contactId={sam.id} onBack={() => {}} />
+    </div>
+  ),
+}
+
+/** Add a person: someone on Frugal (by email, one shared balance) or just a name. */
+export const AddPerson: Story = {
+  decorators: [withApiData(base)],
+  render: () => <AddPersonSheet onClose={() => {}} />,
+}
+
+/** Link an existing person to their Frugal account: says what they'll see first. */
+export const LinkExistingPerson: Story = {
+  decorators: [withApiData(base)],
+  render: () => <LinkPersonSheet contactId={sam.id} name={sam.displayName} onClose={() => {}} />,
 }
 
 /** The People page with no one selected: everyone, largest balance first. */

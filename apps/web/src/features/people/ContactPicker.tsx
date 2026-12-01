@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { Contact } from 'shared-types'
-import { apiErrorMessage, peopleApi, useContacts } from '../../hooks/usePeople'
+import { apiErrorMessage, looksLikeEmail, peopleApi, useContacts } from '../../hooks/usePeople'
+import { LinkIcon } from '../../components/icons'
 import { Alert } from '../../components/Alert'
 import { PersonInitials } from './PersonInitials'
 
@@ -16,6 +17,8 @@ interface ContactPickerProps {
 /**
  * Pick people by name. Typing filters the list; a name that isn't there yet
  * can be added on the spot (it becomes a contact; no email or phone needed).
+ * Typing an email adds the Frugal user who signs in with it instead: a
+ * linked person, who sees the split on their side straight away.
  */
 export function ContactPicker({ selectedIds, onChange, multiple = false, excludeIds = [] }: ContactPickerProps) {
   const { contacts, loading } = useContacts()
@@ -26,6 +29,7 @@ export function ContactPicker({ selectedIds, onChange, multiple = false, exclude
   const trimmed = query.trim()
   const visible = contacts.filter((c) => !excludeIds.includes(c.id) && c.displayName.toLowerCase().includes(trimmed.toLowerCase()))
   const exactMatch = contacts.some((c) => c.displayName.toLowerCase() === trimmed.toLowerCase())
+  const isEmail = looksLikeEmail(trimmed)
 
   function toggle(contact: Contact) {
     if (!multiple) {
@@ -40,7 +44,7 @@ export function ContactPicker({ selectedIds, onChange, multiple = false, exclude
     setAdding(true)
     setError(null)
     try {
-      const contact = await peopleApi.createContact(trimmed)
+      const contact = isEmail ? await peopleApi.addLinkedContact(trimmed) : await peopleApi.createContact(trimmed)
       onChange(multiple ? [...selectedIds, contact.id] : [contact.id])
       setQuery('')
     } catch (err) {
@@ -56,7 +60,7 @@ export function ContactPicker({ selectedIds, onChange, multiple = false, exclude
         type="text"
         value={query}
         maxLength={80}
-        placeholder={contacts.length ? 'Search or add a name' : 'Add a name'}
+        placeholder={contacts.length ? 'Search, add a name, or a Frugal user’s email' : 'Add a name, or a Frugal user’s email'}
         aria-label="Search or add a person"
         onChange={(e) => setQuery(e.target.value)}
         onKeyDown={(e) => {
@@ -73,7 +77,7 @@ export function ContactPicker({ selectedIds, onChange, multiple = false, exclude
           <li>
             <button type="button" className="contact-picker-row is-add" onClick={() => void add()} disabled={adding}>
               <span className="avatar avatar-fallback person-initials" aria-hidden="true">+</span>
-              <span className="contact-picker-name">{adding ? 'Adding…' : `Add “${trimmed}”`}</span>
+              <span className="contact-picker-name">{adding ? 'Adding…' : isEmail ? `Add Frugal user “${trimmed}”` : `Add “${trimmed}”`}</span>
             </button>
           </li>
         )}
@@ -83,7 +87,14 @@ export function ContactPicker({ selectedIds, onChange, multiple = false, exclude
             <li key={contact.id}>
               <button type="button" role="option" aria-selected={selected} className={`contact-picker-row${selected ? ' is-selected' : ''}`} onClick={() => toggle(contact)}>
                 <PersonInitials name={contact.displayName} />
-                <span className="contact-picker-name">{contact.displayName}</span>
+                <span className="contact-picker-name">
+                  {contact.displayName}
+                  {contact.link && (
+                    <span className="people-list-linked" title={`On Frugal as ${contact.link.frugalName}`} aria-label="On Frugal">
+                      <LinkIcon />
+                    </span>
+                  )}
+                </span>
                 <span className={`contact-picker-check${selected ? ' is-on' : ''}`} aria-hidden="true">
                   {selected ? '✓' : ''}
                 </span>

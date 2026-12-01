@@ -1,10 +1,12 @@
+import { useState } from 'react'
 import { Navigate, useParams } from 'react-router-dom'
 import type { PersonSummary } from 'shared-types'
 import { Card } from '../../components/Card'
 import { Page } from '../../components/Page'
 import { PageHeader } from '../../components/PageHeader'
 import { EmptyState } from '../../components/EmptyState'
-import { PeopleIcon } from '../../components/icons'
+import { LinkIcon, PeopleIcon, PlusIcon } from '../../components/icons'
+import { Button } from '../../components/Button'
 import { Alert } from '../../components/Alert'
 import { Skeleton } from '../../components/Skeleton'
 import { PrivateAmount } from '../../components/PrivateAmount'
@@ -14,6 +16,7 @@ import { useContacts, usePeople } from '../../hooks/usePeople'
 import { PersonInitials } from './PersonInitials'
 import { PersonDetail } from './PersonDetail'
 import { personStatus } from './peopleText'
+import { AddPersonSheet } from './AddPersonSheet'
 
 /**
  * People: everyone the user has added, with their balance, and the selected
@@ -35,10 +38,19 @@ export function PeoplePage() {
   )
   const selected = selectedId && contacts.some((c) => c.id === selectedId) ? selectedId : null
   const currency = people?.homeCurrencyCode
+  const [adding, setAdding] = useState(false)
 
   return (
     <Page width="wide" className={`people-page-wrap${selected ? ' has-selection' : ''}`}>
-      <PageHeader title="People" description="Everyone you share costs with, and your balance with each of them." actions={<PrivacyToggle variant="filled" size="regular" />} />
+      <PageHeader title="People" description="Everyone you share costs with, and your balance with each of them." actions={
+          <>
+            <PrivacyToggle variant="filled" size="regular" />
+            <Button variant="primary" onClick={() => setAdding(true)}>
+              <PlusIcon /> Add person
+            </Button>
+          </>
+        }
+      />
       {contactsError && <Alert variant="error">{contactsError}</Alert>}
       {contactsLoading || peopleLoading ? (
         <Skeleton shape="block" width="100%" height="16rem" />
@@ -47,7 +59,12 @@ export function PeoplePage() {
           <EmptyState
             icon={<PeopleIcon />}
             title="No one yet"
-            description="Open a transaction in Transactions and choose “Split with people” to add someone and share the cost."
+            description="Add someone who’s on Frugal to share one balance with them, or open a transaction in Transactions and choose “Split with people”."
+            action={
+              <Button variant="primary" onClick={() => setAdding(true)}>
+                Add person
+              </Button>
+            }
           />
         </Card>
       ) : (
@@ -67,7 +84,14 @@ export function PeoplePage() {
                     >
                       <PersonInitials name={contact.displayName} />
                       <span className="people-list-name">
-                        {contact.displayName}
+                        <span className="people-list-title">
+                          {contact.displayName}
+                          {contact.link && (
+                            <span className="people-list-linked" title={`On Frugal as ${contact.link.frugalName}`} aria-label="On Frugal">
+                              <LinkIcon />
+                            </span>
+                          )}
+                        </span>
                         <span className={`people-list-status is-${status.tone}`}>{status.label}</span>
                       </span>
                       {balance && balance.net !== 0 && currency && <PrivateAmount className="mono people-list-amount" amount={Math.abs(balance.net)} currencyCode={currency} />}
@@ -86,6 +110,7 @@ export function PeoplePage() {
           )}
         </div>
       )}
+      {adding && <AddPersonSheet onClose={() => setAdding(false)} onAdded={(contact) => updateParams({ selected: contact.id })} />}
     </Page>
   )
 }

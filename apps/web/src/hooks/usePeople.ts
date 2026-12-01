@@ -50,9 +50,20 @@ export const peopleApi = {
   createContact: (displayName: string) => mutate(apiClient.post<Contact>('/contacts', { displayName })),
   renameContact: (id: string, displayName: string) => mutate(apiClient.patch<Contact>(`/contacts/${id}`, { displayName })),
   deleteContact: (id: string) => mutate(apiClient.delete<void>(`/contacts/${id}`)),
+  /** Adds another Frugal user (exact sign-in email) as a person; they get you as a person too, and you share one balance. */
+  addLinkedContact: (email: string, displayName?: string) => mutate(apiClient.post<Contact>('/contacts/link', { email, ...(displayName ? { displayName } : {}) })),
+  /** Links an existing person to a Frugal user: your history with them becomes part of the shared balance. */
+  linkContact: (id: string, email: string) => mutate(apiClient.post<Contact>(`/contacts/${id}/link`, { email })),
+  /** Unlinks a person on both sides: each of you keeps a plain name and your own shares. */
+  unlinkContact: (id: string) => mutate(apiClient.delete<Contact>(`/contacts/${id}/link`)),
   settleUp: (contactId: string, input: SettleUpInput) => mutate(apiClient.post<void>(`/people/${contactId}/settle-up`, input)),
   /** Replaces who a transaction is shared with (no shares: not shared). Money in shared wholly with one person: they paid you back. */
   saveSplit: (transactionId: string, input: SaveSplitInput) => mutate(apiClient.put<SplitGroup>(`/shares/${transactionId}`, input)),
+}
+
+/** Whether what was typed looks like an email (so it can only mean a Frugal user). */
+export function looksLikeEmail(value: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim())
 }
 
 /** What to tell the person when a request fails: the API error's sentence (already written for people), or a fallback. */
