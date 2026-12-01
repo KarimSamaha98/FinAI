@@ -126,9 +126,9 @@ export function AccountsScreen() {
   const [reconcileAnchor, setReconcileAnchor] = useState<Transaction | null>(null)
   const [splitTarget, setSplitTarget] = useState<Transaction | null>(null)
   const [viewingGroupId, setViewingGroupId] = useState<string | null>(null)
-  // Sharing a transaction with people: its group sheet, or the split wizard (optionally on one person's "Mark as paid").
+  // Sharing a transaction with people: its group sheet, or the split wizard.
   const [viewingShared, setViewingShared] = useState<string | null>(null)
-  const [sharing, setSharing] = useState<{ transactionId: string; payFor?: string } | null>(null)
+  const [sharing, setSharing] = useState<{ transactionId: string } | null>(null)
   const [transferring, setTransferring] = useState<Transaction | null>(null)
   // Money in matched to what someone owes ("Someone paid you back").
   const [payingBack, setPayingBack] = useState<Transaction | null>(null)
@@ -273,12 +273,12 @@ export function AccountsScreen() {
       return [flagAction, { label: 'Edit split', icon: <SplitIcon />, onSelect: () => setSplitTarget(transaction) }]
     }
 
-    // A transaction shared with people (or a payment for someone's share)
-    // opens as a group: the transaction, payments, and what's still pending.
-    const sharedId = row.people?.splitTransactionIds[0] ?? null
+    // A transaction shared with people (or someone paying the user back)
+    // opens as a group: its total, who paid, and how it's split.
+    const sharedId = row.people ? row.sourceTransactionIds[0] : null
     if (sharedId) {
       const openShared: MenuItem = {
-        label: row.people?.role === 'payment' ? 'Open the shared transaction' : 'Open group',
+        label: row.people?.role === 'payment' ? 'Open payback' : 'Open group',
         icon: <PeopleIcon />,
         onSelect: () => setViewingShared(sharedId),
       }
@@ -610,17 +610,9 @@ export function AccountsScreen() {
           transactionId={viewingShared}
           accounts={accounts}
           onClose={() => setViewingShared(null)}
-          onEdit={() => {
-            setViewingShared(null)
-            setSharing({ transactionId: viewingShared })
-          }}
-          onMarkPaid={(contactId) => {
-            setViewingShared(null)
-            setSharing({ transactionId: viewingShared, payFor: contactId })
-          }}
         />
       )}
-      {sharing && <SplitWizard transactionId={sharing.transactionId} payFor={sharing.payFor} onClose={() => setSharing(null)} />}
+      {sharing && <SplitWizard transactionId={sharing.transactionId} onClose={() => setSharing(null)} />}
       {payingBack && <PayBackWizard transaction={payingBack} onClose={() => setPayingBack(null)} />}
       {transferring && <TransferWizard transaction={transferring} accounts={accounts} onClose={() => setTransferring(null)} />}
 

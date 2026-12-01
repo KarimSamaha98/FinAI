@@ -180,7 +180,6 @@ async function main(): Promise<void> {
             transactionId: share.transactionId,
             contactId: contactIdByName.get(share.contactName)!,
             amount: String(share.amount),
-            paidByTransactionId: share.paidByTransactionId,
           })),
         )
       }

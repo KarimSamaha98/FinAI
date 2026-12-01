@@ -7,7 +7,7 @@ import { runInTenantContext } from '../../db/tenant-context.js'
 import { monthSplits, transactionGroupMembers, transactions } from '../../db/schema.js'
 import { roundMoney } from '../exchange-rates/conversion.js'
 import { anchorOf, linkNet, loadGroups, transferNet, transferSides } from '../groups/group-store.js'
-import { contactNames, loadShares, sharesPaidBy, toPersonShare } from '../people/people-store.js'
+import { contactNames, loadShares, toPersonShare } from '../people/people-store.js'
 
 type TransactionRow = typeof transactions.$inferSelect
 
@@ -78,8 +78,8 @@ export class ReportingQueryService {
   /**
    * Real view collapses each group (a link, a transfer) into one synthetic
    * net row, shows a transaction shared with people as the user's part
-   * (amount + Σ shares) and a payment for someone's share as what's left of
-   * it (either hidden when nothing is), and expands each month-split into one
+   * (amount + Σ shares; hidden at 0, like a reimbursement), and expands each
+   * month-split into one
    * synthetic row per covered month.
    * Extracted from TransactionsService in M6 so Review and Charts share the
    * exact same nominal/real logic. Does not yet do FX conversion — see
@@ -126,43 +126,24 @@ export class ReportingQueryService {
         : []
       const groupByTransactionId = new Map(touchedMemberships.map((m) => [m.transactionId, m.groupId]))
 
-      // People: transactions shared with them, and the shares paid by these transactions.
-      const [sharedLoaded, paidShares] = windowIds.length ? await Promise.all([loadShares(tx, { transactionIds: windowIds }), sharesPaidBy(tx, windowIds)]) : [[], []]
-      const names = sharedLoaded.length || paidShares.length ? await contactNames(tx) : new Map<string, string>()
-      const nameOf = (id: string) => names.get(id) ?? 'Someone'
+      // People: transactions shared with them (money out split with them, or
+      // money in from them).
+      const sharedLoaded = windowIds.length ? await loadShares(tx, { transactionIds: windowIds }) : []
+      const names = sharedLoaded.length ? await contactNames(tx) : new Map<string, string>()
 
-      /** A row's people and, in the real view, its amount: the user's part of a shared transaction, what's left of a payment. */
+      /** A row's people and, in the real view, its amount: the user's part (a reimbursement nets to 0 and is hidden). */
       const withPeople = (row: TransactionRow, display: DisplayRow): DisplayRow | null => {
-        const amount = Number(row.amount)
         const shares = sharedLoaded.filter((l) => l.transaction.id === row.id).map((l) => toPersonShare(l, names))
-        if (shares.length) {
-          const people: DisplayRowPeople = {
-            role: 'split',
-            names: shares.map((s) => s.contactName),
-            contactIds: shares.map((s) => s.contactId),
-            outstanding: roundMoney(shares.reduce((sum, s) => sum + s.outstanding, 0)),
-            splitTransactionIds: [row.id],
-          }
-          if (view === 'nominal') return { ...display, people }
-          const mine = splitNet(amount, shares.map((s) => s.amount))
-          return Math.abs(mine) < 0.005 ? null : { ...withAmount(display, mine, amount), people }
+        if (!shares.length) return display
+        const amount = Number(row.amount)
+        const people: DisplayRowPeople = {
+          role: amount < 0 ? 'split' : 'payment',
+          names: shares.map((s) => s.contactName),
+          contactIds: shares.map((s) => s.contactId),
         }
-        const paid = paidShares.filter((r) => r.paidByTransactionId === row.id)
-        if (paid.length) {
-          const contactIds = [...new Set(paid.map((r) => r.contactId))]
-          const people: DisplayRowPeople = {
-            role: 'payment',
-            names: contactIds.map(nameOf),
-            contactIds,
-            outstanding: 0,
-            splitTransactionIds: [...new Set(paid.map((r) => r.transactionId))],
-          }
-          if (view === 'nominal') return { ...display, people }
-          const used = paid.reduce((sum, r) => sum + Math.abs(Math.round(Number(r.amount) * 100)), 0) / 100
-          const left = roundMoney(amount - Math.sign(amount) * used)
-          return Math.abs(left) < 0.005 ? null : { ...withAmount(display, left, amount), people }
-        }
-        return display
+        if (view === 'nominal') return { ...display, people }
+        const mine = splitNet(amount, shares.map((s) => s.amount))
+        return Math.abs(mine) < 0.005 ? null : { ...withAmount(display, mine, amount), people }
       }
 
       if (view === 'nominal') {

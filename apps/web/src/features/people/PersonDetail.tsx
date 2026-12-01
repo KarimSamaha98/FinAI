@@ -1,6 +1,5 @@
 import { Fragment, useState } from 'react'
-import type { DisplayRow } from 'shared-types'
-import { ChevronLeftIcon, InfoIcon, LinkIcon, PencilIcon, PeopleIcon, TrashIcon } from '../../components/icons'
+import { ChevronLeftIcon, InfoIcon, PencilIcon, PeopleIcon, TrashIcon } from '../../components/icons'
 import { Card } from '../../components/Card'
 import { Alert } from '../../components/Alert'
 import { Button } from '../../components/Button'
@@ -15,7 +14,6 @@ import { useAccounts } from '../../hooks/useAccounts'
 import { useCategories } from '../../hooks/useCategories'
 import { TransactionDayHeader, TransactionRow } from '../accounts/TransactionRow'
 import { SharedModal } from '../groups/SharedModal'
-import { SplitWizard } from '../groups/SplitWizard'
 import { PersonInitials } from './PersonInitials'
 import { SettleUpWizard } from './SettleUpWizard'
 import { RenameSheet } from './RenameSheet'
@@ -30,8 +28,8 @@ interface PersonDetailProps {
 /**
  * One person: the balance with them, then every transaction with them in
  * full, under day headers like Transactions: each expense shared with them
- * and each payment that paid them back. A card opens the shared transaction
- * as a group (who paid, how it's split, what's still pending). The People
+ * and each time they paid you back. The balance is simply the sum. A card
+ * opens the transaction as a group (who paid, how it's split). The People
  * page's right-hand panel.
  */
 export function PersonDetail({ contactId, onBack }: PersonDetailProps) {
@@ -39,11 +37,8 @@ export function PersonDetail({ contactId, onBack }: PersonDetailProps) {
   const { accounts } = useAccounts()
   const { categories } = useCategories()
   const [settling, setSettling] = useState(false)
-  // A payment that paid several shared transactions: pick which one to open.
-  const [paymentMenu, setPaymentMenu] = useState<{ row: DisplayRow; anchor: HTMLElement } | null>(null)
-  // A shared transaction open as a group, or in the split wizard (optionally on Mark as paid).
+  // A transaction with them, open as a group (who paid, how it's split).
   const [viewingShared, setViewingShared] = useState<string | null>(null)
-  const [sharing, setSharing] = useState<{ transactionId: string; payFor?: string } | null>(null)
   const [editMenu, setEditMenu] = useState<HTMLElement | null>(null)
   const [renaming, setRenaming] = useState(false)
   const [deleting, setDeleting] = useState(false)
@@ -51,16 +46,6 @@ export function PersonDetail({ contactId, onBack }: PersonDetailProps) {
   const summary = person?.summary
   const name = summary?.contact.displayName ?? ''
   const rows = person?.transactions ?? []
-
-  /** What a shared transaction is called, for the payment menu. */
-  const describe = (transactionId: string) =>
-    rows.find((r) => r.sourceTransactionIds[0] === transactionId)?.description || person?.shares.find((s) => s.transactionId === transactionId)?.description || 'Shared transaction'
-
-  function open(row: DisplayRow, anchor: HTMLElement) {
-    const shared = row.people?.splitTransactionIds ?? []
-    if (row.people?.role === 'payment' && shared.length > 1) setPaymentMenu({ row, anchor })
-    else setViewingShared(shared[0] ?? row.sourceTransactionIds[0])
-  }
 
   const back = (
     <button type="button" className="text-button person-detail-back" onClick={onBack}>
@@ -127,25 +112,13 @@ export function PersonDetail({ contactId, onBack }: PersonDetailProps) {
               {rows.map((row, index) => (
                 <Fragment key={row.sourceTransactionIds[0]}>
                   {(index === 0 || rows[index - 1].date !== row.date) && <TransactionDayHeader date={row.date} />}
-                  <TransactionRow row={row} categories={categories} accounts={accounts} showAccount={accounts.length > 1} showDate={false} onClick={(anchor) => open(row, anchor)} />
+                  <TransactionRow row={row} categories={categories} accounts={accounts} showAccount={accounts.length > 1} showDate={false} onClick={() => setViewingShared(row.sourceTransactionIds[0])} />
                 </Fragment>
               ))}
             </ul>
           )}
         </>
       )}
-
-      <Menu
-        open={!!paymentMenu}
-        anchor={paymentMenu?.anchor ?? null}
-        onClose={() => setPaymentMenu(null)}
-        label={paymentMenu ? `${paymentMenu.row.description || 'Payment'} paid back` : undefined}
-        items={(paymentMenu?.row.people?.splitTransactionIds ?? []).map((id) => ({
-          label: `Open “${describe(id)}”`,
-          icon: <LinkIcon />,
-          onSelect: () => setViewingShared(id),
-        }))}
-      />
 
       <Menu
         open={!!editMenu}
@@ -176,21 +149,8 @@ export function PersonDetail({ contactId, onBack }: PersonDetailProps) {
       {renaming && <RenameSheet contactId={contactId} name={name} onClose={() => setRenaming(false)} />}
       {settling && summary && <SettleUpWizard summary={summary} onClose={() => setSettling(false)} />}
       {viewingShared && (
-        <SharedModal
-          transactionId={viewingShared}
-          accounts={accounts}
-          onClose={() => setViewingShared(null)}
-          onEdit={() => {
-            setViewingShared(null)
-            setSharing({ transactionId: viewingShared })
-          }}
-          onMarkPaid={(payFor) => {
-            setViewingShared(null)
-            setSharing({ transactionId: viewingShared, payFor })
-          }}
-        />
+        <SharedModal transactionId={viewingShared} accounts={accounts} onClose={() => setViewingShared(null)} />
       )}
-      {sharing && <SplitWizard transactionId={sharing.transactionId} payFor={sharing.payFor} onClose={() => setSharing(null)} />}
     </section>
   )
 }

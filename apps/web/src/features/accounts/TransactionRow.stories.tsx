@@ -75,19 +75,19 @@ export const Flagged: Story = {
   args: { row: row({ flagged: true }) },
 }
 
-/** A transaction shared with people: the real view shows the user's part; the meta says who and what's still pending. */
+/** A transaction shared with people: the real view shows the user's part; the meta says who. */
 export const Shared: Story = {
   args: {
     row: row({
       description: 'Dinner with Alex, Sam & Jordan',
       amount: -40,
       convertedValue: -40,
-      people: { role: 'split', names: ['Alex', 'Sam', 'Jordan'], contactIds: [], outstanding: 40, splitTransactionIds: [base.sourceTransactionIds[0]] },
+      people: { role: 'split', names: ['Alex', 'Sam', 'Jordan'], contactIds: [] },
     }),
   },
 }
 
-/** Money that paid someone's share (nominal view; in the real view a fully used payment is hidden). */
+/** Someone paying the user back (nominal view; in the real view it nets to 0 and is hidden). */
 export const Payment: Story = {
   args: {
     row: row({
@@ -95,7 +95,7 @@ export const Payment: Story = {
       amount: 40,
       convertedValue: 40,
       categoryId: null,
-      people: { role: 'payment', names: ['Sam'], contactIds: [], outstanding: 0, splitTransactionIds: [base.sourceTransactionIds[0]] },
+      people: { role: 'payment', names: ['Sam'], contactIds: [] },
     }),
   },
 }

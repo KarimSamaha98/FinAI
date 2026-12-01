@@ -46,7 +46,7 @@ export class PeopleController {
     return this.people.person(userId, contactId)
   }
 
-  /** Transactions that could be this person's payment ("Match a payment"). */
+  /** Transactions that could settle up with this person ("Match a transaction"). */
   @Get(':contactId/settle-up/candidates')
   settleUpCandidates(@CurrentUserId() userId: string, @Param('contactId') contactId: string) {
     return this.people.settleUpCandidates(userId, contactId)
@@ -56,32 +56,20 @@ export class PeopleController {
   settleUp(@CurrentUserId() userId: string, @Param('contactId') contactId: string, @Body() body: unknown) {
     return this.people.settleUp(userId, contactId, SettleUpInputSchema.parse(body))
   }
-
-  /** Lets go of one of their unpaid shares (it is removed). */
-  @Post(':contactId/shares/:shareId/forgive')
-  forgive(@CurrentUserId() userId: string, @Param('contactId') contactId: string, @Param('shareId') shareId: string) {
-    return this.people.forgiveShare(userId, contactId, shareId)
-  }
 }
 
-/** Sharing a transaction with people: its shares and what paid each, shown as a group. */
+/** Sharing a transaction with people: who's in on it and their shares, shown as a group. */
 @Controller('shares')
 @UseGuards(SupabaseAuthGuard)
 export class SharesController {
   constructor(@Inject(PeopleService) private readonly people: PeopleService) {}
-
-  /** Transactions that could pay its shares ("Mark as paid"). */
-  @Get(':transactionId/payment-candidates')
-  paymentCandidates(@CurrentUserId() userId: string, @Param('transactionId') transactionId: string) {
-    return this.people.splitPaymentCandidates(userId, transactionId)
-  }
 
   @Get(':transactionId')
   get(@CurrentUserId() userId: string, @Param('transactionId') transactionId: string) {
     return this.people.split(userId, transactionId)
   }
 
-  /** Replaces the people the transaction is shared with and what paid each share. No shares: not shared. */
+  /** Replaces the people the transaction is shared with. No shares: not shared. */
   @Put(':transactionId')
   save(@CurrentUserId() userId: string, @Param('transactionId') transactionId: string, @Body() body: unknown) {
     return this.people.saveSplit(userId, transactionId, SaveSplitInputSchema.parse(body))

@@ -11,8 +11,8 @@ export interface PickableTransaction {
   date: string
   description: string
   amount: number
-  /** What's not in a group yet, signed like amount. */
-  available: number
+  /** What's not in a group yet, signed like amount (omitted: all of it). */
+  available?: number
   currencyCode: string
   accountName: string | null
   /** Shown with a "Likely match" chip. */
@@ -54,7 +54,7 @@ export function TransactionPicker({ items, loading, selectedId = null, onPick, e
                     {c.likely && <Badge variant="accent">Likely match</Badge>}
                   </span>
                   <span className="select-row-meta">
-                    {[c.accountName, c.available !== c.amount ? `${formatCurrency(Math.abs(c.available), c.currencyCode)} left` : null].filter(Boolean).join(' · ')}
+                    {[c.accountName, c.available !== undefined && c.available !== c.amount ? `${formatCurrency(Math.abs(c.available), c.currencyCode)} left` : null].filter(Boolean).join(' · ')}
                   </span>
                 </span>
                 <span className={`mono select-row-amount${c.amount > 0 ? ' is-income' : ''}`}>{formatCurrency(c.amount, c.currencyCode)}</span>

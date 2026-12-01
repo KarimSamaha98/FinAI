@@ -6,7 +6,7 @@ import type { Db } from '../../db/client.js'
 import { runInTenantContext } from '../../db/tenant-context.js'
 import { monthSplits, transactionGroupMembers, transactions } from '../../db/schema.js'
 import { mapPostgresError } from '../../common/postgres-error.js'
-import { shareRoles } from '../people/people-store.js'
+import { sharedTransactionIds } from '../people/people-store.js'
 
 function toMonthSplit(row: typeof monthSplits.$inferSelect): MonthSplit {
   return {
@@ -82,8 +82,7 @@ export class MonthSplitService {
     if (existing) {
       throw new ConflictException('This transaction is linked or in a transfer, so it can’t be split across months. Take it out first.')
     }
-    const { shared, paying } = await shareRoles(tx, [transactionId])
-    if (shared.has(transactionId) || paying.has(transactionId)) {
+    if ((await sharedTransactionIds(tx, [transactionId])).has(transactionId)) {
       throw new ConflictException('This transaction is shared with people, so it can’t be split across months.')
     }
   }

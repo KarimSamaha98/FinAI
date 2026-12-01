@@ -25,7 +25,7 @@ export function useContacts() {
 
 const NO_CANDIDATES: SettleUpCandidate[] = []
 
-/** Transactions that could be a person's payment (null id: don't load yet). */
+/** Transactions that could settle up with a person (null id: don't load yet). */
 export function useSettleUpCandidates(contactId: string | null) {
   const { data, loading, error } = useApiQuery<SettleUpCandidate[]>(contactId ? `/people/${contactId}/settle-up/candidates` : null, {
     errorMessage: 'Failed to load transactions',
@@ -37,14 +37,6 @@ export function useSettleUpCandidates(contactId: string | null) {
 export function useSplitGroup(transactionId: string | null) {
   const { data, loading, error } = useApiQuery<SplitGroup>(transactionId ? `/shares/${transactionId}` : null, { errorMessage: 'Failed to load this transaction' })
   return { split: data ?? null, loading, error }
-}
-
-/** Transactions that could pay the shares on a transaction (null id: don't load yet). */
-export function useSplitPaymentCandidates(transactionId: string | null) {
-  const { data, loading, error } = useApiQuery<SettleUpCandidate[]>(transactionId ? `/shares/${transactionId}/payment-candidates` : null, {
-    errorMessage: 'Failed to load transactions',
-  })
-  return { candidates: data ?? NO_CANDIDATES, loading, error }
 }
 
 /** Every change can move net worth, the ledger and Home, so each one refreshes all reads. */
@@ -59,9 +51,7 @@ export const peopleApi = {
   renameContact: (id: string, displayName: string) => mutate(apiClient.patch<Contact>(`/contacts/${id}`, { displayName })),
   deleteContact: (id: string) => mutate(apiClient.delete<void>(`/contacts/${id}`)),
   settleUp: (contactId: string, input: SettleUpInput) => mutate(apiClient.post<void>(`/people/${contactId}/settle-up`, input)),
-  /** Lets go of what's still pending on one share (lowers it to what was paid). */
-  forgive: (contactId: string, shareId: string) => mutate(apiClient.post<void>(`/people/${contactId}/shares/${shareId}/forgive`, {})),
-  /** Replaces who a transaction is shared with and their payments (no shares: not shared). */
+  /** Replaces who a transaction is shared with (no shares: not shared). Money in shared wholly with one person: they paid you back. */
   saveSplit: (transactionId: string, input: SaveSplitInput) => mutate(apiClient.put<SplitGroup>(`/shares/${transactionId}`, input)),
 }
 

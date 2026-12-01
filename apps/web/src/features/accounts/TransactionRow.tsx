@@ -33,16 +33,9 @@ function names(people: string[]): string {
   return `${people.slice(0, 2).join(', ')} +${people.length - 2}`
 }
 
-/**
- * The meta for a transaction shared with people ("With Sam and Priya ·
- * $30.00 pending") or a payment for their shares ("From Sam").
- */
-function peopleMeta(people: DisplayRowPeople, currencyCode: string, amount: number): string {
-  if (people.role === 'payment') return `${amount >= 0 ? 'From' : 'To'} ${names(people.names)}`
-  const who = `With ${names(people.names)}`
-  if (people.outstanding > 0) return `${who} · ${formatCurrency(people.outstanding, currencyCode)} pending`
-  if (people.outstanding < 0) return `${who} · you owe ${formatCurrency(-people.outstanding, currencyCode)}`
-  return `${who} · settled`
+/** The meta for money out shared with people ("With Sam and Priya") or money in from someone ("From Sam"). */
+function peopleMeta(people: DisplayRowPeople): string {
+  return `${people.role === 'payment' ? 'From' : 'With'} ${names(people.names)}`
 }
 
 /** The meta for a transfer between the user's accounts: "Chequing → Visa", with both amounts across currencies. */
@@ -70,8 +63,8 @@ function shortDate(iso: string): string {
  * uncategorized rows get a yellow dashed tile and say so. The account shows as
  * its type icon + name when several accounts are in view. Linked and split
  * rows carry an inline badge, as do transfers between the user's accounts,
- * transactions shared with people (Shared) and payments for someone's share
- * (Payment); their meta line says who or where. A flagged row shows a flag
+ * transactions shared with people (Shared) and money in from someone paying
+ * the user back (Payment); their meta line says who or where. A flagged row shows a flag
  * ("needs attention"). Income is teal, expenses use the text colour.
  */
 export function TransactionRow({ row, categories, accounts, splitByTransactionId, showAccount = false, showDate = true, onClick }: TransactionRowProps) {
@@ -90,7 +83,7 @@ export function TransactionRow({ row, categories, accounts, splitByTransactionId
       : 'Split across months'
     : null
 
-  const peopleText = row.people ? peopleMeta(row.people, row.currencyCode, row.amount) : null
+  const peopleText = row.people ? peopleMeta(row.people) : null
   const transferText = row.transfer ? transferMeta(row.transfer, accounts) : null
 
   const description = row.description || 'No description'
@@ -147,7 +140,7 @@ export function TransactionRow({ row, categories, accounts, splitByTransactionId
             )}
             {splitMeta && <span>{splitMeta}</span>}
             {transferText && <span>{transferText}</span>}
-            {peopleText && <span className={row.people && row.people.outstanding !== 0 ? 'txn-meta-pending' : undefined}>{peopleText}</span>}
+            {peopleText && <span>{peopleText}</span>}
             {showDate && <span className="txn-meta-date">{shortDate(row.date)}</span>}
           </span>
         </span>

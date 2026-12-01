@@ -6,27 +6,18 @@ import { ChoiceCard } from '../../components/ChoiceCard'
 import { Alert } from '../../components/Alert'
 import { AccountSelect } from '../../components/AccountSelect'
 import { FieldDatePicker } from '../../components/FieldDatePicker'
-import { CheckIcon, LinkIcon, PencilLineIcon } from '../../components/icons'
+import { LinkIcon, PencilLineIcon } from '../../components/icons'
 import { formatCurrency } from '../../lib/formatCurrency'
 import { useAccounts } from '../../hooks/useAccounts'
-import { apiErrorMessage, peopleApi, usePerson, useSettleUpCandidates } from '../../hooks/usePeople'
+import { apiErrorMessage, peopleApi, useSettleUpCandidates } from '../../hooks/usePeople'
 import { TransactionPicker, type PickableTransaction } from '../groups/TransactionPicker'
-import { SharePicker } from '../groups/SharePicker'
-import { autoPick, payableShares } from '../groups/allocation'
 import { balancesDetail } from './peopleText'
 
-type Method = 'forgive' | 'match' | 'new'
-type Step = 'how' | Method | 'allocate'
+type Step = 'how' | 'match' | 'new'
 
 const STEPS: WizardStepDef[] = [
   { key: 'how', label: 'How' },
   { key: 'details', label: 'Details' },
-]
-
-const MATCH_STEPS: WizardStepDef[] = [
-  { key: 'how', label: 'How' },
-  { key: 'details', label: 'Payment' },
-  { key: 'allocate', label: 'For' },
 ]
 
 function todayISO(): string {
@@ -39,22 +30,18 @@ interface SettleUpWizardProps {
 }
 
 /**
- * Settle up with a person: forgive what's left (their unpaid shares come
- * off, so those costs are back on the user), match the transaction
- * that paid it (whole shares, as many as it covers), or add that
- * transaction. When balances only cancel
- * out across currencies, forgiving is the only way.
+ * Settle up with a person: record the money that moved, either a
+ * transaction already in your accounts or a new one. It's theirs, all of
+ * it, so it comes off the balance (any amount: what's left stays owed). To
+ * let someone off instead, edit the split of what they owe for.
  */
 export function SettleUpWizard({ summary, onClose }: SettleUpWizardProps) {
   const { contact, net, homeCurrencyCode } = summary
   const name = contact.displayName
   const theyOwe = net > 0
   const owed = formatCurrency(Math.abs(net), homeCurrencyCode)
-  const withTransaction = net !== 0
-
   const [step, setStep] = useState<Step>('how')
   const [payment, setPayment] = useState<PickableTransaction | null>(null)
-  const [shareIds, setShareIds] = useState<string[] | null>(null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -77,10 +64,9 @@ export function SettleUpWizard({ summary, onClose }: SettleUpWizardProps) {
     <WizardModal
       open
       title={`Settle up with ${name}`}
-      subtitle={net === 0 ? 'Balances cancel out across currencies' : theyOwe ? `${name} owes you ${owed}` : `You owe ${name} ${owed}`}
-      // Matching has a third step: what the payment is for.
-      steps={step === 'match' || step === 'allocate' ? MATCH_STEPS : STEPS}
-      currentStep={step === 'how' ? 'how' : step === 'allocate' ? 'allocate' : 'details'}
+      subtitle={theyOwe ? `${name} owes you ${owed}` : `You owe ${name} ${owed}`}
+      steps={STEPS}
+      currentStep={step === 'how' ? 'how' : 'details'}
       stepKey={step}
       dirty={step !== 'how'}
       onClose={onClose}
@@ -91,18 +77,10 @@ export function SettleUpWizard({ summary, onClose }: SettleUpWizardProps) {
             <h2>How do you want to settle up?</h2>
             <div className="wizard-choices wizard-choices--stacked">
               <ChoiceCard
-                icon={<CheckIcon />}
-                title="Forgive what’s left"
-                detail={net === 0 ? 'Clears each currency' : theyOwe ? `You cover the ${owed} yourself` : `You keep the ${owed}`}
-                selected={false}
-                onSelect={() => setStep('forgive')}
-              />
-              <ChoiceCard
                 icon={<LinkIcon />}
-                title="Match a payment"
-                detail={theyOwe ? `The money ${name} sent you` : `The money you sent ${name}`}
+                title="Match a transaction"
+                detail={theyOwe ? `Money ${name} sent you, already in your accounts` : `Money you sent ${name}, already in your accounts`}
                 selected={false}
-                disabled={!withTransaction}
                 onSelect={() => setStep('match')}
               />
               <ChoiceCard
@@ -110,28 +88,12 @@ export function SettleUpWizard({ summary, onClose }: SettleUpWizardProps) {
                 title="Add a new transaction"
                 detail="Cash, or a payment that isn’t in your accounts yet"
                 selected={false}
-                disabled={!withTransaction}
                 onSelect={() => setStep('new')}
               />
             </div>
-          </section>
-        </WizardStep>
-      )}
-
-      {step === 'forgive' && (
-        <WizardStep onSubmit={() => void settle({ method: 'forgive' })} footer={{ back, primary: { label: 'Forgive', loading: saving } }}>
-          <section className="wizard-question">
-            <h2>Forgive what’s left?</h2>
-            <p className="wizard-hint">
-              {net === 0
-                ? `Your balances with ${name} cancel out across currencies. This clears each of them.`
-                : theyOwe
-                  ? `${name}’s ${owed} is cleared. Each share goes back on you, in the month of what it was for.`
-                  : `The ${owed} you owe ${name} is cleared. Each part comes off what it was for, in its month.`}
-            </p>
             {balancesDetail(summary) && <p className="wizard-hint">{balancesDetail(summary)}</p>}
+            <p className="wizard-hint">To let {name} off instead, edit the split of what they owe for.</p>
           </section>
-          {errorAlert}
         </WizardStep>
       )}
 
@@ -142,25 +104,11 @@ export function SettleUpWizard({ summary, onClose }: SettleUpWizardProps) {
           name={name}
           selected={payment}
           back={back}
-          onPick={(item) => {
-            setPayment(item)
-            setShareIds(null)
-            setStep('allocate')
-          }}
+          saving={saving}
+          error={errorAlert}
+          onPick={setPayment}
+          onSave={() => payment && void settle({ method: 'match', transactionId: payment.id })}
         />
-      )}
-
-      {step === 'allocate' && payment && (
-        <WizardStep
-          onSubmit={() => shareIds && void settle({ method: 'match', transactionId: payment.id, shareIds })}
-          footer={{ back: { label: 'Back', onClick: () => setStep('match') }, primary: { label: 'Save', disabled: !shareIds, loading: saving } }}
-        >
-          <section className="wizard-question">
-            <h2>What does it pay for?</h2>
-            <SharePicker contactId={contact.id} name={name} available={payment.available} currencyCode={payment.currencyCode} onChange={setShareIds} />
-          </section>
-          {errorAlert}
-        </WizardStep>
       )}
 
       {step === 'new' && (
@@ -188,28 +136,37 @@ function MatchStep({
   name,
   selected,
   back,
+  saving,
+  error,
   onPick,
-}: {
+  onSave,
+}: DetailStepProps & {
   contactId: string
   theyOwe: boolean
   name: string
   selected: PickableTransaction | null
-  back: { label: string; onClick: () => void }
   onPick: (item: PickableTransaction) => void
+  onSave: () => void
 }) {
   const { candidates, loading } = useSettleUpCandidates(contactId)
   return (
-    <WizardStep footer={{ back }}>
+    <WizardStep onSubmit={onSave} footer={{ back, primary: { label: 'Save', disabled: !selected, loading: saving } }}>
       <section className="wizard-question">
-        <h2>{theyOwe ? `Which transaction is ${name}’s payment?` : `Which transaction paid ${name}?`}</h2>
+        <h2>{theyOwe ? `Which transaction is the money from ${name}?` : `Which transaction is the money you sent ${name}?`}</h2>
         <TransactionPicker
           items={candidates}
           loading={loading}
           selectedId={selected?.id ?? null}
           onPick={onPick}
-          emptyText={theyOwe ? 'No money received to match.' : 'No payments to match.'}
+          emptyText={theyOwe ? 'No money received to match.' : 'No money sent to match.'}
         />
+        {selected && (
+          <p className="wizard-hint">
+            All {formatCurrency(Math.abs(selected.amount), selected.currencyCode)} comes off what {theyOwe ? `${name} owes you` : `you owe ${name}`}.
+          </p>
+        )}
       </section>
+      {error}
     </WizardStep>
   )
 }
@@ -222,10 +179,9 @@ function NewStep({
   onSave,
 }: DetailStepProps & {
   summary: PersonSummary
-  onSave: (input: { accountId: string; amount: number; date: string; description: string; shareIds: string[] }) => void
+  onSave: (input: { accountId: string; amount: number; date: string; description: string }) => void
 }) {
   const { accounts } = useAccounts()
-  const { person } = usePerson(summary.contact.id)
   const open = accounts.filter((a) => !a.isArchived)
   const name = summary.contact.displayName
   const theyOwe = summary.net > 0
@@ -244,17 +200,11 @@ function NewStep({
   }
   const amountValue = amount ?? suggested(account?.currencyCode)
   const value = Number(amountValue)
-  // The new payment pays whole shares in its currency, oldest first, as many as it covers.
-  const signed = theyOwe ? value : -value
-  const payable = account ? payableShares(person?.shares ?? [], signed, account.currencyCode) : []
-  const shareIds = value > 0 ? autoPick(payable, signed) : []
-  const nothingInCurrency = !!account && !!person && payable.length === 0
-  const tooLittle = !nothingInCurrency && value > 0 && payable.length > 0 && shareIds.length === 0
-  const valid = !!account && value > 0 && !!date && description.trim().length > 0 && shareIds.length > 0
+  const valid = !!account && value > 0 && !!date && description.trim().length > 0
 
   return (
     <WizardStep
-      onSubmit={() => valid && onSave({ accountId: account.id, amount: value, date, description: description.trim(), shareIds })}
+      onSubmit={() => valid && onSave({ accountId: account.id, amount: value, date, description: description.trim() })}
       footer={{ back, primary: { label: 'Save', disabled: !valid, loading: saving } }}
     >
       <section className="wizard-question">
@@ -279,8 +229,11 @@ function NewStep({
             <input type="text" maxLength={200} value={description} onChange={(e) => setDescription(e.target.value)} />
           </label>
         </div>
-        {nothingInCurrency && <p className="wizard-hint">Nothing in {account.currencyCode} is pending with {name}. Pick an account in the currency of what they owe.</p>}
-        {tooLittle && <p className="wizard-hint">That doesn’t cover a whole share. Shares are paid in full.</p>}
+        {account && value > 0 && (
+          <p className="wizard-hint">
+            {formatCurrency(value, account.currencyCode)} comes off what {theyOwe ? `${name} owes you` : `you owe ${name}`} in {account.currencyCode}.
+          </p>
+        )}
       </section>
       {error}
     </WizardStep>

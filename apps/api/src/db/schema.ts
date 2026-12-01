@@ -213,7 +213,5 @@ export const transactionShares = pgTable('transaction_shares', {
     .notNull()
     .references(() => contacts.id),
   amount: numeric('amount', { precision: 14, scale: 2 }).notNull(),
-  // The transaction that paid it; null while pending.
-  paidByTransactionId: uuid('paid_by_transaction_id').references(() => transactions.id),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 })

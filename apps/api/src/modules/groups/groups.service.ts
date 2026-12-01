@@ -5,7 +5,7 @@ import { DB } from '../../db/db.module.js'
 import type { Db } from '../../db/client.js'
 import { runInTenantContext } from '../../db/tenant-context.js'
 import { accounts, monthSplits, transactionGroupMembers, transactionGroups, transactions } from '../../db/schema.js'
-import { allShareTransactionIds, shareRoles } from '../people/people-store.js'
+import { sharedTransactionIds } from '../people/people-store.js'
 import { deleteGroup, loadGroups, toGroup, type TransactionRow } from './group-store.js'
 
 const untitled = (row: TransactionRow) => row.description || 'Untitled'
@@ -169,7 +169,7 @@ export class GroupsService {
     return rows
   }
 
-  /** Refuses transactions already in another group, shared with people, paying someone's share, or split across months. */
+  /** Refuses transactions already in another group, shared with people, or split across months. */
   private async requireFree(tx: Db, rows: TransactionRow[], groupId: string | null): Promise<void> {
     const ids = rows.map((r) => r.id)
     const byId = new Map(rows.map((r) => [r.id, r]))
@@ -177,17 +177,17 @@ export class GroupsService {
     if (split) throw new ConflictException(`“${untitled(byId.get(split.id)!)}” is split across months. Remove that first.`)
     const taken = (await tx.select().from(transactionGroupMembers).where(inArray(transactionGroupMembers.transactionId, ids))).filter((m) => m.groupId !== groupId)
     if (taken.length) throw new ConflictException(`“${untitled(byId.get(taken[0].transactionId)!)}” is already linked or in a transfer`)
-    const { shared, paying } = await shareRoles(tx, ids)
-    const busy = ids.find((id) => shared.has(id) || paying.has(id))
+    const shared = await sharedTransactionIds(tx, ids)
+    const busy = ids.find((id) => shared.has(id))
     if (busy) throw new ConflictException(`“${untitled(byId.get(busy)!)}” is shared with people. Take the people off it first.`)
   }
 
-  /** Transactions that can't go in a group: in one already (other than `groupId`), shared with people or paying a share, or split across months. */
+  /** Transactions that can't go in a group: in one already (other than `groupId`), shared with people, or split across months. */
   private async busyTransactionIds(tx: Db, groupId: string | null): Promise<Set<string>> {
     const [members, splits, shareIds] = await Promise.all([
       tx.select().from(transactionGroupMembers),
       tx.select({ id: monthSplits.transactionId }).from(monthSplits),
-      allShareTransactionIds(tx),
+      sharedTransactionIds(tx),
     ])
     return new Set([...members.filter((m) => m.groupId !== groupId).map((m) => m.transactionId), ...splits.map((s) => s.id), ...shareIds])
   }

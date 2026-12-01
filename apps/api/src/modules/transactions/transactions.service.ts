@@ -11,7 +11,7 @@ import type { ListTransactionsFilter } from '../reporting/reporting-query.servic
 import { ExchangeRatesService } from '../exchange-rates/exchange-rates.service.js'
 import { type TransactionConversion } from '../exchange-rates/conversion.js'
 import { groupIdsOf, loadGroups, pruneGroups } from '../groups/group-store.js'
-import { loadShares, sharesPaidBy } from '../people/people-store.js'
+import { loadShares } from '../people/people-store.js'
 
 type TransactionRow = typeof transactions.$inferSelect
 
@@ -123,31 +123,26 @@ export class TransactionsService {
       if (!row) throw new NotFoundException('Transaction not found')
       // Groups and people depend on this amount and currency: a link stays in
       // one currency, a transfer side keeps its direction (its currency can
-      // change), people's shares must still fit and a payment must still
-      // cover what it pays.
+      // change), and people's shares must still fit (same sign, no more than
+      // the amount).
       const amountChanges = input.amount !== undefined && Number(input.amount) !== Number(row.amount)
       const currencyChanges = input.currencyCode !== undefined && input.currencyCode !== row.currencyCode
       if (amountChanges || currencyChanges) {
         const groups = await loadGroups(tx, await groupIdsOf(tx, [id]))
         const shares = await loadShares(tx, { transactionIds: [id] })
-        const payments = await sharesPaidBy(tx, [id])
         const nextAmount = amountChanges ? Number(input.amount) : Number(row.amount)
         const signFlips = Math.sign(nextAmount) !== Math.sign(Number(row.amount))
         if (currencyChanges && groups.some((g) => g.group.kind === 'link')) {
           throw new ConflictException('This transaction is linked. Unlink it before changing its currency.')
         }
-        if (currencyChanges && (shares.length || payments.length)) {
-          throw new ConflictException('This transaction is shared with people or pays someone’s share. Take that off before changing its currency.')
+        if (currencyChanges && shares.length) {
+          throw new ConflictException('This transaction is shared with people. Take them off before changing its currency.')
         }
         if (signFlips && groups.some((g) => g.group.kind === 'transfer')) {
           throw new ConflictException('This transaction is one side of a transfer. Unmatch it before changing money out to money in.')
         }
         if (shares.length && sharesProblem(nextAmount, shares.map((s) => Number(s.share.amount)))) {
           throw new ConflictException('People’s shares wouldn’t fit in that amount. Change the split first.')
-        }
-        const paid = payments.reduce((sum, p) => sum + Math.abs(Math.round(Number(p.amount) * 100)), 0)
-        if (payments.length && (signFlips || Math.abs(Math.round(nextAmount * 100)) < paid)) {
-          throw new ConflictException('This transaction pays someone’s share. Change that payment first.')
         }
       }
       return { row, homeCurrencyCode: await loadHomeCurrency(tx, userId) }

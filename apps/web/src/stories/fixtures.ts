@@ -99,33 +99,27 @@ function contact(n: number, displayName: string): Contact {
 export const contacts: Contact[] = [contact(1, 'Sam Lee'), contact(2, 'Priya Patel'), contact(3, 'Alex Martin')]
 const [sam, priya] = contacts
 
-/** A dinner Sam and Priya shared ($90: $30 each); Sam paid back by e-transfer, Priya still owes. */
-export const dinner = row(11, '2026-11-22', 'Dinner at Lucia', -90, 1, 1, {
-  people: { role: 'split', names: [sam.displayName, priya.displayName], contactIds: [sam.id, priya.id], outstanding: 30, splitTransactionIds: [id(311)] },
-})
-/** Sam's e-transfer, which paid for the dinner and the concert tickets. */
-export const samPayment = row(12, '2026-11-25', 'E-transfer from Sam Lee', 75, null, 0, {
-  people: { role: 'payment', names: [sam.displayName], contactIds: [sam.id], outstanding: 0, splitTransactionIds: [id(311), id(313)] },
-})
-export const tickets = row(13, '2026-11-18', 'Concert tickets', -90, null, 1, {
-  people: { role: 'split', names: [sam.displayName], contactIds: [sam.id], outstanding: 0, splitTransactionIds: [id(313)] },
-})
-export const groceries = row(14, '2026-11-25', 'Costco run', -64, 0, 0, {
-  people: { role: 'split', names: [sam.displayName], contactIds: [sam.id], outstanding: 32, splitTransactionIds: [id(314)] },
-})
+const split = (...people: Contact[]) => ({ role: 'split' as const, names: people.map((p) => p.displayName), contactIds: people.map((p) => p.id) })
+const from = (person: Contact) => ({ role: 'payment' as const, names: [person.displayName], contactIds: [person.id] })
 
-function shareItem(n: number, r: typeof dinner, amount: number, payment: PersonShareItem['payment']): PersonShareItem {
-  return { shareId: id(600 + n), transactionId: r.sourceTransactionIds[0], date: r.date, description: r.description, currencyCode: 'USD', amount, payment, outstanding: payment ? 0 : amount }
+/** A $90 dinner split three ways with Sam and Priya ($30 each). */
+export const dinner = row(11, '2026-11-22', 'Dinner at Lucia', -90, 1, 1, { people: split(sam, priya) })
+/** Sam paying the user back: money in that's all Sam's. */
+export const samPayment = row(12, '2026-11-25', 'E-transfer from Sam Lee', 75, null, 0, { people: from(sam) })
+export const tickets = row(13, '2026-11-18', 'Concert tickets', -90, null, 1, { people: split(sam) })
+export const groceries = row(14, '2026-11-25', 'Costco run', -64, 0, 0, { people: split(sam) })
+
+function shareItem(n: number, r: DisplayRow, amount: number): PersonShareItem {
+  return { shareId: id(600 + n), transactionId: r.sourceTransactionIds[0], date: r.date, description: r.description, currencyCode: 'USD', amount }
 }
 
-const samPaid = { transactionId: samPayment.sourceTransactionIds[0], date: samPayment.date, description: samPayment.description, transactionAmount: 75, accountId: accounts[0].id }
-
+/** Sam: 32 (Costco) + 30 (dinner) + 45 (tickets) − 75 (e-transfer) = 32. */
 export const samSummary: PersonSummary = { contact: sam, homeCurrencyCode: 'USD', net: 32, balances: [{ currencyCode: 'USD', amount: 32 }] }
 export const priyaSummary: PersonSummary = { contact: priya, homeCurrencyCode: 'USD', net: 30, balances: [{ currencyCode: 'USD', amount: 30 }] }
 
 export const samDetail: PersonDetail = {
   summary: samSummary,
-  shares: [shareItem(1, groceries, 32, null), shareItem(2, dinner, 30, samPaid), shareItem(3, tickets, 45, samPaid)],
+  shares: [shareItem(1, groceries, 32), shareItem(4, samPayment, -75), shareItem(2, dinner, 30), shareItem(3, tickets, 45)],
   transactions: [samPayment, groceries, dinner, tickets],
 }
 
@@ -135,12 +129,19 @@ export const dinnerSplit: SplitGroup = {
   transaction: { id: id(311), date: dinner.date, description: dinner.description, amount: -90, currencyCode: 'USD', accountId: accounts[1].id, categoryId: categories[1].id },
   myShare: -30,
   shares: [
-    { shareId: id(602), contactId: sam.id, contactName: sam.displayName, amount: 30, payment: samPaid, outstanding: 0 },
-    { shareId: id(604), contactId: priya.id, contactName: priya.displayName, amount: 30, payment: null, outstanding: 30 },
+    { shareId: id(602), contactId: sam.id, contactName: sam.displayName, amount: 30 },
+    { shareId: id(604), contactId: priya.id, contactName: priya.displayName, amount: 30 },
   ],
 }
 
+/** Sam's e-transfer as a group: Sam paid, all of it is Sam's. */
+export const samPaymentSplit: SplitGroup = {
+  transaction: { id: id(312), date: samPayment.date, description: samPayment.description, amount: 75, currencyCode: 'USD', accountId: accounts[0].id, categoryId: null },
+  myShare: 0,
+  shares: [{ shareId: id(605), contactId: sam.id, contactName: sam.displayName, amount: -75 }],
+}
+
 export const paymentCandidates: SettleUpCandidate[] = [
-  { id: id(320), date: '2026-11-27', description: 'E-transfer from Priya Patel', amount: 30, available: 30, currencyCode: 'USD', accountId: accounts[0].id, accountName: accounts[0].name },
-  { id: id(321), date: '2026-11-15', description: 'Cash deposit', amount: 100, available: 40, currencyCode: 'USD', accountId: accounts[0].id, accountName: accounts[0].name },
+  { id: id(320), date: '2026-11-27', description: 'E-transfer from Priya Patel', amount: 30, currencyCode: 'USD', accountId: accounts[0].id, accountName: accounts[0].name },
+  { id: id(321), date: '2026-11-15', description: 'Cash deposit', amount: 20, currencyCode: 'USD', accountId: accounts[0].id, accountName: accounts[0].name },
 ]

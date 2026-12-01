@@ -3997,14 +3997,16 @@ dialog::backdrop {
   font-weight: 600;
 }
 
-/* A share still owed in a shared transaction: a line that hasn't happened yet. */
-.select-row.is-pending .select-row-date,
-.select-row.is-pending .select-row-amount {
-  color: var(--text-muted);
+/* A row with no date column (who paid / how it's split): name, then amount. */
+.select-row.is-static.select-row--undated {
+  grid-template-columns: minmax(0, 1fr) auto;
 }
 
-.select-row.is-pending .select-row-title {
-  font-style: italic;
+/* A name in a row that opens the person: reads as the title, not a button. */
+.select-row-title .text-button {
+  min-height: 0;
+  padding: 0;
+  font: inherit;
 }
 
 /* A titled section inside a dialog (Shared transaction: Who paid, How it's split). */
@@ -4198,7 +4200,6 @@ dialog::backdrop {
    WizardModal; everything follows the web-native rules in Storybook →
    Introduction (bordered surfaces, overlay border + shadow, tokens only).
    ═══════════════════════════════════════════════════════════════════════════ */
-
 
 /* A balance with its eye beside it (account card on Transactions). */
 .balance-line {
@@ -4960,34 +4961,9 @@ dialog::backdrop {
   white-space: nowrap;
 }
 
-/* A pending transaction in a group: what someone still owes (or is owed), dashed until a payment is matched to it. */
-.group-item.is-pending {
-  margin-top: var(--space-1);
-  padding: 0.5rem 0.7rem;
-  border: 1px dashed var(--stroke-control-hover);
-  border-radius: var(--radius-md);
-}
-
-.group-item.is-pending,
-.group-item.is-pending + .group-item {
-  box-shadow: none;
-}
-
-.group-item.is-pending .group-item-title {
-  color: var(--accent);
-}
-
 .group-item-title.text-button {
   padding: 0;
   text-align: left;
-}
-
-.group-item-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  margin-top: var(--space-2);
 }
 
 /* "Add a transaction" sits at its own width under the list. */
@@ -5183,8 +5159,7 @@ dialog::backdrop {
   }
 }
 
-/* ── Person cards: a person's part of a group, drawn like a transaction ──
-   Solid once settled; dashed while a payment is still expected. */
+/* ── Person cards: each person's part in the split editor ─────────────── */
 .person-cards {
   display: flex;
   flex-direction: column;
@@ -5203,11 +5178,6 @@ dialog::backdrop {
   border-radius: var(--radius-md);
   border: 1px solid var(--separator);
   background: var(--surface);
-}
-
-.person-card.is-expected {
-  border: 1px dashed var(--stroke-control-hover);
-  background: transparent;
 }
 
 .person-card-head {
@@ -5239,10 +5209,6 @@ dialog::backdrop {
   font: var(--type-footnote);
 }
 
-.person-card.is-expected .person-card-status {
-  color: var(--accent);
-}
-
 .person-card-amount {
   flex: none;
   min-width: 4.5rem;
@@ -5250,56 +5216,6 @@ dialog::backdrop {
   font: var(--type-headline);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-}
-
-.person-card-lines {
-  display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
-  margin: 0;
-  padding: 0 0 0 calc(2rem + var(--space-3));
-  list-style: none;
-}
-
-.person-card-line {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: 1.75rem;
-  color: var(--text-muted);
-  font: var(--type-footnote);
-}
-
-.person-card-line > span:first-child {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.person-card-line .mono {
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.person-card-line .text-button,
-.person-card-line .icon-button {
-  flex: none;
-}
-
-.person-card-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding-left: calc(2rem + var(--space-3));
-}
-
-.person-card-actions .btn {
-  min-height: 2rem;
-  padding: 0.3rem 0.9rem;
-  font: var(--type-subhead, var(--type-footnote));
-  font-weight: 600;
 }
 
 .is-private {
@@ -5332,10 +5248,5 @@ dialog::backdrop {
 .txn-flag svg {
   width: 13px;
   height: 13px;
-}
-
-/* Someone still owes (or is owed) part of a shared transaction. */
-.txn-meta-pending {
-  color: var(--accent-text);
 }
 

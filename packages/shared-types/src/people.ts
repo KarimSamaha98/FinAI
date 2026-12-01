@@ -5,21 +5,18 @@ import { DisplayRowSchema } from "./transaction.js";
 /**
  * People: sharing transactions with people, and the balance with each.
  *
- * A transaction shared with people has a share per person: a pending payment
- * request, signed like a balance (+ they owe the user: the transaction was
- * money out; − the user owes them: money in that was partly theirs), until
- * the transaction that pays it is matched. A share is paid whole, by one
- * transaction; one transaction can pay several shares (an e-transfer
- * covering two dinners) as long as they fit inside it.
+ * A share is one person's part of one transaction, signed like a balance:
+ * + they owe the user (their part of money the user paid out), − they paid
+ * the user back (money in that is theirs: a reimbursement is money in
+ * shared wholly with the person who sent it). Shares and the payments that
+ * settle them are not linked: the balance is simply the sum.
  *
- *   balance with a person        = Σ their unpaid shares
- *   real view of the transaction = its amount + Σ its shares (the user's part)
- *   real view of a payment       = its amount − Σ the shares it paid
+ *   balance with a person        = Σ their shares
+ *   real view of the transaction = its amount + Σ its shares (the user's part;
+ *                                  a reimbursement nets to 0)
  *
  * Only amounts are stored; equal / amount / percent is the editor's
- * calculator (computeSplit). Letting someone off is removing their unpaid share.
- * The web shows a shared transaction as a group: the transaction, each
- * payment as a real transaction, and what's still owed as pending.
+ * calculator (computeSplit). Letting someone off is editing the split.
  */
 
 export const SplitModeSchema = z.enum(["equal", "amount", "percent"]);
@@ -44,28 +41,13 @@ export type UpdateContactInput = z.infer<typeof UpdateContactInputSchema>;
 
 // ── Shares and payments ────────────────────────────────────────────────────
 
-/** The transaction that paid a share (in full). */
-export const SharePaymentSchema = z.object({
-  transactionId: z.string().uuid(),
-  date: z.string().date(),
-  description: z.string(),
-  /** The whole payment transaction's amount (it may pay other shares too). */
-  transactionAmount: z.number(),
-  accountId: z.string().uuid().nullable(),
-});
-export type SharePayment = z.infer<typeof SharePaymentSchema>;
-
-/** One person's share of a transaction, and what paid it. */
+/** One person's share of a transaction. */
 export const PersonShareSchema = z.object({
   shareId: z.string().uuid(),
   contactId: z.string().uuid(),
   contactName: z.string(),
-  /** Signed like a balance: + they owe the user. */
+  /** Signed like a balance: + they owe the user, − they paid the user back. */
   amount: z.number(),
-  /** Null while pending. */
-  payment: SharePaymentSchema.nullable(),
-  /** Still pending: the amount while unpaid, 0 once paid. */
-  outstanding: z.number(),
 });
 export type PersonShare = z.infer<typeof PersonShareSchema>;
 
@@ -87,8 +69,9 @@ export const SplitGroupSchema = z.object({
 export type SplitGroup = z.infer<typeof SplitGroupSchema>;
 
 /**
- * Replaces the people a transaction is shared with, and what paid each share.
- * Amounts are magnitudes (the server signs them). No shares = not shared.
+ * Replaces the people a transaction is shared with. Amounts are magnitudes
+ * (the server signs them: + on money out, − on money in). No shares = not
+ * shared.
  */
 export const SaveSplitInputSchema = z.object({
   shares: z
@@ -96,8 +79,6 @@ export const SaveSplitInputSchema = z.object({
       z.object({
         contactId: z.string().uuid(),
         amount: z.number().positive(),
-        /** The transaction that paid this share in full; null while pending. */
-        paidByTransactionId: z.string().uuid().nullable().default(null),
       }),
     )
     .max(30),
@@ -138,12 +119,8 @@ export const PersonShareItemSchema = z.object({
   date: z.string().date(),
   description: z.string(),
   currencyCode: CurrencyCodeSchema,
-  /** Signed like a balance (+ they owe the user). */
+  /** Signed like a balance (+ they owe the user, − they paid the user back). */
   amount: z.number(),
-  /** Null while pending. */
-  payment: SharePaymentSchema.nullable(),
-  /** Still pending: the amount while unpaid, 0 once paid. */
-  outstanding: z.number(),
 });
 export type PersonShareItem = z.infer<typeof PersonShareItemSchema>;
 
@@ -153,7 +130,7 @@ export const PersonDetailSchema = z.object({
   shares: z.array(PersonShareItemSchema),
   /**
    * Every transaction with them, in full and newest first: each expense
-   * shared with them and each payment that paid back their shares.
+   * shared with them and each time they paid the user back.
    */
   transactions: z.array(DisplayRowSchema),
 });
@@ -162,38 +139,29 @@ export type PersonDetail = z.infer<typeof PersonDetailSchema>;
 // ── Settle up ──────────────────────────────────────────────────────────────
 
 /**
- * - forgive: let go of everything still pending with them (their unpaid
- *   shares are removed).
- * - match: an existing transaction pays these shares of theirs, in full.
- * - new: record that payment as a new transaction on an account (for at
- *   least what the shares come to), then match it.
+ * Settling up records the money that moved, shared wholly with the person:
+ * - match: an existing transaction (money in when they owe the user, money
+ *   out when the user owes them);
+ * - new: a new transaction on an account, then shared with them.
  */
 export const SettleUpInputSchema = z.discriminatedUnion("method", [
-  z.object({ method: z.literal("forgive") }),
-  z.object({
-    method: z.literal("match"),
-    transactionId: z.string().uuid(),
-    shareIds: z.array(z.string().uuid()).min(1).max(100),
-  }),
+  z.object({ method: z.literal("match"), transactionId: z.string().uuid() }),
   z.object({
     method: z.literal("new"),
     accountId: z.string().uuid(),
     amount: z.number().positive(),
     date: z.string().date(),
     description: z.string().trim().min(1).max(200),
-    shareIds: z.array(z.string().uuid()).min(1).max(100),
   }),
 ]);
 export type SettleUpInput = z.infer<typeof SettleUpInputSchema>;
 
-/** A transaction that could be a payment: the right direction, with some of it not paying a share yet. */
+/** A transaction that could settle up with a person: the right direction, not shared, linked or split yet. */
 export const SettleUpCandidateSchema = z.object({
   id: z.string().uuid(),
   date: z.string().date(),
   description: z.string(),
   amount: z.number(),
-  /** What's not paying a share yet, signed like amount. */
-  available: z.number(),
   currencyCode: CurrencyCodeSchema,
   accountId: z.string().uuid().nullable(),
   accountName: z.string().nullable(),
@@ -220,27 +188,6 @@ export function sharesProblem(transactionAmount: number, shares: number[]): null
   if (shares.some((s) => toCents(s) === 0 || Math.sign(s) === Math.sign(transactionAmount))) return "wrong_sign";
   const total = shares.reduce((sum, s) => sum + Math.abs(toCents(s)), 0);
   return total > Math.abs(toCents(transactionAmount)) ? "over_total" : null;
-}
-
-/** Whether shares paid by one transaction (magnitudes) fit inside it. */
-export function allocationProblem(transactionAmount: number, parts: number[]): null | "over_amount" {
-  const total = parts.reduce((sum, p) => sum + toCents(p), 0);
-  return total > toCents(Math.abs(transactionAmount)) ? "over_amount" : null;
-}
-
-/**
- * Which shares a payment of `available` (a magnitude) covers, in order
- * (oldest first): each is taken whole if it still fits in what's left, so a
- * smaller later one can be taken after a bigger one is skipped.
- */
-export function pickSharesInOrder(available: number, owed: number[]): boolean[] {
-  let left = toCents(Math.abs(available));
-  return owed.map((o) => {
-    const need = toCents(Math.abs(o));
-    if (need === 0 || need > left) return false;
-    left -= need;
-    return true;
-  });
 }
 
 export interface SplitComputation {
@@ -307,9 +254,9 @@ export function computeSplit(total: number, mode: SplitMode, participants: numbe
 }
 
 /**
- * A person's share of a group, signed like a balance: the opposite sign of
- * the group's own money. An expense (−) split → they owe the user (+); money
- * in (+) they lent → the user owes them (−).
+ * A person's share of a transaction, signed like a balance: the opposite
+ * sign of the transaction. An expense (−) split → they owe the user (+);
+ * money in (+) from them → they paid the user back (−).
  */
 export function shareAmount(groupTotal: number, portion: number): number {
   const cents = toCents(Math.abs(portion));

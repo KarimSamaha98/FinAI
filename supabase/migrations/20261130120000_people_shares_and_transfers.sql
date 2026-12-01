@@ -3,14 +3,12 @@
 -- Two separate ideas:
 --
 -- 1. Sharing a transaction with people. A shared expense is one transaction.
---    Each person's portion is a share on it (transaction_shares): a pending
---    payment request, signed like a balance (+ they owe the user), until a
---    transaction that pays it is matched (paid_by_transaction_id). A share is
---    paid whole, by one transaction; one transaction can pay several shares
---    (an e-transfer covering two dinners) if they fit inside it.
---      balance with a person = Σ their unpaid shares
+--    Each person's portion is a share on it (transaction_shares), signed like
+--    a balance: + they owe the user. Paying the user back is money in shared
+--    wholly with that person (a − share). Shares and payments aren't linked:
+--      balance with a person = Σ their shares
 --    Only amounts are stored: how a split was worked out (equal, %, amounts)
---    is the editor's business. Letting someone off is removing their unpaid share.
+--    is the editor's business. Letting someone off is editing the split.
 --
 -- 2. Linking the user's own transactions (transaction_groups, formerly
 --    reconciliation_groups): whole transactions, one group each.
@@ -66,26 +64,21 @@ alter table contacts enable row level security;
 create policy contacts_all_own on contacts
   for all using (user_id = current_app_user_id()) with check (user_id = current_app_user_id());
 
--- ── Shares: what each person owes for a transaction, and what paid it ──────
+-- ── Shares: each person's part of a transaction ─────────────────────────────
 
 create table transaction_shares (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users (id) on delete cascade,
   transaction_id uuid not null references transactions (id) on delete cascade,
   contact_id uuid not null references contacts (id),
-  -- Signed like a balance: + they owe the user (the transaction is money
-  -- out), − the user owes them (money in that was partly theirs).
+  -- Signed like a balance: + they owe the user (their part of money out),
+  -- − they paid the user back (money in from them).
   amount numeric(14, 2) not null check (amount <> 0),
-  -- The transaction that paid this share in full; null while it's pending.
-  -- Deleting that transaction makes the share pending again.
-  paid_by_transaction_id uuid references transactions (id) on delete set null,
   created_at timestamptz not null default now(),
-  constraint transaction_shares_transaction_contact_key unique (transaction_id, contact_id),
-  constraint transaction_shares_not_self_paid check (paid_by_transaction_id <> transaction_id)
+  constraint transaction_shares_transaction_contact_key unique (transaction_id, contact_id)
 );
 
 create index transaction_shares_contact_idx on transaction_shares (contact_id);
-create index transaction_shares_paid_by_idx on transaction_shares (paid_by_transaction_id) where paid_by_transaction_id is not null;
 
 alter table transaction_shares enable row level security;
 

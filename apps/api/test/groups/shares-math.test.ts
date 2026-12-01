@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { allocationProblem, pickSharesInOrder, sharesProblem, splitNet, transferFit } from 'shared-types'
+import { sharesProblem, splitNet, transferFit } from 'shared-types'
 
 describe('splitNet', () => {
   it('a dinner shared three ways shows the user’s third, paid or not', () => {
@@ -43,36 +43,6 @@ describe('sharesProblem', () => {
 
   it('refuses sharing a zero transaction', () => {
     expect(sharesProblem(0, [10])).toBe('zero_amount')
-  })
-})
-
-describe('allocationProblem', () => {
-  it('fits parts that add up to no more than the transaction', () => {
-    expect(allocationProblem(75, [30, 45])).toBeNull()
-    expect(allocationProblem(-75, [30])).toBeNull()
-  })
-
-  it('refuses parts over the amount', () => {
-    expect(allocationProblem(75, [30, 45.01])).toBe('over_amount')
-  })
-})
-
-describe('pickSharesInOrder', () => {
-  it('one e-transfer pays the oldest shares first, each in full', () => {
-    // Sam's $50 covers Pizza ($30) and Sushi ($20).
-    expect(pickSharesInOrder(50, [30, 20])).toEqual([true, true])
-  })
-
-  it('skips a share that no longer fits, takes a smaller later one', () => {
-    expect(pickSharesInOrder(50, [30, 40, 15])).toEqual([true, false, true])
-  })
-
-  it('never pays part of a share', () => {
-    expect(pickSharesInOrder(25, [30])).toEqual([false])
-  })
-
-  it('works on magnitudes', () => {
-    expect(pickSharesInOrder(-40, [-25, -15])).toEqual([true, true])
   })
 })
 

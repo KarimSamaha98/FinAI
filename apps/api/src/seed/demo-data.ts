@@ -76,12 +76,11 @@ export interface DemoGroup {
   transactionIds: string[]
 }
 
-/** A person's share of a transaction (signed like a balance: + they owe the user), and the transaction that paid it. */
+/** A person's share of a transaction, signed like a balance: + they owe the user, − they paid the user back. */
 export interface DemoShare {
   transactionId: string
   contactName: string
   amount: number
-  paidByTransactionId: string | null
 }
 
 export interface DemoMonthSplit {
@@ -316,16 +315,18 @@ export function buildDemoDataset(reference = new Date()): DemoDataset {
   groups.push(group('Returned jacket', [jacket, jacketRefund]))
 
   // ── People: a dinner shared four ways ──────────────────────────────────
-  // Paid 160; Alex, Sam and Jordan owe 40 each. Alex and Sam paid back,
-  // Jordan's is still pending.
+  // Paid 160; Alex, Sam and Jordan owe 40 each. Alex and Sam paid back
+  // (each e-transfer is theirs, wholly), so only Jordan still owes.
   const contacts = ['Alex', 'Sam', 'Jordan']
   const dinner = add(checking, dayInMonth(3, 14), -160, 'Dinner with Alex, Sam & Jordan', 'Dining')
   const alexPaid = add(checking, dayInMonth(3, 16), 40, 'E-transfer from Alex', 'Reimbursement')
   const samPaid = add(checking, dayInMonth(3, 17), 40, 'E-transfer from Sam', 'Reimbursement')
   const shares: DemoShare[] = [
-    { transactionId: dinner.id, contactName: 'Alex', amount: 40, paidByTransactionId: alexPaid.id },
-    { transactionId: dinner.id, contactName: 'Sam', amount: 40, paidByTransactionId: samPaid.id },
-    { transactionId: dinner.id, contactName: 'Jordan', amount: 40, paidByTransactionId: null },
+    { transactionId: dinner.id, contactName: 'Alex', amount: 40 },
+    { transactionId: dinner.id, contactName: 'Sam', amount: 40 },
+    { transactionId: dinner.id, contactName: 'Jordan', amount: 40 },
+    { transactionId: alexPaid.id, contactName: 'Alex', amount: -40 },
+    { transactionId: samPaid.id, contactName: 'Sam', amount: -40 },
   ]
   // Credit-card payment pair (cross-account)
   const cardPaymentOut = add(checking, dayInMonth(2, 22), -200, 'Visa Payment', 'Transfers')

@@ -12,8 +12,8 @@ import { accountSummaries, categories, contacts, peopleSummary, samDetail, samSu
  *
  * A person's page has the balance at the top, then every transaction with
  * them in full, under day headers like Transactions: each expense shared with
- * them and each payment that paid them back. Opening one shows the shared
- * transaction as a group (who paid, how it's split).
+ * them and each time they paid you back; the balance is simply the sum.
+ * Opening one shows it as a group (who paid, how it's split).
  */
 const meta = {
   title: 'Patterns/People',
@@ -26,7 +26,7 @@ type Story = StoryObj<typeof meta>
 const sam = contacts[0]
 const base = { '/accounts': accountSummaries, '/categories': categories, '/contacts': contacts, '/people': peopleSummary }
 
-/** Sam owes $32 for the Costco run; one e-transfer paid back the dinner and the concert tickets. */
+/** Sam owes $32: their parts of three expenses (+$107) minus one $75 e-transfer. */
 export const PersonPage: Story = {
   decorators: [withApiData({ ...base, [`/people/${sam.id}`]: samDetail })],
   render: () => (
@@ -39,7 +39,7 @@ export const PersonPage: Story = {
 const settled: PersonDetailData = {
   ...samDetail,
   summary: { ...samSummary, net: 0, balances: [] },
-  shares: samDetail.shares.filter((s) => s.payment),
+  shares: samDetail.shares.filter((s) => s.description !== 'Costco run'),
   transactions: samDetail.transactions.filter((t) => t.description !== 'Costco run'),
 }
 
