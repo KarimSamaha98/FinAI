@@ -23,7 +23,7 @@ function names(people: string[]): string {
 }
 
 /**
- * A transaction shared with people: its total, who paid it, and how it's
+ * A transaction shared with people: who paid it (the total), and how it's
  * split, nothing more. Money out: you paid, split between you and them.
  * Money in from someone paying you back: they paid, and it's all theirs.
  * Whether anyone still owes you is the People page's job (the balance is the
@@ -105,12 +105,6 @@ export function SharedModal({ transactionId, accounts, onClose }: SharedModalPro
           <div className="select-table">
             {personRow('me', 'You', payback ? 'None of it is yours' : 'Your part', Math.abs(split.myShare))}
             {split.shares.map((share) => personRow(share.shareId, share.contactName, payback ? 'All of it is theirs' : 'Their part', Math.abs(share.amount), share.contactId))}
-            <div className="select-row is-static select-row--undated select-row--total">
-              <span className="select-row-main">
-                <span className="select-row-title">Total</span>
-              </span>
-              <span className="mono select-row-amount">{formatCurrency(Math.abs(transaction.amount), currency)}</span>
-            </div>
           </div>
         </section>
 
