@@ -1,25 +1,26 @@
 import { usePrivacy } from '../context/PrivacyContext'
+import { IconButton } from './IconButton'
 import { EyeIcon, EyeOffIcon } from './icons'
 
 interface PrivacyToggleProps {
   className?: string
 }
 
-/** A round eye button beside a balance: hides or shows balances app-wide (every instance flips the same setting). */
+/**
+ * The eye beside a balance: hides or shows your balances app-wide (every
+ * instance flips the same setting). An IconButton; pressed = hidden.
+ */
 export function PrivacyToggle({ className }: PrivacyToggleProps) {
   const { hidden, toggle } = usePrivacy()
-  const label = hidden ? 'Show balances' : 'Hide balances'
   return (
-    <button
-      type="button"
+    <IconButton
+      variant="plain"
+      size="small"
       className={['privacy-toggle', className].filter(Boolean).join(' ')}
-      // Pressed = privacy on.
       aria-pressed={hidden}
-      aria-label={label}
-      title={label}
+      label={hidden ? 'Show balances' : 'Hide balances'}
+      icon={hidden ? <EyeOffIcon /> : <EyeIcon />}
       onClick={toggle}
-    >
-      {hidden ? <EyeOffIcon /> : <EyeIcon />}
-    </button>
+    />
   )
 }

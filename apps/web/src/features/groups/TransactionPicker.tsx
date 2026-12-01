@@ -1,8 +1,10 @@
 import { useState } from 'react'
+import { EmptyState } from '../../components/EmptyState'
 import { SearchInput } from '../../components/SearchInput'
-import { Skeleton } from '../../components/Skeleton'
+import { SkeletonList } from '../../components/Skeleton'
 import { formatCurrency } from '../../lib/formatCurrency'
-import { formatDate } from '../../lib/formatDate'
+import { formatShortDate } from '../../lib/formatDate'
+import { Badge } from '../../components/Badge'
 
 export interface PickableTransaction {
   id: string
@@ -35,36 +37,31 @@ export function TransactionPicker({ items, loading, selectedId = null, onPick, e
     <>
       <SearchInput value={query} onChange={setQuery} aria-label="Search transactions" />
       {loading ? (
-        <Skeleton shape="block" width="100%" height="12rem" />
+        <SkeletonList rows={4} />
       ) : visible.length === 0 ? (
-        <p className="wizard-hint">{emptyText}</p>
+        <EmptyState title="No transactions to pick" description={emptyText} />
       ) : (
-        <ul className="settle-candidates" role="listbox" aria-label="Transactions">
-          {visible.slice(0, 100).map((c) => (
-            <li key={c.id}>
-              <button
-                type="button"
-                role="option"
-                aria-selected={selectedId === c.id}
-                className={`settle-candidate${selectedId === c.id ? ' is-selected' : ''}`}
-                onClick={() => onPick(c)}
-              >
-                <span className="settle-candidate-main">
-                  <span className="settle-candidate-title">
+        <div className="select-table" role="radiogroup" aria-label="Transactions">
+          {visible.slice(0, 100).map((c) => {
+            const checked = selectedId === c.id
+            return (
+              <label key={c.id} className={`select-row${checked ? ' is-selected' : ''}`}>
+                <input type="radio" name="transaction-picker" checked={checked} onChange={() => onPick(c)} />
+                <span className="select-row-date">{formatShortDate(c.date)}</span>
+                <span className="select-row-main">
+                  <span className="select-row-title">
                     {c.description || 'Untitled'}
-                    {c.likely && <span className="likely-chip">Likely match</span>}
+                    {c.likely && <Badge variant="accent">Likely match</Badge>}
                   </span>
-                  <span className="settle-candidate-sub">
-                    {formatDate(c.date)}
-                    {c.accountName && ` · ${c.accountName}`}
-                    {c.available !== c.amount && ` · ${formatCurrency(Math.abs(c.available), c.currencyCode)} left`}
+                  <span className="select-row-meta">
+                    {[c.accountName, c.available !== c.amount ? `${formatCurrency(Math.abs(c.available), c.currencyCode)} left` : null].filter(Boolean).join(' · ')}
                   </span>
                 </span>
-                <span className="mono">{formatCurrency(c.amount, c.currencyCode)}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
+                <span className={`mono select-row-amount${c.amount > 0 ? ' is-income' : ''}`}>{formatCurrency(c.amount, c.currencyCode)}</span>
+              </label>
+            )
+          })}
+        </div>
       )}
     </>
   )

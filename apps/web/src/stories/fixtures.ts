@@ -1,5 +1,5 @@
 /** Deterministic sample data for stories (shapes from shared-types). */
-import type { Account, AccountSummary, Category, CategoryIconKey, DisplayRow } from 'shared-types'
+import type { Account, AccountSummary, Category, CategoryIconKey, Contact, DisplayRow, PeopleSummary, PersonDetail, PersonShareItem, PersonSummary, SettleUpCandidate, SplitGroup } from 'shared-types'
 
 const NOW = '2026-11-28T12:00:00.000Z'
 const USER = '00000000-0000-4000-8000-000000000001'
@@ -88,4 +88,59 @@ export const rows: DisplayRow[] = [
   row(5, '2026-11-02', 'Rent — 123 Main St', -1800, 3),
   row(6, '2026-11-01', 'Salary — Acme Corp', 5200, 5),
   row(7, '2026-11-24', 'Dinner split with Sam', -18.4, 1, 0, { kind: 'reconciliation_net', reconciliationGroupId: id(400) }),
+]
+
+// ── People ────────────────────────────────────────────────────────────────
+
+function contact(n: number, displayName: string): Contact {
+  return { id: id(500 + n), displayName, createdAt: NOW }
+}
+
+export const contacts: Contact[] = [contact(1, 'Sam Lee'), contact(2, 'Priya Patel'), contact(3, 'Alex Martin')]
+const [sam, priya] = contacts
+
+/** A dinner Sam and Priya shared ($90: $30 each); Sam paid back by e-transfer, Priya still owes. */
+export const dinner = row(11, '2026-11-22', 'Dinner at Lucia', -90, 1, 1, {
+  people: { role: 'split', names: [sam.displayName, priya.displayName], contactIds: [sam.id, priya.id], outstanding: 30, splitTransactionIds: [id(311)] },
+})
+/** Sam's e-transfer, which paid for the dinner and the concert tickets. */
+export const samPayment = row(12, '2026-11-25', 'E-transfer from Sam Lee', 75, null, 0, {
+  people: { role: 'payment', names: [sam.displayName], contactIds: [sam.id], outstanding: 0, splitTransactionIds: [id(311), id(313)] },
+})
+export const tickets = row(13, '2026-11-18', 'Concert tickets', -90, null, 1, {
+  people: { role: 'split', names: [sam.displayName], contactIds: [sam.id], outstanding: 0, splitTransactionIds: [id(313)] },
+})
+export const groceries = row(14, '2026-11-25', 'Costco run', -64, 0, 0, {
+  people: { role: 'split', names: [sam.displayName], contactIds: [sam.id], outstanding: 32, splitTransactionIds: [id(314)] },
+})
+
+function shareItem(n: number, r: typeof dinner, amount: number, payment: PersonShareItem['payment']): PersonShareItem {
+  return { shareId: id(600 + n), transactionId: r.sourceTransactionIds[0], date: r.date, description: r.description, currencyCode: 'USD', amount, payment, outstanding: payment ? 0 : amount }
+}
+
+const samPaid = { transactionId: samPayment.sourceTransactionIds[0], date: samPayment.date, description: samPayment.description, transactionAmount: 75, accountId: accounts[0].id }
+
+export const samSummary: PersonSummary = { contact: sam, homeCurrencyCode: 'USD', net: 32, balances: [{ currencyCode: 'USD', amount: 32 }] }
+export const priyaSummary: PersonSummary = { contact: priya, homeCurrencyCode: 'USD', net: 30, balances: [{ currencyCode: 'USD', amount: 30 }] }
+
+export const samDetail: PersonDetail = {
+  summary: samSummary,
+  shares: [shareItem(1, groceries, 32, null), shareItem(2, dinner, 30, samPaid), shareItem(3, tickets, 45, samPaid)],
+  transactions: [samPayment, groceries, dinner, tickets],
+}
+
+export const peopleSummary: PeopleSummary = { homeCurrencyCode: 'USD', people: [samSummary, priyaSummary] }
+
+export const dinnerSplit: SplitGroup = {
+  transaction: { id: id(311), date: dinner.date, description: dinner.description, amount: -90, currencyCode: 'USD', accountId: accounts[1].id, categoryId: categories[1].id },
+  myShare: -30,
+  shares: [
+    { shareId: id(602), contactId: sam.id, contactName: sam.displayName, amount: 30, payment: samPaid, outstanding: 0 },
+    { shareId: id(604), contactId: priya.id, contactName: priya.displayName, amount: 30, payment: null, outstanding: 30 },
+  ],
+}
+
+export const paymentCandidates: SettleUpCandidate[] = [
+  { id: id(320), date: '2026-11-27', description: 'E-transfer from Priya Patel', amount: 30, available: 30, currencyCode: 'USD', accountId: accounts[0].id, accountName: accounts[0].name },
+  { id: id(321), date: '2026-11-15', description: 'Cash deposit', amount: 100, available: 40, currencyCode: 'USD', accountId: accounts[0].id, accountName: accounts[0].name },
 ]

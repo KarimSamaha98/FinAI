@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Alert } from '../../components/Alert'
 import { Skeleton } from '../../components/Skeleton'
 import { formatCurrency } from '../../lib/formatCurrency'
-import { formatDate } from '../../lib/formatDate'
+import { formatShortDate } from '../../lib/formatDate'
 import { usePerson } from '../../hooks/usePeople'
 import { autoPick, payableShares } from './allocation'
 
@@ -48,24 +48,26 @@ export function SharePicker({ contactId, name, available, currencyCode, onChange
   const left = room - used
   return (
     <>
-      <ul className="allocation-rows">
-        {shares.map((s) => (
-          <li key={s.shareId} className="allocation-row">
-            <label className="allocation-row-pick">
+      <div className="select-table" role="group" aria-label={`${name}’s pending shares`}>
+        {shares.map((s) => {
+          const checked = selected.includes(s.shareId)
+          return (
+            <label key={s.shareId} className={`select-row${checked ? ' is-selected' : ''}`}>
               <input
                 type="checkbox"
-                checked={selected.includes(s.shareId)}
+                checked={checked}
                 onChange={(e) => setPicked(e.target.checked ? [...selected, s.shareId] : selected.filter((id) => id !== s.shareId))}
               />
-              <span className="allocation-row-main">
-                <span className="allocation-row-title">{s.description}</span>
-                <span className="allocation-row-sub">{formatDate(s.date)}</span>
+              <span className="select-row-date">{formatShortDate(s.date)}</span>
+              <span className="select-row-main">
+                <span className="select-row-title">{s.description}</span>
+                <span className="select-row-meta">{name}’s share</span>
               </span>
+              <span className="mono select-row-amount">{formatCurrency(Math.abs(s.amount), s.currencyCode)}</span>
             </label>
-            <span className="mono">{formatCurrency(Math.abs(s.amount), s.currencyCode)}</span>
-          </li>
-        ))}
-      </ul>
+          )
+        })}
+      </div>
       {problem ? (
         <Alert variant="error">{problem}</Alert>
       ) : left > 0 ? (

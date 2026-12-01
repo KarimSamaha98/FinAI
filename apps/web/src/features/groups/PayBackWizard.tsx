@@ -3,7 +3,7 @@ import { WizardModal } from '../../components/WizardModal'
 import { WizardStep } from '../../components/WizardFooter'
 import { Alert } from '../../components/Alert'
 import { EmptyState } from '../../components/EmptyState'
-import { Skeleton } from '../../components/Skeleton'
+import { SkeletonList } from '../../components/Skeleton'
 import { PeopleIcon } from '../../components/icons'
 import { formatCurrency } from '../../lib/formatCurrency'
 import { apiErrorMessage, peopleApi, usePeople } from '../../hooks/usePeople'
@@ -61,6 +61,7 @@ export function PayBackWizard({ transaction, onClose }: PayBackWizardProps) {
       subtitle={`${transaction.description || 'Untitled'} · ${formatCurrency(transaction.amount, transaction.currencyCode)}`}
       steps={[{ key: 'payback', label: 'Pay back' }]}
       currentStep="payback"
+      size="sm"
       dirty={shareIds !== null}
       onClose={onClose}
     >
@@ -69,7 +70,7 @@ export function PayBackWizard({ transaction, onClose }: PayBackWizardProps) {
         footer={{ primary: { label: 'Save', disabled: !contactId || !shareIds, loading: saving } }}
       >
         {loading ? (
-          <Skeleton shape="block" width="100%" height="10rem" />
+          <SkeletonList rows={3} />
         ) : owing.length === 0 ? (
           <EmptyState
             icon={<PeopleIcon />}
@@ -80,31 +81,31 @@ export function PayBackWizard({ transaction, onClose }: PayBackWizardProps) {
           <>
             <section className="wizard-question">
               <h2>Who paid you back?</h2>
-              <ul className="split-rows" role="listbox" aria-label="People">
+              <div className="option-list" role="radiogroup" aria-label="Who paid you back">
                 {owing.map((p) => {
                   const owed = p.balances.find((b) => b.currencyCode === transaction.currencyCode)?.amount ?? 0
+                  const checked = contactId === p.contact.id
                   return (
-                    <li key={p.contact.id}>
-                      <button
-                        type="button"
-                        role="option"
-                        aria-selected={contactId === p.contact.id}
-                        className={`settle-candidate${contactId === p.contact.id ? ' is-selected' : ''}`}
-                        onClick={() => {
-                          setChosen(p.contact.id)
-                          setShareIds(null)
-                        }}
-                      >
-                        <PersonInitials name={p.contact.displayName} />
-                        <span className="settle-candidate-main">
-                          <span className="settle-candidate-title">{p.contact.displayName}</span>
-                          <span className="settle-candidate-sub">Owes you {formatCurrency(owed, transaction.currencyCode)}</span>
-                        </span>
-                      </button>
-                    </li>
+                    <button
+                      key={p.contact.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={checked}
+                      className={`option-card option-card--person${checked ? ' is-selected' : ''}`}
+                      onClick={() => {
+                        setChosen(p.contact.id)
+                        setShareIds(null)
+                      }}
+                    >
+                      <PersonInitials name={p.contact.displayName} />
+                      <span className="option-card-text">
+                        <span className="option-card-title">{p.contact.displayName}</span>
+                        <span className="option-card-detail">Owes you {formatCurrency(owed, transaction.currencyCode)}</span>
+                      </span>
+                    </button>
                   )
                 })}
-              </ul>
+              </div>
             </section>
             {contactId && (
               <section className="wizard-question">

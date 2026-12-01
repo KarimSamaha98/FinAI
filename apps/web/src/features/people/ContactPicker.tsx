@@ -72,7 +72,7 @@ export function ContactPicker({ selectedIds, onChange, multiple = false, exclude
         {trimmed && !exactMatch && (
           <li>
             <button type="button" className="contact-picker-row is-add" onClick={() => void add()} disabled={adding}>
-              <span className="person-initials is-add" aria-hidden="true">+</span>
+              <span className="avatar avatar-fallback person-initials" aria-hidden="true">+</span>
               <span className="contact-picker-name">{adding ? 'Adding…' : `Add “${trimmed}”`}</span>
             </button>
           </li>

@@ -259,17 +259,17 @@ function NewStep({
     >
       <section className="wizard-question">
         <h2>{theyOwe ? `Where did ${name}’s money go?` : `Which account did you pay from?`}</h2>
-        <div className="wizard-fields">
+        <div className="form-stack">
           <label>
             Account
             <AccountSelect accounts={open} value={accountId} onChange={setAccountId} required />
           </label>
-          <div className="wizard-field-row">
-            <label className="wizard-inline-field">
+          <div className="field-row">
+            <label>
               Amount{account ? ` (${account.currencyCode})` : ''}
               <input type="text" inputMode="decimal" value={amountValue} placeholder="0.00" onChange={(e) => setAmount(e.target.value)} />
             </label>
-            <label className="wizard-inline-field">
+            <label>
               Date
               <FieldDatePicker value={date} onChange={setDate} max={todayISO()} />
             </label>

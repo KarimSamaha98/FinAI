@@ -3,7 +3,7 @@ import type { Account, Category, Group, Transaction } from 'shared-types'
 import { Modal } from '../../components/Modal'
 import { SearchInput } from '../../components/SearchInput'
 import { EmptyState } from '../../components/EmptyState'
-import { formatDate } from '../../lib/formatDate'
+import { formatDate, formatShortDate } from '../../lib/formatDate'
 import { Button } from '../../components/Button'
 import { Alert } from '../../components/Alert'
 import { FieldSelect } from '../../components/FieldSelect'
@@ -179,9 +179,4 @@ export function ReconcilePicker({
       </div>
     </Modal>
   )
-}
-
-function formatShortDate(iso: string): string {
-  const [year, month, day] = iso.split('-').map(Number)
-  return new Date(year, month - 1, day).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
 }

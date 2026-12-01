@@ -1751,7 +1751,6 @@ dialog::backdrop {
   border-top: 1px solid var(--separator);
 }
 
-
 /* Narrow lists: the badge drops under the description, the meta wraps less. */
 @container (max-width: 520px) {
   .txn-row {
@@ -2762,7 +2761,6 @@ dialog::backdrop {
   outline-offset: 2px;
 }
 
-
 /* Clickable charts: axis labels and the bars themselves are drawn above the
    hit targets, so let clicks through them — a bar click selects its column. */
 .recharts-wrapper:has(.chart-hit-targets) text,
@@ -2870,7 +2868,6 @@ dialog::backdrop {
   color: var(--text-muted);
   margin: 0 0 var(--space-3) 0;
 }
-
 
 /* Split panel card: the chart defines the row height; when split, a rounded
    inset panel is absolutely positioned over the right third and scrolls
@@ -3494,7 +3491,6 @@ dialog::backdrop {
   font: var(--type-subhead);
 }
 
-
 /* A sheet's button row: trailing-aligned, primary last (nearest the thumb
    and the reading end). Wraps on narrow sheets. */
 .sheet-actions {
@@ -3752,7 +3748,6 @@ dialog::backdrop {
   font-weight: 600;
 }
 
-
 /* Settings rows: label + description on the left, a control on the right. */
 .setting-rows {
   display: flex;
@@ -4002,6 +3997,45 @@ dialog::backdrop {
   font-weight: 600;
 }
 
+/* A share still owed in a shared transaction: a line that hasn't happened yet. */
+.select-row.is-pending .select-row-date,
+.select-row.is-pending .select-row-amount {
+  color: var(--text-muted);
+}
+
+.select-row.is-pending .select-row-title {
+  font-style: italic;
+}
+
+/* A titled section inside a dialog (Shared transaction: Who paid, How it's split). */
+.sheet-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.sheet-section-title {
+  margin: 0;
+  font: var(--type-subhead);
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+/* An option card for a person: their initials, then the title and detail. */
+.option-card.option-card--person {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--space-3);
+}
+
+.option-card-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
 .link-anchor {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -4165,12 +4199,6 @@ dialog::backdrop {
    Introduction (bordered surfaces, overlay border + shadow, tokens only).
    ═══════════════════════════════════════════════════════════════════════════ */
 
-/* Smaller dots, centred on the line, so a big total doesn't turn into a row of discs. */
-.private-dots {
-  font-size: 0.75em;
-  letter-spacing: 0.1em;
-  line-height: 1;
-}
 
 /* A balance with its eye beside it (account card on Transactions). */
 .balance-line {
@@ -4182,7 +4210,7 @@ dialog::backdrop {
 /* A filter chip that toggles (e.g. "Flagged"), pressed = on. */
 .dropdown-trigger.filter-toggle[aria-pressed='true'] {
   background: color-mix(in srgb, var(--status-warning) 16%, transparent);
-  color: var(--status-warning);
+  color: var(--status-attention);
 }
 
 .filter-toggle svg {
@@ -4516,34 +4544,15 @@ dialog::backdrop {
    colour): they're neither income nor spending, so the status chip, not the
    amount's colour, says who owes whom. */
 .person-initials {
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   width: 2rem;
   height: 2rem;
-  border-radius: var(--radius-full);
-  background: hsl(var(--person-hue, 152) 45% 42%);
-  color: #ffffff;
   font: var(--type-caption-1);
-  font-weight: 700;
-  letter-spacing: 0.02em;
+  font-weight: 600;
 }
 
 .person-initials.is-lg {
   width: 3.5rem;
   height: 3.5rem;
-  font: var(--type-headline);
-}
-
-.person-initials.is-me {
-  background: var(--accent);
-  font-size: 0.65rem;
-}
-
-.person-initials.is-add {
-  background: var(--tint-soft);
-  color: var(--accent-text);
   font: var(--type-headline);
 }
 
@@ -4615,7 +4624,7 @@ dialog::backdrop {
 }
 
 .people-row + .people-row {
-  box-shadow: inset 0 0.5px 0 var(--separator);
+  border-top: 1px solid var(--separator);
 }
 
 .people-row:hover {
@@ -4700,7 +4709,7 @@ dialog::backdrop {
 }
 
 .people-list li + li {
-  box-shadow: inset 0 0.5px 0 var(--separator);
+  border-top: 1px solid var(--separator);
 }
 
 .people-list-row {
@@ -4839,114 +4848,16 @@ dialog::backdrop {
   font-variant-numeric: tabular-nums;
 }
 
+.person-hero-detail {
+  font: var(--type-footnote);
+  color: var(--text-muted);
+}
+
 .person-hero-actions {
   grid-column: 1 / -1;
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
-}
-
-.person-list {
-  display: flex;
-  flex-direction: column;
-  padding: var(--space-1);
-}
-
-.person-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-height: var(--hit-min);
-  padding: 0.6rem 0.65rem;
-  border: 0;
-  border-radius: var(--radius-md);
-  background: none;
-  color: var(--text);
-  text-align: left;
-  font: inherit;
-  cursor: pointer;
-  transition: background var(--transition);
-}
-
-.person-row + .person-row {
-  box-shadow: inset 0 0.5px 0 var(--separator);
-}
-
-.person-row:hover {
-  border: 1px solid var(--separator);
-  background: var(--surface);
-}
-
-.person-row:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
-
-.person-row-main {
-  display: flex;
-  flex-direction: column;
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.person-row-title {
-  font: var(--type-body);
-  font-weight: 500;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.person-row-sub {
-  color: var(--text-muted);
-  font: var(--type-footnote);
-}
-
-.person-row-amount {
-  font: var(--type-headline);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.person-row.is-static {
-  cursor: default;
-}
-
-.person-row.is-static:hover {
-  background: none;
-}
-
-/* Still expected: + they owe the user, − the user owes them. Settled ones are muted. */
-.person-row-amount.is-owed {
-  color: var(--accent-text);
-}
-
-.person-row-amount.is-owe {
-  color: var(--outflow);
-}
-
-.person-row-amount.is-settled {
-  color: var(--text-muted);
-}
-
-/* A person's ledger ends on the balance: the lines above add up to it (0 when settled up). */
-.person-row--total {
-  border-top: 1px solid var(--separator);
-  border-radius: 0;
-  cursor: default;
-}
-
-.person-row--total .person-row-title {
-  font-weight: 600;
-}
-
-/* Split rows: person · their value · their share */
-.split-rows {
-  display: flex;
-  flex-direction: column;
-  margin: 0;
-  padding: 0;
-  list-style: none;
 }
 
 .split-row-input {
@@ -5021,7 +4932,7 @@ dialog::backdrop {
 }
 
 .group-item + .group-item {
-  box-shadow: inset 0 0.5px 0 var(--separator);
+  border-top: 1px solid var(--separator);
 }
 
 .group-item-main {
@@ -5053,7 +4964,7 @@ dialog::backdrop {
 .group-item.is-pending {
   margin-top: var(--space-1);
   padding: 0.5rem 0.7rem;
-  border: 1.5px dashed var(--label-tertiary);
+  border: 1px dashed var(--stroke-control-hover);
   border-radius: var(--radius-md);
 }
 
@@ -5092,27 +5003,12 @@ dialog::backdrop {
   gap: var(--space-4);
 }
 
-.group-sheet-section {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-
-.group-sheet-section > h3 {
-  margin: 0;
-  color: var(--text-muted);
-  font: var(--type-footnote);
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-}
-
 .group-sheet-total {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   padding-top: var(--space-3);
-  box-shadow: inset 0 0.5px 0 var(--separator);
+  border-top: 1px solid var(--separator);
   font: var(--type-headline);
 }
 
@@ -5130,115 +5026,6 @@ dialog::backdrop {
 
 .group-sheet-confirm {
   flex: 1 1 100%;
-  color: var(--text-muted);
-  font: var(--type-footnote);
-}
-
-/* Paying someone back: how much of the payment goes to each group */
-.allocation-rows {
-  display: flex;
-  flex-direction: column;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.allocation-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: 0.5rem 0;
-}
-
-.allocation-row + .allocation-row {
-  box-shadow: inset 0 0.5px 0 var(--separator);
-}
-
-.allocation-row-pick {
-  display: flex;
-  flex: 1 1 auto;
-  align-items: center;
-  gap: var(--space-3);
-  min-width: 0;
-  cursor: pointer;
-}
-
-.allocation-row-main {
-  display: flex;
-  flex-direction: column;
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.allocation-row-title {
-  font-weight: 500;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.allocation-row-sub {
-  color: var(--text-muted);
-  font: var(--type-footnote);
-}
-
-/* Settle up: pick the transaction that paid */
-.settle-candidates {
-  display: flex;
-  flex-direction: column;
-  max-height: 22rem;
-  margin: 0;
-  padding: 0;
-  overflow-y: auto;
-  list-style: none;
-}
-
-.settle-candidate {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  width: 100%;
-  min-height: var(--hit-min);
-  padding: 0.5rem 0.6rem;
-  border: 0;
-  border-radius: var(--radius-md);
-  background: none;
-  color: var(--text);
-  font: var(--type-body);
-  text-align: left;
-  cursor: pointer;
-}
-
-.settle-candidate:hover {
-  border: 1px solid var(--separator);
-  background: var(--surface);
-}
-
-.settle-candidate.is-selected {
-  background: var(--tint-soft);
-  box-shadow: inset 0 0 0 1.5px var(--accent);
-}
-
-.settle-candidate:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
-
-.settle-candidate-main {
-  display: flex;
-  flex-direction: column;
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.settle-candidate-title {
-  font-weight: 500;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.settle-candidate-sub {
   color: var(--text-muted);
   font: var(--type-footnote);
 }
@@ -5309,7 +5096,7 @@ dialog::backdrop {
   border-radius: var(--radius-full);
   box-shadow: inset 0 0 0 1.5px var(--separator-opaque);
   color: var(--on-tint);
-  font-size: 0.75rem;
+  font: var(--type-caption-1);
   font-weight: 700;
 }
 
@@ -5331,20 +5118,6 @@ dialog::backdrop {
   gap: 0.35rem;
   color: var(--text-muted);
   font: var(--type-footnote);
-  white-space: nowrap;
-}
-
-/* ── Transfers ─────────────────────────────────────────────────────────── */
-.likely-chip {
-  display: inline-block;
-  margin-left: var(--space-2);
-  padding: 0.05rem 0.4rem;
-  border-radius: var(--radius-sm);
-  background: var(--tint-soft);
-  color: var(--accent);
-  font-size: 0.72rem;
-  font-weight: 600;
-  vertical-align: 0.1em;
   white-space: nowrap;
 }
 
@@ -5375,23 +5148,23 @@ dialog::backdrop {
 }
 
 .transfer-side-sub {
-  color: var(--label-secondary);
-  font-size: 0.82rem;
+  color: var(--text-muted);
+  font: var(--type-footnote);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .transfer-arrow {
-  color: var(--label-secondary);
-  font-size: 1.2rem;
+  color: var(--text-muted);
+  font: var(--type-title-3);
 }
 
 .transfer-note {
   grid-column: 1 / -1;
   margin: 0;
-  color: var(--label-secondary);
-  font-size: 0.85rem;
+  color: var(--text-muted);
+  font: var(--type-footnote);
 }
 
 .transfer-change {
@@ -5433,7 +5206,7 @@ dialog::backdrop {
 }
 
 .person-card.is-expected {
-  border: 1.5px dashed var(--label-tertiary);
+  border: 1px dashed var(--stroke-control-hover);
   background: transparent;
 }
 
@@ -5544,46 +5317,16 @@ dialog::backdrop {
   line-height: 1;
 }
 
-/* Round eye button (e.g. beside Total Net Worth). */
-.privacy-toggle {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: var(--fill-tertiary);
-  color: var(--text-muted);
-  cursor: pointer;
-  transition: background var(--transition), color var(--transition);
-}
-
-.privacy-toggle:hover {
-  background: var(--fill-secondary);
-  color: var(--text);
-}
-
+/* The eye beside a balance (an IconButton): accent while balances are hidden. */
 .privacy-toggle[aria-pressed='true'] {
   color: var(--accent-text);
-}
-
-.privacy-toggle:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-.privacy-toggle svg {
-  width: 16px;
-  height: 16px;
 }
 
 /* Flagged ("needs attention"): a small flag before the description. */
 .txn-flag {
   flex: 0 0 auto;
   display: inline-flex;
-  color: var(--status-warning);
+  color: var(--status-attention);
 }
 
 .txn-flag svg {

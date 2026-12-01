@@ -32,7 +32,7 @@ export function PersonCard({ name, isMe = false, status, amount, currencyCode, e
     <li className={`person-card${expected ? ' is-expected' : ''}`}>
       <div className="person-card-head">
         {isMe ? (
-          <span className="person-initials is-me" aria-hidden="true">
+          <span className="avatar avatar-fallback person-initials" aria-hidden="true">
             You
           </span>
         ) : (

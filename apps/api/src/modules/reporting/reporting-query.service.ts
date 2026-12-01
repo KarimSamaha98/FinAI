@@ -60,6 +60,8 @@ export interface ListTransactionsFilter {
   dateRange?: DateRangeFilter
   categoryIds?: string[]
   accountIds?: string[]
+  /** Only these transactions (a person's page). */
+  transactionIds?: string[]
   /** Only transactions with no category yet. Honoured by TransactionsService.list only. */
   uncategorizedOnly?: boolean
   /**
@@ -110,6 +112,7 @@ export class ReportingQueryService {
       if (filter.dateRange?.to) conditions.push(lte(transactions.date, filter.dateRange.to))
       if (filter.categoryIds?.length) conditions.push(inArray(transactions.categoryId, filter.categoryIds))
       if (filter.accountIds?.length) conditions.push(inArray(transactions.accountId, filter.accountIds))
+      if (filter.transactionIds) conditions.push(inArray(transactions.id, filter.transactionIds.length ? filter.transactionIds : ['00000000-0000-0000-0000-000000000000']))
 
       const windowRows = await tx
         .select()

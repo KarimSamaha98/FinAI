@@ -24,6 +24,7 @@ import { accounts, contacts, monthSplits, transactionGroupMembers, transactionSh
 import { loadHomeCurrency } from '../../common/profile.js'
 import { mapPostgresError } from '../../common/postgres-error.js'
 import { ExchangeRatesService } from '../exchange-rates/exchange-rates.service.js'
+import { ReportingQueryService } from '../reporting/reporting-query.service.js'
 import { roundMoney, type TransactionConversion } from '../exchange-rates/conversion.js'
 import {
   balancesOf,
@@ -61,6 +62,7 @@ export class PeopleService {
   constructor(
     @Inject(DB) private readonly db: Db,
     @Inject(ExchangeRatesService) private readonly exchangeRates: ExchangeRatesService,
+    @Inject(ReportingQueryService) private readonly reporting: ReportingQueryService,
   ) {}
 
   // ── Contacts ─────────────────────────────────────────────────────────────
@@ -128,14 +130,21 @@ export class PeopleService {
     })
   }
 
-  /** One person: their balance, and every share they have, newest first. */
+  /**
+   * One person: their balance, every share they have, and every transaction
+   * with them in full (the expenses shared with them and the payments that
+   * paid them back), newest first.
+   */
   async person(userId: string, contactId: string): Promise<PersonDetail> {
     const homeCurrencyCode = await this.warm(userId)
-    return runInTenantContext(this.db, userId, async (tx) => {
+    const { summary, shares } = await runInTenantContext(this.db, userId, async (tx) => {
       const contact = await this.requireContact(tx, contactId)
       const summary = await this.summarize(contact, await loadPersonEvents(tx, contactId), homeCurrencyCode)
       return { summary, shares: await this.personShares(tx, contactId) }
     })
+    const transactionIds = [...new Set(shares.flatMap((s) => (s.payment ? [s.transactionId, s.payment.transactionId] : [s.transactionId])))]
+    const transactions = await this.reporting.listDisplayRows(userId, { transactionIds }, 'nominal')
+    return { summary, shares, transactions }
   }
 
   private async personShares(tx: Db, contactId: string): Promise<PersonShareItem[]> {

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { CurrencyCodeSchema } from "./currency.js";
+import { DisplayRowSchema } from "./transaction.js";
 
 /**
  * People: sharing transactions with people, and the balance with each.
@@ -150,6 +151,11 @@ export const PersonDetailSchema = z.object({
   summary: PersonSummarySchema,
   /** Newest first. */
   shares: z.array(PersonShareItemSchema),
+  /**
+   * Every transaction with them, in full and newest first: each expense
+   * shared with them and each payment that paid back their shares.
+   */
+  transactions: z.array(DisplayRowSchema),
 });
 export type PersonDetail = z.infer<typeof PersonDetailSchema>;
 

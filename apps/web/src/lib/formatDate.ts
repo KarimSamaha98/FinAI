@@ -9,3 +9,9 @@ export function formatDate(dateISO: string): string {
 export function formatMonthYear(dateISO: string): string {
   return format(parseISO(dateISO), 'MMM yyyy')
 }
+
+/** "Nov 26": a date in a dense list, where the year is implied. */
+export function formatShortDate(dateISO: string): string {
+  const [year, month, day] = dateISO.split('-').map(Number)
+  return new Date(year, month - 1, day).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+}

@@ -4,6 +4,7 @@ import { WizardModal, type WizardStepDef } from '../../components/WizardModal'
 import { WizardStep } from '../../components/WizardFooter'
 import { Alert } from '../../components/Alert'
 import { SegmentedControl } from '../../components/SegmentedControl'
+import { IconButton } from '../../components/IconButton'
 import { Button } from '../../components/Button'
 import { Skeleton } from '../../components/Skeleton'
 import { CloseIcon } from '../../components/icons'
@@ -308,14 +309,13 @@ function SplitFlow({ main, split, payFor, onClose }: SplitFlowProps) {
                         <span>
                           Paid · {p.payment.description || 'Untitled'} · {formatDate(p.payment.date)}
                         </span>
-                        <button
-                          type="button"
-                          className="icon-button icon-button--small"
-                          aria-label={`Remove ${p.payment.description || 'Untitled'} from ${name}`}
+                        <IconButton
+                          variant="plain"
+                          size="small"
+                          label={`Remove ${p.payment.description || 'Untitled'} from ${name}`}
+                          icon={<CloseIcon />}
                           onClick={() => setPayment(p.contactId, null)}
-                        >
-                          <CloseIcon />
-                        </button>
+                        />
                       </li>
                     )}
                   </PersonCard>
