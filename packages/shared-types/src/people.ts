@@ -24,9 +24,25 @@ export type SplitMode = z.infer<typeof SplitModeSchema>;
 
 // ── Contacts ───────────────────────────────────────────────────────────────
 
+/**
+ * A person can be another Frugal user (a linked contact). Links are
+ * two-sided: linking someone gives them a contact for you, linked back, and
+ * over an active link you both see the same balance, mirrored (see
+ * docs/linked-people.md).
+ */
+export const ContactLinkSchema = z.object({
+  /** Both sides point at each other: their shares with you count here. */
+  active: z.boolean(),
+  /** Their name on Frugal (their profile's display name). */
+  frugalName: z.string(),
+});
+export type ContactLink = z.infer<typeof ContactLinkSchema>;
+
 export const ContactSchema = z.object({
   id: z.string().uuid(),
   displayName: z.string(),
+  /** null: just a name. */
+  link: ContactLinkSchema.nullable(),
   createdAt: z.string().datetime(),
 });
 export type Contact = z.infer<typeof ContactSchema>;
@@ -38,6 +54,17 @@ export type CreateContactInput = z.infer<typeof CreateContactInputSchema>;
 
 export const UpdateContactInputSchema = CreateContactInputSchema;
 export type UpdateContactInput = z.infer<typeof UpdateContactInputSchema>;
+
+/**
+ * Add a Frugal user as a person (POST /contacts/link), or link an existing
+ * person to one (POST /contacts/:id/link): by their exact sign-in email.
+ * displayName is optional when adding (defaults to their Frugal name).
+ */
+export const LinkContactInputSchema = z.object({
+  email: z.string().trim().email().max(320),
+  displayName: z.string().trim().min(1).max(80).optional(),
+});
+export type LinkContactInput = z.infer<typeof LinkContactInputSchema>;
 
 // ── Shares and payments ────────────────────────────────────────────────────
 
@@ -121,13 +148,36 @@ export const PersonShareItemSchema = z.object({
   currencyCode: CurrencyCodeSchema,
   /** Signed like a balance (+ they owe the user, − they paid the user back). */
   amount: z.number(),
+  /** A linked person recorded the same payment on their side; it's counted once. */
+  matched: z.boolean(),
 });
 export type PersonShareItem = z.infer<typeof PersonShareItemSchema>;
+
+/**
+ * A share a linked person made with the user, from their side: their
+ * transaction (only its date, description, currency and total), and the
+ * share signed like the user's balance with them.
+ */
+export const LinkedShareItemSchema = z.object({
+  shareId: z.string().uuid(),
+  date: z.string().date(),
+  description: z.string(),
+  currencyCode: CurrencyCodeSchema,
+  /** Their transaction's amount, signed from their side (− they paid out, + they received). */
+  transactionAmount: z.number(),
+  /** Signed like the user's balance: − the user owes them for it, + they owe the user (the user paid them). */
+  amount: z.number(),
+  /** false: it's the same payment as one of the user's own shares, which already counts it. */
+  counted: z.boolean(),
+});
+export type LinkedShareItem = z.infer<typeof LinkedShareItemSchema>;
 
 export const PersonDetailSchema = z.object({
   summary: PersonSummarySchema,
   /** Newest first. */
   shares: z.array(PersonShareItemSchema),
+  /** A linked person's shares with the user (from their side), newest first; empty when not linked. */
+  linkedShares: z.array(LinkedShareItemSchema),
   /**
    * Every transaction with them, in full and newest first: each expense
    * shared with them and each time they paid the user back.
