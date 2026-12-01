@@ -195,6 +195,8 @@ export const contacts = pgTable('contacts', {
   id: uuid('id').primaryKey().defaultRandom(),
   userId: uuid('user_id').notNull(),
   displayName: text('display_name').notNull(),
+  // The Frugal user this person is (see *_linked_people.sql); null = just a name.
+  linkedUserId: uuid('linked_user_id'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 })
 
@@ -212,5 +214,7 @@ export const transactionShares = pgTable('transaction_shares', {
     .notNull()
     .references(() => contacts.id),
   amount: numeric('amount', { precision: 14, scale: 2 }).notNull(),
+  // A linked user's equal-and-opposite share recording the same payment (counted once).
+  counterpartShareId: uuid('counterpart_share_id'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 })
