@@ -4463,8 +4463,10 @@ dialog::backdrop {
 
 /* While the discard prompt is up, the rest of the wizard is inert and dimmed:
    the only way on is to answer it. */
+/* The steps line up with the title and body: the same side padding. */
 .wizard-modal-stepper {
   flex: 0 0 auto;
+  padding: var(--space-3) var(--wizard-pad) 0;
 }
 
 .wizard-modal.is-prompting .wizard-modal-header,
@@ -5037,7 +5039,7 @@ dialog::backdrop {
   width: 100%;
   min-height: var(--hit-min);
   padding: 0.4rem 0.5rem;
-  border: 0;
+  border: 1px solid transparent;
   border-radius: var(--radius-md);
   background: none;
   color: var(--text);
@@ -5046,10 +5048,13 @@ dialog::backdrop {
   cursor: pointer;
 }
 
-.contact-picker-row:hover,
+/* Same feedback as select rows: a fill on hover, an accent tint when picked (no border jump). */
+.contact-picker-row:hover {
+  background: var(--fill-quaternary);
+}
+
 .contact-picker-row.is-selected {
-  border: 1px solid var(--separator);
-  background: var(--surface);
+  background: color-mix(in srgb, var(--accent) 5%, var(--surface));
 }
 
 .contact-picker-row.is-add {
