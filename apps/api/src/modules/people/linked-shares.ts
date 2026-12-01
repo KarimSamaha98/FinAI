@@ -112,7 +112,8 @@ export function findCounterpart(share: OwnLinkedShare, own: OwnLinkedShare[], in
   const pairs = matchedPairs([...others, { ...share, counterpartShareId: null }], incoming)
   // Already matched from their side: nothing to write on ours.
   if (pairs.has(share.id)) return null
-  const taken = new Set(pairs.values())
+  // Already in a pair, or pointed at by another of the user's shares (one pointer per share).
+  const taken = new Set([...pairs.values(), ...others.flatMap((o) => (o.counterpartShareId ? [o.counterpartShareId] : []))])
   const candidates = incoming
     .filter((i) => !taken.has(i.shareId) && (!i.counterpartShareId || i.counterpartShareId === share.id) && canPair(share, i) && dayDiff(share.date, i.date) <= MATCH_WINDOW_DAYS)
     .sort((a, b) => dayDiff(share.date, a.date) - dayDiff(share.date, b.date) || a.shareId.localeCompare(b.shareId))

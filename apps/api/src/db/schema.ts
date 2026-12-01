@@ -197,6 +197,8 @@ export const contacts = pgTable('contacts', {
   displayName: text('display_name').notNull(),
   // The Frugal user this person is (see *_linked_people.sql); null = just a name.
   linkedUserId: uuid('linked_user_id'),
+  // Who it was linked to before an unlink (linking again reconnects this contact).
+  unlinkedUserId: uuid('unlinked_user_id'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 })
 

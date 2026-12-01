@@ -15,7 +15,7 @@ import { ExchangeRatesService } from '../exchange-rates/exchange-rates.service.j
 import { roundMoney } from '../exchange-rates/conversion.js'
 import { FxUnavailableError } from '../exchange-rates/fx-unavailable.error.js'
 import { buildBuckets, resolveGranularity } from '../reporting/buckets.js'
-import { loadPeopleBalances } from '../people/people-store.js'
+import { linkedCurrencyCodes, loadPeopleBalances } from '../people/people-store.js'
 
 type AccountRow = typeof accounts.$inferSelect
 
@@ -365,12 +365,14 @@ export class AccountsService {
   private async warmUserCurrencies(userId: string): Promise<string> {
     const { homeCurrencyCode, currencies } = await runInTenantContext(this.db, userId, async (tx) => {
       const home = await this.homeCurrencyCode(tx, userId)
-      // Balances with people are in their shared transactions' currencies, covered by txRows.
-      const [accountRows, txRows] = await Promise.all([
+      // Balances with people are in their shared transactions' currencies: the
+      // user's own (covered by txRows) and linked users' (linkedCurrencyCodes).
+      const [accountRows, txRows, linkedCodes] = await Promise.all([
         tx.select({ currencyCode: accounts.currencyCode }).from(accounts).where(eq(accounts.isArchived, false)),
         tx.select({ currencyCode: transactions.currencyCode }).from(transactions),
+        linkedCurrencyCodes(tx),
       ])
-      const codes = new Set<string>([home, ...accountRows.map((r) => r.currencyCode), ...txRows.map((r) => r.currencyCode)])
+      const codes = new Set<string>([home, ...accountRows.map((r) => r.currencyCode), ...txRows.map((r) => r.currencyCode), ...linkedCodes])
       return { homeCurrencyCode: home, currencies: [...codes] }
     })
     await this.exchangeRates.warm(currencies)

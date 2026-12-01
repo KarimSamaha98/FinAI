@@ -1,5 +1,5 @@
 import { Body, Controller, Delete, Get, Inject, Param, Patch, Post, Put, UseGuards } from '@nestjs/common'
-import { CreateContactInputSchema, SaveSplitInputSchema, SettleUpInputSchema, UpdateContactInputSchema } from 'shared-types'
+import { CreateContactInputSchema, LinkContactInputSchema, SaveSplitInputSchema, SettleUpInputSchema, UpdateContactInputSchema } from 'shared-types'
 import { SupabaseAuthGuard } from '../auth/supabase-auth.guard.js'
 import { CurrentUserId } from '../auth/current-user-id.decorator.js'
 import { PeopleService } from './people.service.js'
@@ -17,6 +17,24 @@ export class ContactsController {
   @Post()
   create(@CurrentUserId() userId: string, @Body() body: unknown) {
     return this.people.createContact(userId, CreateContactInputSchema.parse(body))
+  }
+
+  /** Add another Frugal user (by exact email) as a person; they get you as a person too. */
+  @Post('link')
+  addLinked(@CurrentUserId() userId: string, @Body() body: unknown) {
+    return this.people.addLinkedContact(userId, LinkContactInputSchema.parse(body))
+  }
+
+  /** Link an existing person to a Frugal user (by exact email). */
+  @Post(':id/link')
+  link(@CurrentUserId() userId: string, @Param('id') id: string, @Body() body: unknown) {
+    return this.people.linkContact(userId, id, LinkContactInputSchema.parse(body))
+  }
+
+  /** Unlink (both sides become plain names again). */
+  @Delete(':id/link')
+  unlink(@CurrentUserId() userId: string, @Param('id') id: string) {
+    return this.people.unlinkContact(userId, id)
   }
 
   @Patch(':id')

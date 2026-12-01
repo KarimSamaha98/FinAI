@@ -26,6 +26,12 @@
 alter table contacts
   add column linked_user_id uuid references auth.users (id) on delete set null;
 
+-- Who the contact was linked to before an unlink, so linking the same two
+-- people again reconnects the same contacts (and their history) instead of
+-- creating new ones.
+alter table contacts
+  add column unlinked_user_id uuid references auth.users (id) on delete set null;
+
 alter table contacts
   add constraint contacts_not_linked_to_self check (linked_user_id is null or linked_user_id <> user_id);
 
@@ -69,9 +75,11 @@ create or replace function find_frugal_user(lookup_email text)
 -- ── Give the other user a contact for the caller, linked back ───────────────
 --
 -- Only once the caller has a contact linked to other_user. If the other user
--- already has a contact linked to the caller, nothing happens. The name is
--- the caller's display name, numbered when the other user already has
--- someone by that name (their own text contact is never taken over).
+-- already has a contact linked to the caller, nothing happens; if they have
+-- one that was linked to the caller before an unlink, it's linked again.
+-- Otherwise a new one is created, named after the caller's display name,
+-- numbered when the other user already has someone by that name (their own
+-- text contact is never taken over).
 
 create or replace function link_back(other_user uuid) returns void
   language plpgsql security definer
@@ -92,6 +100,16 @@ create or replace function link_back(other_user uuid) returns void
     if exists (select 1 from contacts where user_id = other_user and linked_user_id = me) then
       return;
     end if;
+    update contacts set linked_user_id = me, unlinked_user_id = null
+    where id = (
+      select id from contacts
+      where user_id = other_user and unlinked_user_id = me and linked_user_id is null
+      order by created_at
+      limit 1
+    );
+    if found then
+      return;
+    end if;
     base_name := coalesce(public.frugal_display_name(me), 'Frugal user');
     candidate := base_name;
     while exists (select 1 from contacts where user_id = other_user and lower(display_name) = lower(candidate)) loop
@@ -108,7 +126,7 @@ create or replace function unlink_other_side(other_user uuid) returns void
   language sql security definer
   set search_path = public, pg_temp
   as $$
-    update contacts set linked_user_id = null
+    update contacts set linked_user_id = null, unlinked_user_id = current_app_user_id()
     where current_app_user_id() is not null
       and user_id = other_user
       and linked_user_id = current_app_user_id()

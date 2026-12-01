@@ -1,11 +1,14 @@
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common'
-import { and, desc, eq, gt, inArray, lt, lte, notInArray } from 'drizzle-orm'
+import { and, desc, eq, gt, inArray, isNull, lt, lte, notInArray, sql } from 'drizzle-orm'
 import { format } from 'date-fns'
 import {
   sharesProblem,
   splitNet,
   type Contact,
+  type ContactLink,
   type CreateContactInput,
+  type LinkContactInput,
+  type LinkedShareItem,
   type PeopleSummary,
   type PersonDetail,
   type PersonShareItem,
@@ -27,7 +30,11 @@ import { ReportingQueryService } from '../reporting/reporting-query.service.js'
 import { roundMoney, type TransactionConversion } from '../exchange-rates/conversion.js'
 import {
   balancesOf,
+  contactLinks,
   contactNames,
+  linkedCurrencyCodes,
+  loadIncomingShares,
+  loadOwnLinkedShares,
   loadPersonEvents,
   loadShares,
   sharedTransactionIds,
@@ -35,6 +42,7 @@ import {
   type PersonEvent,
   type TransactionRow,
 } from './people-store.js'
+import { findCounterpart, matchedPairs } from './linked-shares.js'
 
 type ContactRow = typeof contacts.$inferSelect
 
@@ -51,8 +59,20 @@ function todayISO(): string {
   return format(new Date(), 'yyyy-MM-dd')
 }
 
-function toContact(row: ContactRow): Contact {
-  return { id: row.id, displayName: row.displayName, createdAt: row.createdAt.toISOString() }
+type Links = Map<string, ContactLink>
+
+function toContact(row: ContactRow, links: Links): Contact {
+  return { id: row.id, displayName: row.displayName, link: links.get(row.id) ?? null, createdAt: row.createdAt.toISOString() }
+}
+
+/** Plain link info (without the linked user id, which the API never returns). */
+function publicLinks(links: Map<string, ContactLink & { linkedUserId: string }>): Links {
+  return new Map([...links].map(([id, { active, frugalName }]) => [id, { active, frugalName }]))
+}
+
+interface FrugalUserRow extends Record<string, unknown> {
+  user_id: string
+  display_name: string
 }
 
 @Injectable()
@@ -67,8 +87,8 @@ export class PeopleService {
 
   async listContacts(userId: string): Promise<Contact[]> {
     return runInTenantContext(this.db, userId, async (tx) => {
-      const rows = await tx.select().from(contacts).orderBy(contacts.displayName)
-      return rows.map(toContact)
+      const [rows, links] = await Promise.all([tx.select().from(contacts).orderBy(contacts.displayName), contactLinks(tx)])
+      return rows.map((row) => toContact(row, publicLinks(links)))
     })
   }
 
@@ -76,7 +96,7 @@ export class PeopleService {
     return runInTenantContext(this.db, userId, async (tx) => {
       try {
         const [row] = await tx.insert(contacts).values({ userId, displayName: input.displayName.trim() }).returning()
-        return toContact(row)
+        return toContact(row, new Map())
       } catch (error) {
         this.rethrowDuplicateName(error)
       }
@@ -88,7 +108,7 @@ export class PeopleService {
       try {
         const [row] = await tx.update(contacts).set({ displayName: input.displayName.trim() }).where(eq(contacts.id, id)).returning()
         if (!row) throw new NotFoundException('Person not found')
-        return toContact(row)
+        return toContact(row, publicLinks(await contactLinks(tx)))
       } catch (error) {
         this.rethrowDuplicateName(error)
       }
@@ -99,9 +119,138 @@ export class PeopleService {
     return runInTenantContext(this.db, userId, async (tx) => {
       const [share] = await tx.select({ id: transactionShares.id }).from(transactionShares).where(eq(transactionShares.contactId, id)).limit(1)
       if (share) throw new ConflictException('This person still has a share in a transaction. Take them off it first.')
+      const [linked] = await tx.select({ linkedUserId: contacts.linkedUserId }).from(contacts).where(eq(contacts.id, id))
+      // A link is two-sided: removing the person unlinks their side too.
+      if (linked?.linkedUserId) await tx.execute(sql`select unlink_other_side(${linked.linkedUserId}::uuid)`)
       const [row] = await tx.delete(contacts).where(eq(contacts.id, id)).returning()
       if (!row) throw new NotFoundException('Person not found')
     })
+  }
+
+  // ── Linked people (another Frugal user as a person) ──────────────────────
+
+  /**
+   * Adds a Frugal user (found by exact email) as a person, and gives them a
+   * contact for the user, linked back: from now on both see the same
+   * balance. The name defaults to their Frugal name (numbered if it's taken).
+   */
+  async addLinkedContact(userId: string, input: LinkContactInput): Promise<Contact> {
+    return runInTenantContext(this.db, userId, async (tx) => {
+      const other = await this.findFrugalUser(tx, input.email)
+      await this.requireNotLinkedYet(tx, other.user_id)
+      // Linked before and unlinked since: reconnect that person, with their history.
+      const [previous] = await tx
+        .select()
+        .from(contacts)
+        .where(and(eq(contacts.unlinkedUserId, other.user_id), isNull(contacts.linkedUserId)))
+        .orderBy(contacts.createdAt)
+        .limit(1)
+      if (previous) {
+        const [row] = await tx.update(contacts).set({ linkedUserId: other.user_id, unlinkedUserId: null }).where(eq(contacts.id, previous.id)).returning()
+        await tx.execute(sql`select link_back(${other.user_id}::uuid)`)
+        await this.rematchContact(tx, previous.id)
+        return toContact(row, publicLinks(await contactLinks(tx)))
+      }
+      const displayName = input.displayName?.trim() || (await this.freeName(tx, other.display_name))
+      try {
+        const [row] = await tx.insert(contacts).values({ userId, displayName, linkedUserId: other.user_id }).returning()
+        await tx.execute(sql`select link_back(${other.user_id}::uuid)`)
+        return toContact(row, publicLinks(await contactLinks(tx)))
+      } catch (error) {
+        this.rethrowDuplicateName(error)
+      }
+    })
+  }
+
+  /**
+   * Links an existing person to a Frugal user. Their history with the user
+   * becomes part of the shared balance (they'll see it). If the user already
+   * had an empty contact for that Frugal user (e.g. created when they linked
+   * the user first), it's replaced by this one.
+   */
+  async linkContact(userId: string, contactId: string, input: LinkContactInput): Promise<Contact> {
+    return runInTenantContext(this.db, userId, async (tx) => {
+      const contact = await this.requireContact(tx, contactId)
+      if (contact.linkedUserId) throw new ConflictException('This person is already linked to a Frugal account. Unlink them first.')
+      const other = await this.findFrugalUser(tx, input.email)
+      const [existing] = await tx.select().from(contacts).where(eq(contacts.linkedUserId, other.user_id))
+      if (existing) {
+        const [share] = await tx.select({ id: transactionShares.id }).from(transactionShares).where(eq(transactionShares.contactId, existing.id)).limit(1)
+        if (share) throw new ConflictException(`${existing.displayName} is already this Frugal user and has shared transactions. Use them instead.`)
+        await tx.delete(contacts).where(eq(contacts.id, existing.id))
+      }
+      const [row] = await tx.update(contacts).set({ linkedUserId: other.user_id, unlinkedUserId: null }).where(eq(contacts.id, contactId)).returning()
+      await tx.execute(sql`select link_back(${other.user_id}::uuid)`)
+      await this.rematchContact(tx, contactId)
+      return toContact(row, publicLinks(await contactLinks(tx)))
+    })
+  }
+
+  /**
+   * Unlinks a person: on both sides they become a plain name again, each
+   * keeping their own shares; the other's shares stop counting here.
+   */
+  async unlinkContact(userId: string, contactId: string): Promise<Contact> {
+    return runInTenantContext(this.db, userId, async (tx) => {
+      const contact = await this.requireContact(tx, contactId)
+      if (!contact.linkedUserId) throw new BadRequestException('This person isn’t linked to a Frugal account')
+      await tx.execute(sql`select unlink_other_side(${contact.linkedUserId}::uuid)`)
+      const [row] = await tx.update(contacts).set({ linkedUserId: null, unlinkedUserId: contact.linkedUserId }).where(eq(contacts.id, contactId)).returning()
+      await tx
+        .update(transactionShares)
+        .set({ counterpartShareId: null })
+        .where(eq(transactionShares.contactId, contactId))
+      return toContact(row, new Map())
+    })
+  }
+
+  private async findFrugalUser(tx: Db, email: string): Promise<FrugalUserRow> {
+    const [other] = [...(await tx.execute<FrugalUserRow>(sql`select * from find_frugal_user(${email})`))]
+    if (!other) throw new NotFoundException('No one on Frugal signs in with that email (and it can’t be your own)')
+    return other
+  }
+
+  private async requireNotLinkedYet(tx: Db, otherUserId: string): Promise<void> {
+    const [existing] = await tx.select({ displayName: contacts.displayName }).from(contacts).where(eq(contacts.linkedUserId, otherUserId))
+    if (existing) throw new ConflictException(`They’re already in your people as ${existing.displayName}`)
+  }
+
+  /** `name`, or `name 2`, `name 3`… — the first the user doesn't have yet. */
+  private async freeName(tx: Db, name: string): Promise<string> {
+    const taken = new Set((await tx.select({ displayName: contacts.displayName }).from(contacts)).map((c) => c.displayName.toLowerCase()))
+    let candidate = name
+    for (let n = 2; taken.has(candidate.toLowerCase()); n++) candidate = `${name} ${n}`
+    return candidate
+  }
+
+  /**
+   * Pairs each of these shares (if it's on a linked person) with the linked
+   * user's share recording the same payment, or clears a pairing that no
+   * longer applies. Only the user's own rows are written.
+   */
+  private async rematch(tx: Db, shareIds: string[]): Promise<void> {
+    if (shareIds.length === 0) return
+    const incoming = await loadIncomingShares(tx)
+    const own = await loadOwnLinkedShares(tx)
+    const writes = new Map<string, string | null>()
+    for (const id of shareIds) {
+      const share = own.find((o) => o.id === id)
+      if (!share) continue
+      const current = own.map((o) => (writes.has(o.id) ? { ...o, counterpartShareId: writes.get(o.id) ?? null } : o))
+      const next = incoming.length ? findCounterpart(share, current, incoming) : null
+      if (next !== share.counterpartShareId) writes.set(id, next)
+    }
+    // Clear first, then set, so the one-pointer-per-share index never sees two rows at once.
+    for (const [id, next] of writes) if (next === null) await tx.update(transactionShares).set({ counterpartShareId: null }).where(eq(transactionShares.id, id))
+    for (const [id, next] of writes) if (next !== null) await tx.update(transactionShares).set({ counterpartShareId: next }).where(eq(transactionShares.id, id))
+  }
+
+  private async rematchContact(tx: Db, contactId: string): Promise<void> {
+    const rows = await tx.select({ id: transactionShares.id }).from(transactionShares).where(eq(transactionShares.contactId, contactId))
+    await this.rematch(
+      tx,
+      rows.map((r) => r.id),
+    )
   }
 
   private rethrowDuplicateName(error: unknown): never {
@@ -117,10 +266,10 @@ export class PeopleService {
   async people(userId: string): Promise<PeopleSummary> {
     const homeCurrencyCode = await this.warm(userId)
     return runInTenantContext(this.db, userId, async (tx) => {
-      const [contactRows, events] = await Promise.all([tx.select().from(contacts), loadPersonEvents(tx)])
+      const [contactRows, events, links] = await Promise.all([tx.select().from(contacts), loadPersonEvents(tx), contactLinks(tx)])
       const people: PersonSummary[] = []
       for (const contact of contactRows) {
-        const summary = await this.summarize(contact, events.filter((e) => e.contactId === contact.id), homeCurrencyCode)
+        const summary = await this.summarize(contact, events.filter((e) => e.contactId === contact.id), homeCurrencyCode, publicLinks(links))
         if (summary.balances.length > 0) people.push(summary)
       }
       people.sort((a, b) => Math.abs(b.net) - Math.abs(a.net) || a.contact.displayName.localeCompare(b.contact.displayName))
@@ -135,28 +284,47 @@ export class PeopleService {
    */
   async person(userId: string, contactId: string): Promise<PersonDetail> {
     const homeCurrencyCode = await this.warm(userId)
-    const { summary, shares } = await runInTenantContext(this.db, userId, async (tx) => {
+    const { summary, shares, linkedShares } = await runInTenantContext(this.db, userId, async (tx) => {
       const contact = await this.requireContact(tx, contactId)
-      const summary = await this.summarize(contact, await loadPersonEvents(tx, contactId), homeCurrencyCode)
-      return { summary, shares: await this.personShares(tx, contactId) }
+      const links = publicLinks(await contactLinks(tx))
+      const summary = await this.summarize(contact, await loadPersonEvents(tx, contactId), homeCurrencyCode, links)
+      return { summary, ...(await this.personShares(tx, contactId)) }
     })
     const transactionIds = [...new Set(shares.map((s) => s.transactionId))]
     const transactions = await this.reporting.listDisplayRows(userId, { transactionIds }, 'nominal')
-    return { summary, shares, transactions }
+    return { summary, shares, linkedShares, transactions }
   }
 
-  private async personShares(tx: Db, contactId: string): Promise<PersonShareItem[]> {
+  /** The user's shares with this person, and (when linked) theirs with the user, each newest first. */
+  private async personShares(tx: Db, contactId: string): Promise<{ shares: PersonShareItem[]; linkedShares: LinkedShareItem[] }> {
     const names = await contactNames(tx)
-    return (await loadShares(tx, { contactId }))
+    const incoming = (await loadIncomingShares(tx)).filter((i) => i.myContactId === contactId)
+    const pairs = incoming.length ? matchedPairs(await loadOwnLinkedShares(tx), incoming) : new Map<string, string>()
+    const matchedIncoming = new Set(pairs.values())
+    const byNewest = <T extends { date: string; description: string }>(a: T, b: T) => b.date.localeCompare(a.date) || a.description.localeCompare(b.description)
+    const shares = (await loadShares(tx, { contactId }))
       .map((loaded) => ({
         ...toPersonShare(loaded, names),
         transactionId: loaded.transaction.id,
         date: loaded.transaction.date,
         description: untitled(loaded.transaction),
         currencyCode: loaded.transaction.currencyCode,
+        matched: pairs.has(loaded.share.id),
       }))
       .map(({ contactId: _c, contactName: _n, ...item }) => item)
-      .sort((a, b) => b.date.localeCompare(a.date) || a.description.localeCompare(b.description))
+      .sort(byNewest)
+    const linkedShares = incoming
+      .map((i) => ({
+        shareId: i.shareId,
+        date: i.date,
+        description: i.description || 'Untitled',
+        currencyCode: i.currencyCode,
+        transactionAmount: i.transactionAmount,
+        amount: -Math.round(i.amount * 100) / 100,
+        counted: !matchedIncoming.has(i.shareId),
+      }))
+      .sort(byNewest)
+    return { shares, linkedShares }
   }
 
   // ── Sharing a transaction ────────────────────────────────────────────────
@@ -202,11 +370,19 @@ export class PeopleService {
     const existing = await tx.select().from(transactionShares).where(eq(transactionShares.transactionId, transaction.id))
     const removed = existing.filter((e) => !contactIds.includes(e.contactId)).map((e) => e.id)
     if (removed.length) await tx.delete(transactionShares).where(inArray(transactionShares.id, removed))
+    const written: string[] = []
     for (const s of shares) {
       const kept = existing.find((e) => e.contactId === s.contactId)
-      if (kept) await tx.update(transactionShares).set({ amount: String(s.amount) }).where(eq(transactionShares.id, kept.id))
-      else await tx.insert(transactionShares).values({ userId, transactionId: transaction.id, contactId: s.contactId, amount: String(s.amount) })
+      if (kept) {
+        await tx.update(transactionShares).set({ amount: String(s.amount) }).where(eq(transactionShares.id, kept.id))
+        written.push(kept.id)
+      } else {
+        const [row] = await tx.insert(transactionShares).values({ userId, transactionId: transaction.id, contactId: s.contactId, amount: String(s.amount) }).returning({ id: transactionShares.id })
+        written.push(row.id)
+      }
     }
+    // With a linked person, a payment the other side recorded too counts once.
+    await this.rematch(tx, written)
   }
 
   private async readSplit(tx: Db, transaction: TransactionRow): Promise<SplitGroup> {
@@ -336,7 +512,7 @@ export class PeopleService {
    */
   private async settleDirection(tx: Db, userId: string, contactId: string): Promise<1 | -1> {
     const contact = await this.requireContact(tx, contactId)
-    const { net } = await this.summarize(contact, await loadPersonEvents(tx, contactId), await loadHomeCurrency(tx, userId))
+    const { net } = await this.summarize(contact, await loadPersonEvents(tx, contactId), await loadHomeCurrency(tx, userId), new Map())
     if (net > 0) return 1
     if (net < 0) return -1
     throw new BadRequestException('Nothing to settle with a transaction. Forgive what’s left instead.')
@@ -349,13 +525,13 @@ export class PeopleService {
         .selectDistinct({ currencyCode: transactions.currencyCode })
         .from(transactionShares)
         .innerJoin(transactions, eq(transactionShares.transactionId, transactions.id))
-      return { home: await loadHomeCurrency(tx, userId), codes: rows.map((r) => r.currencyCode) }
+      return { home: await loadHomeCurrency(tx, userId), codes: [...rows.map((r) => r.currencyCode), ...(await linkedCurrencyCodes(tx))] }
     })
     await this.exchangeRates.warm([home, ...new Set(codes)])
     return home
   }
 
-  private async summarize(contact: ContactRow, events: PersonEvent[], homeCurrencyCode: string): Promise<PersonSummary> {
+  private async summarize(contact: ContactRow, events: PersonEvent[], homeCurrencyCode: string, links: Links): Promise<PersonSummary> {
     const today = todayISO()
     const balances = [...balancesOf(events)].map(([currencyCode, c]) => ({ currencyCode, amount: c / 100 }))
     let net = 0
@@ -363,7 +539,7 @@ export class PeopleService {
       const rate = b.currencyCode === homeCurrencyCode ? 1 : await this.exchangeRates.requireRate(b.currencyCode, homeCurrencyCode, today)
       net += b.amount * rate
     }
-    return { contact: toContact(contact), homeCurrencyCode, net: roundMoney(net), balances }
+    return { contact: toContact(contact, links), homeCurrencyCode, net: roundMoney(net), balances }
   }
 
   private async requireContact(tx: Db, contactId: string): Promise<ContactRow> {
