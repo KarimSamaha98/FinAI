@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { Card } from '../../components/Card'
-import { Skeleton } from '../../components/Skeleton'
+import { SkeletonList } from '../../components/Skeleton'
 import { formatCurrency } from '../../lib/formatCurrency'
 import { usePeople } from '../../hooks/usePeople'
 import { PersonInitials } from './PersonInitials'
@@ -10,7 +10,13 @@ import { personStatus } from './peopleText'
 export function PeopleCard() {
   const { people, loading } = usePeople()
 
-  if (loading) return <Skeleton shape="block" width="100%" height="8rem" />
+  if (loading) {
+    return (
+      <Card className="people-card" title="People">
+        <SkeletonList rows={3} />
+      </Card>
+    )
+  }
   if (!people) return null
   const currency = people.homeCurrencyCode
 
@@ -18,7 +24,7 @@ export function PeopleCard() {
     <Card
       className="people-card"
       title="People"
-      description="Who owes you, and who you owe."
+     
       action={
         <Link to="/people" className="text-button">
           See all

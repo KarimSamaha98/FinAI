@@ -91,19 +91,6 @@ export function SettingsPage() {
         </Card>
       )}
 
-      {profile && (
-        <Card title="People" description="Money people owe you, and money you owe them, from transactions you split.">
-          <label className="checkbox-field">
-            <input
-              type="checkbox"
-              checked={profile.countIousInNetWorth}
-              onChange={(e) => updateProfile({ countIousInNetWorth: e.target.checked })}
-            />
-            Count money owed in net worth
-          </label>
-        </Card>
-      )}
-
       <AppearanceSection />
 
       <CategoriesSection />

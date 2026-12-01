@@ -33,7 +33,6 @@ export const profiles = pgTable('profiles', {
   countryCode: text('country_code'),
   avatarPath: text('avatar_path'),
   // Whether balances with people (owed to me / I owe) count in net worth.
-  countIousInNetWorth: boolean('count_ious_in_net_worth').notNull().default(true),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 })
 

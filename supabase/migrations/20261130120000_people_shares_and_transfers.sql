@@ -85,7 +85,3 @@ alter table transaction_shares enable row level security;
 create policy transaction_shares_all_own on transaction_shares
   for all using (user_id = current_app_user_id()) with check (user_id = current_app_user_id());
 
--- ── Profile setting ─────────────────────────────────────────────────────────
-
-alter table profiles
-  add column count_ious_in_net_worth boolean not null default true;

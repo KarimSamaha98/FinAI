@@ -4,7 +4,6 @@ import { DateRangePresetPicker } from '../../components/DateRangePresetPicker'
 import { rangeFromParams, rangeToParams, type DateRangePreset } from '../../lib/dateRangePresets'
 import { useUrlState } from '../../hooks/useUrlState'
 import { useScrollRestoreWhenReady } from '../../hooks/useScrollRestoreWhenReady'
-import { formatCurrency } from '../../lib/formatCurrency'
 import { PrivateAmount } from '../../components/PrivateAmount'
 import { PrivacyToggle } from '../../components/PrivacyToggle'
 import { PeopleCard } from '../people/PeopleCard'
@@ -67,25 +66,15 @@ function HomeSkeleton() {
         <Skeleton width="16rem" height="2.6rem" />
         <Skeleton shape="block" height={260} />
       </Card>
-      <Card className="stack">
-        {Array.from({ length: 5 }).map((_, i) => (
-          <Skeleton key={i} height="2.25rem" shape="block" />
-        ))}
-      </Card>
+      {[0, 1].map((card) => (
+        <Card key={card} className="stack">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <Skeleton key={i} height="2.25rem" shape="block" />
+          ))}
+        </Card>
+      ))}
     </div>
   )
-}
-
-/**
- * "Includes CA$242 owed to you" (or "you owe"): the net balance with people
- * the total counts. Balances with people always show; privacy mode is for
- * the user's own money.
- */
-function PeopleNote({ balance, included, currencyCode }: { balance: number; included: boolean; currencyCode: string }) {
-  if (balance === 0) return null
-  const amount = formatCurrency(Math.abs(balance), currencyCode)
-  const part = balance > 0 ? `${amount} owed to you` : `${amount} you owe`
-  return <span className="home-hero-people">{included ? `Includes ${part}` : `Not counting ${part}`}</span>
 }
 
 export function HomeScreen() {
@@ -138,15 +127,14 @@ export function HomeScreen() {
           <Card className="home-hero">
             <div className="home-hero-head">
               <div className="home-hero-figure">
-                <span className="home-hero-label">
-                  Net worth
-                  <PrivacyToggle />
-                </span>
+                <span className="home-hero-label">Net worth</span>
                 <PrivateAmount amount={netWorth.total} currencyCode={netWorth.homeCurrencyCode} className={`mono home-hero-amount ${balanceClass(netWorth.total)}`} />
                 <span className="home-hero-asof">as of {formatDate(netWorth.asOf)}</span>
-                <PeopleNote balance={netWorth.peopleBalance} included={netWorth.peopleIncluded} currencyCode={netWorth.homeCurrencyCode} />
               </div>
-              <DateRangePresetPicker value={rangeSelection} onChange={(next) => updateParams(rangeToParams(next, HOME_DEFAULT_RANGE))} />
+              <div className="home-hero-tools">
+                <PrivacyToggle variant="filled" size="regular" />
+                <DateRangePresetPicker value={rangeSelection} onChange={(next) => updateParams(rangeToParams(next, HOME_DEFAULT_RANGE))} />
+              </div>
             </div>
             {seriesError && <Alert variant="error">{seriesError}</Alert>}
             <div className="home-hero-chart" aria-busy={seriesLoading}>

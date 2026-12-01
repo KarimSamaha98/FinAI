@@ -273,22 +273,17 @@ export class AccountsService {
 
       // Balances with people: what they owe the user adds, what the user owes
       // subtracts, each converted once at today's rate (a stock, like balances).
-      const peopleIncluded = await this.countPeople(tx, userId)
-      let peopleBalance = 0
       for (const balance of await loadPeopleBalances(tx)) {
         if (balance.now === 0) continue
         const rate = balance.currencyCode === homeCurrencyCode ? 1 : await this.exchangeRates.requireRate(balance.currencyCode, homeCurrencyCode, asOf)
-        peopleBalance += balance.now * rate
+        total += balance.now * rate
       }
-      if (peopleIncluded) total += peopleBalance
 
       return {
         asOf,
         homeCurrencyCode,
         total: roundMoney(total),
         accounts: netAccounts,
-        peopleBalance: roundMoney(peopleBalance),
-        peopleIncluded,
       }
     })
   }
@@ -334,7 +329,7 @@ export class AccountsService {
       }
 
       // Balances with people at each bucket's end, at that day's rate.
-      if (await this.countPeople(tx, userId)) {
+      {
         for (const balance of await loadPeopleBalances(tx)) {
           for (const bucket of buckets) {
             const cutoff = format(bucket.end, 'yyyy-MM-dd')
@@ -360,12 +355,6 @@ export class AccountsService {
 
   private async homeCurrencyCode(tx: Db, userId: string): Promise<string> {
     return loadHomeCurrency(tx, userId)
-  }
-
-  /** The profile's "count money owed in net worth" setting. */
-  private async countPeople(tx: Db, userId: string): Promise<boolean> {
-    const [row] = await tx.select({ value: profiles.countIousInNetWorth }).from(profiles).where(eq(profiles.id, userId))
-    return row?.value ?? true
   }
 
   /**
