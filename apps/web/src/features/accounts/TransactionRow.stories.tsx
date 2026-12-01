@@ -75,7 +75,7 @@ export const Flagged: Story = {
   args: { row: row({ flagged: true }) },
 }
 
-/** A transaction shared with people: the real view shows the user's part; the meta says who. */
+/** A transaction shared with people: the real view shows the user's part; the Shared badge marks it. */
 export const Shared: Story = {
   args: {
     row: row({
@@ -100,7 +100,7 @@ export const Payment: Story = {
   },
 }
 
-/** A transfer between the user's accounts: one row whose amount is what's left (usually 0), with the route. */
+/** A transfer between the user's accounts: one row whose amount is what's left (usually 0), marked by the Transfer badge. */
 export const Transfer: Story = {
   args: {
     row: row({

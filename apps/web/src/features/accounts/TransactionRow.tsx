@@ -61,10 +61,10 @@ function shortDate(iso: string): string {
  * The category is a tile in the category's chart colour (so a month scans by
  * category, matching Insights) with its name spelled out in the meta line;
  * uncategorized rows get a yellow dashed tile and say so. The account shows as
- * its type icon + name when several accounts are in view. Linked and split
- * rows carry an inline badge, as do transfers between the user's accounts,
- * transactions shared with people (Shared) and money in from someone paying
- * the user back (Payment); their meta line says who or where. A flagged row shows a flag
+ * its type icon + name when several accounts are in view. Linked, split
+ * (across months), transfer, shared-with-people and payback (Payment) rows
+ * carry an inline badge; the badge is the only hint on the card (who, where
+ * and which month stay in the accessible label). A flagged row shows a flag
  * ("needs attention"). Income is teal, expenses use the text colour.
  */
 export function TransactionRow({ row, categories, accounts, splitByTransactionId, showAccount = false, showDate = true, onClick }: TransactionRowProps) {
@@ -138,9 +138,6 @@ export function TransactionRow({ row, categories, accounts, splitByTransactionId
                 {account.name}
               </span>
             )}
-            {splitMeta && <span>{splitMeta}</span>}
-            {transferText && <span>{transferText}</span>}
-            {peopleText && <span>{peopleText}</span>}
             {showDate && <span className="txn-meta-date">{shortDate(row.date)}</span>}
           </span>
         </span>
