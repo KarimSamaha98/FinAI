@@ -7,7 +7,8 @@ import { SkeletonList } from '../../components/Skeleton'
 import { Menu } from '../../components/Menu'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { EmptyState } from '../../components/EmptyState'
-import { formatCurrency } from '../../lib/formatCurrency'
+import { PrivateAmount } from '../../components/PrivateAmount'
+import { usePrivacy } from '../../context/PrivacyContext'
 import { isFxUnavailable } from '../../lib/apiClient'
 import { peopleApi, usePerson } from '../../hooks/usePeople'
 import { useAccounts } from '../../hooks/useAccounts'
@@ -36,6 +37,8 @@ export function PersonDetail({ contactId, onBack }: PersonDetailProps) {
   const { person, loading, error } = usePerson(contactId)
   const { accounts } = useAccounts()
   const { categories } = useCategories()
+  // Privacy mode hides balances (this one too), never transaction amounts.
+  const { hidden } = usePrivacy()
   const [settling, setSettling] = useState(false)
   // A transaction with them, open as a group (who paid, how it's split).
   const [viewingShared, setViewingShared] = useState<string | null>(null)
@@ -65,7 +68,7 @@ export function PersonDetail({ contactId, onBack }: PersonDetailProps) {
   }
 
   const status = summary ? personStatus(summary) : null
-  const detail = summary ? balancesDetail(summary) : null
+  const detail = summary && !hidden ? balancesDetail(summary) : null
 
   return (
     <section className="person-detail" aria-label={name || 'Person'}>
@@ -84,7 +87,7 @@ export function PersonDetail({ contactId, onBack }: PersonDetailProps) {
             <div className="person-hero-text">
               <h2 className="person-hero-name">{name}</h2>
               <span className={`person-status is-${status.tone}`}>{status.label}</span>
-              {summary.net !== 0 && <span className="mono person-hero-amount">{formatCurrency(Math.abs(summary.net), summary.homeCurrencyCode)}</span>}
+              {summary.net !== 0 && <PrivateAmount className="mono person-hero-amount" amount={Math.abs(summary.net)} currencyCode={summary.homeCurrencyCode} />}
               {detail && <span className="person-hero-detail">{detail}</span>}
             </div>
             <div className="person-hero-actions">

@@ -7,7 +7,8 @@ import { EmptyState } from '../../components/EmptyState'
 import { PeopleIcon } from '../../components/icons'
 import { Alert } from '../../components/Alert'
 import { Skeleton } from '../../components/Skeleton'
-import { formatCurrency } from '../../lib/formatCurrency'
+import { PrivateAmount } from '../../components/PrivateAmount'
+import { PrivacyToggle } from '../../components/PrivacyToggle'
 import { useUrlState } from '../../hooks/useUrlState'
 import { useContacts, usePeople } from '../../hooks/usePeople'
 import { PersonInitials } from './PersonInitials'
@@ -37,7 +38,7 @@ export function PeoplePage() {
 
   return (
     <Page width="wide" className={`people-page-wrap${selected ? ' has-selection' : ''}`}>
-      <PageHeader title="People" description="Everyone you share costs with, and your balance with each of them." />
+      <PageHeader title="People" description="Everyone you share costs with, and your balance with each of them." actions={<PrivacyToggle variant="filled" size="regular" />} />
       {contactsError && <Alert variant="error">{contactsError}</Alert>}
       {contactsLoading || peopleLoading ? (
         <Skeleton shape="block" width="100%" height="16rem" />
@@ -69,7 +70,7 @@ export function PeoplePage() {
                         {contact.displayName}
                         <span className={`people-list-status is-${status.tone}`}>{status.label}</span>
                       </span>
-                      {balance && balance.net !== 0 && currency && <span className="mono people-list-amount">{formatCurrency(Math.abs(balance.net), currency)}</span>}
+                      {balance && balance.net !== 0 && currency && <PrivateAmount className="mono people-list-amount" amount={Math.abs(balance.net)} currencyCode={currency} />}
                     </button>
                   </li>
                 )

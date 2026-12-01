@@ -47,8 +47,8 @@ function staleReveal({ hidden, leftAt }: Stored): boolean {
 }
 
 /**
- * Privacy mode: masks what the user *has* (net worth, balances), never what
- * they spend. Remembered per device; a reveal lapses once the app has been
+ * Privacy mode: masks what the user *has* (net worth, account balances,
+ * balances with people), never transaction amounts. Remembered per device; a reveal lapses once the app has been
  * left for REHIDE_AFTER_MS, so being out in public later doesn't depend on
  * remembering to hide again.
  */

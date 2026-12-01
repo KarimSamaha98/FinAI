@@ -5,9 +5,10 @@ import { Card } from './Card'
 import { withApiData } from '../stories/apiData'
 
 /**
- * Privacy mode hides your own balances (net worth, account balances) behind
- * dots, app-wide; the eye beside a balance flips it. It doesn't apply to
- * People: what someone owes you always shows.
+ * Privacy mode hides balances behind dots, app-wide: net worth, account
+ * balances and balances with people (Home's People card, the People list, a
+ * person's balance). Transaction amounts always show. The eye beside a
+ * balance flips it.
  */
 const meta = {
   title: 'Components/Privacy',
