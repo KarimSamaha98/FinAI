@@ -1,6 +1,6 @@
 # FinAI
 
-A personal finance and budgeting tracker, usable on laptop and phone, that goes beyond a plain ledger: it keeps a running balance with the people you share costs with (share a transaction with people, then match each pending share to the payment that settles it), links your own transfers and refunds, spreads a large annual/periodic payment across months for reporting, and show either the raw ("nominal") transaction history or a "real" view that nets out reconciliations, month-splits and other people's shares.
+A personal finance and budgeting tracker, usable on laptop and phone, that goes beyond a plain ledger: it keeps a running balance with the people you share costs with (who can be other Frugal users, sharing one balance with you) (share a transaction with people, then match each pending share to the payment that settles it), links your own transfers and refunds, spreads a large annual/periodic payment across months for reporting, and show either the raw ("nominal") transaction history or a "real" view that nets out reconciliations, month-splits and other people's shares.
 
 ## 1. Objective
 
@@ -269,7 +269,7 @@ Google/Apple sign-in buttons are wired up in the UI, but need OAuth client crede
 
 ### Demo data (local)
 
-`pnpm setup:dev` is a one-shot local bring-up (install → Supabase start → shared-types build → demo seed); it's idempotent and safe to re-run. The seeder creates a **demo user** — `demo@finai.test` / `demo-password-123` (override via `DEMO_USER_EMAIL` / `DEMO_USER_PASSWORD` in `apps/api/.env`) — with a deterministic ~12-month dataset: accounts across every type (incl. `cash`) and currency, FX rates, links and transfers, a dinner shared with three people (one share still pending), a month-split, and an import profile. The `Legacy GBP Account` intentionally has no FX rate so the "excluded from net worth" warnings are exercised.
+`pnpm setup:dev` is a one-shot local bring-up (install → Supabase start → shared-types build → demo seed); it's idempotent and safe to re-run. The seeder creates a **demo user** — `demo@finai.test` / `demo-password-123` (override via `DEMO_USER_EMAIL` / `DEMO_USER_PASSWORD` in `apps/api/.env`) — with a deterministic ~12-month dataset: accounts across every type (incl. `cash`) and currency, FX rates, links and transfers, a dinner shared with three people (one share still pending), a month-split, an import profile, and a second Frugal user — `riley@finai.test`, same password — linked to the demo user as a person, so the shared balance (demo owes Riley 45) can be checked from both sides (see `docs/linked-people.md`). The `Legacy GBP Account` intentionally has no FX rate so the "excluded from net worth" warnings are exercised.
 
 - `pnpm seed:demo` — create the demo user if missing; no-op if it already exists (never clobbers manual test edits)
 - `pnpm seed:demo:reset` — delete the demo user (all their data cascades) and reseed a fresh deterministic dataset
