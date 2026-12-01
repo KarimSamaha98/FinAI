@@ -4002,11 +4002,19 @@ dialog::backdrop {
   grid-template-columns: minmax(0, 1fr) auto;
 }
 
-/* A name in a row that opens the person: reads as the title, not a button. */
+/* A name in a row that opens the person: reads as the title (text colour,
+   not accent: colour means money and status), underlined on hover/focus. */
 .select-row-title .text-button {
   min-height: 0;
   padding: 0;
   font: inherit;
+  color: inherit;
+}
+
+.select-row-title .text-button:hover,
+.select-row-title .text-button:focus-visible {
+  color: inherit;
+  text-decoration: underline;
 }
 
 /* A titled section inside a dialog (Shared transaction: Who paid, How it's split). */
