@@ -3086,6 +3086,47 @@ dialog::backdrop {
   }
 }
 
+.stat-group.stat-group--2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* StatDelta: "↓ 61% vs Oct" in a Stat caption. */
+.stat-delta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.stat-delta-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.stat-delta-value svg {
+  width: 12px;
+  height: 12px;
+  stroke-width: 2.5;
+}
+
+.stat-delta--good .stat-delta-value {
+  color: var(--amount-positive);
+}
+
+.stat-delta--bad .stat-delta-value {
+  color: var(--danger);
+}
+
+.stat-delta-suffix {
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* Stat: a labelled figure on a tile one step below the card surface. */
 .stat {
   display: flex;
