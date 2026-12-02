@@ -1,201 +1,186 @@
-# Linked people: other Frugal users as People
+# Connected people: other Frugal users as People
 
-A person in your People list can now be **another Frugal user**, not just a
-name. When you add someone that way, the two of you share **one balance**:
-anything either of you splits with the other shows up on the other's People
-page as soon as it's saved. There are no messages, invites or notifications.
-The data is simply there the next time the page loads.
+A person in your People list can be **another Frugal user**, not just a name.
+You find them by **email or username** and send a **connection request**.
+Once they accept, the **costs either of you split with the other are in
+sync**: they appear on the other person's People page as soon as they're
+saved, with no messages involved. **Payments** (settling up, "paid you back")
+stay in **each person's own books**.
 
 This builds on the People feature (contacts, shares, settle up) from the
-`agent/t-2-people-groups-shared-with-people-and-tra` branch. Everything said
-there still holds: a share is one person's part of one transaction, signed like
-a balance, and a balance is the sum of shares.
+`agent/t-2-people-groups-shared-with-people-and-tra` branch. A share is still
+one person's part of one transaction, signed like a balance, and a balance is
+still the sum of shares.
+
+> **Revision, 2026-12-02 (owner feedback).** The first version auto-added the
+> other user, synced payments too, and matched payments recorded on both
+> sides. It now:
+> - uses **usernames** and a search dropdown;
+> - asks for **consent** through requests and an Inbox;
+> - syncs **splits only**.
+>
+> The matching layer is gone.
 
 ## 1. What the user sees
 
 | Where | What's new |
 | --- | --- |
-| People page header | **Add person** opens a sheet with two choices: **On Frugal** (their sign-in email, plus an optional name) or **Just a name** (as before). |
-| People list, ContactPicker | A small link icon next to linked people. In the picker, typing an email offers **Add Frugal user "…"**. |
-| Person page | An **On Frugal** badge. **Edit** gets **Link to their Frugal account** or **Unlink from Frugal**. A **Shared by {name}** card lists what they shared with you from their side: description, date, what they paid or received, and what it does to your balance. A payment you both recorded is marked **Counted once**. |
-| Balances everywhere | The balance with a linked person (People page, Home's People card, settle up, net worth now and over time) includes their side. |
+| **Settings → Profile** | **Username** (`@…`): 3–20 lowercase letters, numbers, `_` or `.`, unique. Every account has one; existing accounts got one generated from their email. |
+| **People → Add person** | **On Frugal**: type an email or username. Matches drop down as you type, showing name and `@username` (never an email). You must pick one before **Send request** is enabled. **Just a name** works as before. |
+| **Person page** | A connection badge: **Connected**, **Request sent**, **Declined** or **Not connected**, plus `@username` and a one-line explanation. **Edit** gets **Connect on Frugal**, or **Unlink** / **Cancel request**. Each of your transactions with them is labeled **In sync** (a split, while connected), **Not in sync** (a split, while not connected) or **Only in your books** (a payment). A **Split by {name}** card lists the costs they split with you, from their side. |
+| **Inbox** (sidebar, with a count) | Requests to answer: **Accept** (as a new person, or as someone already in your People) or **Decline**. Answers to your requests: **Dismiss**. The People page also shows a banner when requests are waiting. |
+| **Balances** | The balance with a connected person (People page, Home card, settle up, net worth now and over time) includes the costs they split with you. |
 
 ### Example
 
-1. Alice adds `bob@example.com`. Bob instantly has **Alice** in his People.
-2. Alice pays a $100 dinner and splits it with Bob for $25.
-   - Alice sees "Bob owes you $25".
-   - Bob sees "You owe Alice $25". The dinner appears under *Shared by Alice*.
-3. Bob e-transfers $25 and marks it on his side with **Settle up** (money out, shared wholly with Alice). Both now see "Settled up".
-4. Alice later imports her bank statement. She marks the incoming $25 as "Someone paid you back" from Bob. The two records are **matched automatically**, so the payment still counts once and both stay settled up.
+1. Alice searches `bob` and picks **Bob · @bob**, then sends the request.
+   Bob is in Alice's People right away, marked **Request sent**.
+2. Alice splits a $100 dinner with Bob for $25. Alice sees "Bob owes you $25";
+   the dinner is **Not in sync** yet.
+3. Bob opens his Inbox and accepts. He chooses "Already in my People →
+   Alice", attaching the request to the plain "Alice" he already had. They're
+   **Connected**, and the dinner is now **In sync**: Bob sees "You owe
+   Alice $25", with the dinner under *Split by Alice*.
+4. Bob e-transfers $25 and records it with **Settle up**. That's a payment,
+   in Bob's books only, so Bob sees "Settled up" while Alice still sees
+   "Bob owes you $25".
+5. Alice marks the incoming $25 as paid back by Bob, in her books. Now both
+   see "Settled up".
 
 ## 2. Data model
 
 Migration: `supabase/migrations/20261201130000_linked_people.sql`. The drizzle
 mirror is in `apps/api/src/db/schema.ts`.
 
-| Column | Meaning |
+| Column / table | Meaning |
 | --- | --- |
-| `contacts.linked_user_id` | The Frugal user this person is. `null` means just a name. It is unique per owner (`contacts_user_linked_user_key`), so you can have at most one person per Frugal user. A check constraint stops you linking to yourself. |
-| `contacts.unlinked_user_id` | Who the contact was linked to before an unlink. Linking the same two people again reconnects these same contacts, and their history, instead of creating new ones. |
-| `transaction_shares.counterpart_share_id` | The other user's share that records **the same payment**. It is unique, so a share is in one pair at most. It uses `on delete set null`: if either side deletes their transaction, the pair dissolves. |
+| `profiles.username` | Not null and unique; `^[a-z0-9_.]{3,20}$`. Existing users are backfilled from their email's local part (`free_username` adds `2`, `3`… on a clash). New users get one from the `profiles_assign_username` before-insert trigger, which leaves `handle_new_user` untouched. Editable via `PATCH /users/me`; a taken name returns 409. |
+| `contacts.linked_user_id` | The Frugal user this person is. `null` means just a name. Unique per owner, and can't be yourself. **Connected** = both users' contacts link each other. |
+| `transaction_shares.kind` | `split` (their part of money you paid out; syncs) or `payment` (settle up or paid back; your books only). Money in is always a payment. Settle up writes payments; Split with people writes splits. |
+| `connection_requests` | `from_user_id`, `to_user_id`, `status` (`pending` / `accepted` / `declined` / `cancelled`), `responded_at`, `sender_dismissed_at`. At most one pending request per direction. |
 
-**Each user still only writes their own rows.** RLS on `contacts` and
-`transaction_shares` is unchanged (`user_id = current_app_user_id()`).
+**Each user only writes their own rows.** Sending a request links *your*
+contact. Accepting links one of *theirs*. Nobody creates or edits anyone
+else's contact or shares.
 
-### Two-sided links
+`connection_requests` is the only table both users can see: RLS lets the
+sender and the recipient read it. A guard trigger (`connection_requests_guard`)
+fixes who can change what:
+- only the recipient can answer a pending request (accept or decline);
+- only the sender can cancel it, or dismiss the answer;
+- answered requests never change again.
 
-When A links a contact to B, the API calls `link_back(B)`. That gives B a
-contact for A, linked back. The link is **active** while both contacts point
-at each other (`Contact.link.active`). B's new contact is named after A's
-display name, which comes from `profiles.display_name`, or the part of A's
-email before the `@`. If B already has someone by that name, a number is
-added ("Alice 2"). B's own text contact "Alice" is **never** taken over
-silently, because that would expose B's private history to A.
+### Link status (`linkStatus` in `people/linked-shares.ts`)
 
-Unlinking, from either side, clears **both** contacts' `linked_user_id`
-(`unlink_other_side`). Each user keeps a plain-name contact with their own
-shares. The `unlinked_user_id` memo makes re-linking reconnect those same
-contacts.
+| Status | When |
+| --- | --- |
+| `connected` | They have a contact linked to you. |
+| `pending` | Your latest request to them is waiting. |
+| `declined` | Your latest request was declined. |
+| `disconnected` | Anything else: they unlinked you, or you withdrew. |
 
-## 3. Cross-user access: SECURITY DEFINER functions
+Linking someone whose request is waiting accepts their request. Linking
+someone who still links you connects at once, because their link is standing
+consent.
 
-Sharing a balance needs a few reads and one write across users. They can't go
-through RLS, so they are small `SECURITY DEFINER` SQL functions. Each one is
-scoped to the caller (`current_app_user_id()`, which `runInTenantContext`
-sets). They are executable by `app_service` only. `EXECUTE` is revoked from
-`public`, `anon` and `authenticated`, so PostgREST can't expose them.
+## 3. Cross-user reads: read-only SECURITY DEFINER functions
 
-| Function | What it does | Guard |
+All four functions are scoped to `current_app_user_id()`, which
+`runInTenantContext` sets. They are executable by `app_service` only, with
+`EXECUTE` revoked from `public`, `anon` and `authenticated` so PostgREST can't
+expose them. **None of them writes.**
+
+| Function | Returns | Guard |
 | --- | --- | --- |
-| `find_frugal_user(email)` | Returns `(user_id, display_name)` for an exact, case-insensitive email match. | Never returns the caller. No partial matches. |
-| `frugal_display_name(user)` | The name others see. | Internal helper. |
-| `link_back(other)` | Gives `other` a contact for the caller (or re-links their old one). | Refuses unless the caller already has a contact linked to `other`. The name comes from the caller's profile and is never passed in. |
-| `unlink_other_side(other)` | Clears `other`'s contact that links to the caller. | Touches only a row that points at the caller. |
-| `linked_contact_status()` | For each of the caller's linked contacts: whether the other side links back, and their name. | Caller's contacts only. |
-| `linked_incoming_shares()` | Shares other users made on their contact for the caller. | **Active links only** (both sides point at each other). Returns only the share, its counterpart pointer, and the transaction's date, description, currency and total. **Never** the account, category, notes or anything else. |
+| `search_frugal_users(q)` | Up to 8 `(user_id, username, display_name)` | An exact, case-insensitive **email**, or a **username prefix** (2+ characters; `@bob` works). Never the caller. Never returns emails, and partial emails don't match. |
+| `frugal_public_profile(user)` | `(user_id, username, display_name)` | Only for someone you have a request with, either direction, or a link with, either way. |
+| `linked_contact_status()` | For each of your linked contacts: whether they link back, plus their username and name | Your contacts only. |
+| `linked_incoming_shares()` | Their **split** shares on their contact for you | **Connected links only, splits only.** Only the share and the transaction's date, description, currency and total. Never the account, category, notes, or their payments. |
 
-The API calls these from `people-store.ts` and `people.service.ts` inside
-`runInTenantContext`, like every other tenant query.
+The API returns usernames and names, never user ids or emails.
 
 ## 4. Balance math
 
-The rules are pure functions in `apps/api/src/modules/people/linked-shares.ts`,
-unit-tested in `apps/api/test/people/linked-shares.test.ts`:
-
 ```
-my balance with them = Σ my shares on my contact for them
-                     − Σ their shares on their contact for me,
-                       except those matched to one of my shares
+my balance with them = Σ my shares on my contact for them      (splits and payments)
+                     − Σ their split shares on their contact for me
 ```
 
 The sign flips because their share is signed like **their** balance: +25
-means "Bob owes Alice", which is −25 from Bob's side.
+means "you owe Bob", which is −25 from your side.
 
-### Why matching exists
+Each split is recorded by whoever paid, so splits are always in sync.
+Payments are recorded by each person in their own books. **The two balances
+agree once both have recorded the payments between them, and differ until
+then.** This is deliberate: each person keeps their own books, and the person
+page says which rows are in sync. The rules (`mirrorSplits`, `linkStatus`,
+`shareKindFor`) are pure functions in `apps/api/src/modules/people/linked-shares.ts`,
+tested in `apps/api/test/people/linked-shares.test.ts`:
+- splits mirror;
+- a payment recorded on one side settles only that side;
+- with every payment recorded on both sides, the balances are always mirrors.
 
-Expense splits are recorded once, by whoever paid. **Payments are usually
-recorded twice**, because both users track their own bank accounts:
-
-- the payer's money out is shared wholly with the payee (+);
-- the payee's money in is shared wholly with the payer (−).
-
-Without dedupe, a $25 payment recorded on both sides would count $50. Two
-shares are a **pair** when:
-
-- they are on the two contacts of the same link;
-- they are in the same currency and equal and opposite (they sum to 0 to the cent);
-- **both are whole**, meaning each share is its transaction's full amount;
-- they are dated within **7 days** of each other (`MATCH_WINDOW_DAYS`). This applies when pairing, not when reading.
-
-**Auto-matching** runs on every share write (`writeShares` → `rematch`) and
-when a person is linked. For each saved share it picks the closest-dated
-unpaired candidate (`findCounterpart`) and stores the pointer **on the saving
-user's own row**. The other user's row is never written. Each read
-re-validates pairs (`matchedPairs`), so a pair edited out of shape (say, an
-amount changed) stops counting as matched rather than going wrong silently.
-
-**Invariant:** for any two linked users, `balance(A→B) = −balance(B→A)`
-exactly, matched or not. A matched pair sums to zero, and every other share is
-counted on both sides with opposite signs. The tests check this on a mixed
-history.
-
-### Where it flows
-
-`loadPersonEvents` (in `people-store.ts`) appends the mirrored, unmatched
-incoming shares to the user's own share events. Everything built on it picks
-them up unchanged:
-
-- the People list and Home card (`PeopleService.people`);
-- person detail (`person`), with its new `linkedShares` list;
-- settle-up direction and candidates;
-- net worth now and over time (`AccountsService` → `loadPeopleBalances`).
-
-Rate warming also includes incoming currencies (`linkedCurrencyCodes`), both
-in `PeopleService.warm` and in `AccountsService.warmUserCurrencies`. Warming
-still happens before the tenant read, never inside it.
+`loadPersonEvents` (in `people-store.ts`) appends the mirrored splits to your
+own share events. Everything built on it includes them: the People list and
+Home card, person detail, settle-up direction and candidates, and net worth
+now and over time. Currency warming includes their currencies
+(`linkedCurrencyCodes`), and it still happens before the tenant read.
 
 ## 5. API
 
 | Method | Path | Body | Notes |
 | --- | --- | --- | --- |
-| `POST` | `/api/contacts/link` | `{ email, displayName? }` | Add a Frugal user. 404 if no such email (or it's yours). 409 if already in your people. If you had them linked before, that contact is reconnected. |
-| `POST` | `/api/contacts/:id/link` | `{ email }` | Link an existing person. Their history becomes shared. An empty auto-created contact for the same user is replaced. If that contact has shares, you get a 409. |
-| `DELETE` | `/api/contacts/:id/link` | | Unlink, on both sides. |
-| `DELETE` | `/api/contacts/:id` | | Unchanged, but deleting a linked person also unlinks the other side. |
+| `GET` | `/api/connections/search?q=` | | Matches, as `{ username, displayName }[]`. Empty under 2 characters. |
+| `POST` | `/api/contacts/link` | `{ username, displayName? }` | Adds them as a person and sends a request (or accepts theirs). 404 for an unknown username or your own; 409 if they're already in your People. |
+| `POST` | `/api/contacts/:id/link` | `{ username }` | Connects an existing person. Once accepted, the costs you split with this person sync. |
+| `DELETE` | `/api/contacts/:id/link` | | Unlinks your side and withdraws a waiting request. Their side shows "Not connected". |
+| `GET` | `/api/inbox` | | `InboxItem[]`: `connection_request` (to answer) and `connection_answer` (to dismiss). |
+| `POST` | `/api/connections/requests/:id/accept` | `{ contactId? , displayName? }` | Links an existing unlinked person, or a new one named after them (numbered if taken). |
+| `POST` | `/api/connections/requests/:id/decline` | | |
+| `POST` | `/api/connections/requests/:id/dismiss` | | Sender only. |
 
-Shape changes (`packages/shared-types/src/people.ts`):
+Shape changes (`packages/shared-types`):
+- `Profile.username` and `UpdateProfileInput.username`;
+- `Contact.link: { status, username, frugalName } | null`;
+- `PersonShareItem.kind`;
+- `PersonDetail.linkedShares` (their splits);
+- `LinkContactInput { username }`, `FrugalUserMatch`, `InboxItem`, `AcceptConnectionInput`.
 
-- `Contact.link: { active, frugalName } | null`
-- `PersonShareItem.matched`
-- `PersonDetail.linkedShares: LinkedShareItem[]`
-- `LinkContactInputSchema`
+## 6. Design decisions
 
-The linked user's id and email are never returned.
-
-## 6. Design decisions and alternatives
-
-- **Mirror, don't copy.** B's balance is computed from A's rows on read, never
-  copied into B's tables. Edits and deletes on A's side show up for B at once,
-  and nothing can drift. The cost is one extra SQL function call per balance
-  read.
-- **Auto-create the reverse contact, without an invite or accept step.** The
-  ticket says no messages, and new splits should simply show. The two-sided
-  link plus one-click **Unlink** on either side is the safety valve.
-- **Don't merge into an existing text contact automatically.** If B already
-  has a plain "Alice", B gets "Alice 2". B can't currently merge the two (see
-  follow-ups). Silently merging would reveal B's private history with "Alice"
-  to the real Alice, who may not even be the same person.
-- **Exact email lookup.** This is the least surprising identifier and needs no
-  new user-facing handle. It does let a signed-in user check whether an email
-  is registered (see risks).
-- **Pairs are stored as a pointer on one row, not a join table.** Each user
-  only ever writes their own rows, so no cross-tenant writes are needed apart
-  from `link_back` and `unlink_other_side`.
-- **No real-view / Insights change.** A linked person's expense on your behalf
-  isn't a transaction in your ledger. It moves your balance (and net worth),
-  not your spending charts. This is the same as before when someone pays for
-  you.
+- **Consent first.** Nothing appears in anyone's People until they accept,
+  and accepting means the recipient writes their own contact. That's also
+  why the cross-user functions are read-only.
+- **Splits sync, payments don't.** It's easier to understand than a shared
+  ledger with automatic matching, and it fits a tool where each user imports
+  their own bank. The cost is that the balances can differ until both sides
+  record a payment; the UI labels every row.
+- **Usernames are found by prefix; emails only by exact match.** Typing part
+  of an address never reveals whose it is, and results never show emails.
+- **Accepting can attach to an existing person.** If Bob already tracked
+  "Alice" as a name, he can link that contact, so his past splits with her
+  become visible to her. The sheet says so.
+- **Unlinking is one-sided.** You stop seeing their splits and they stop
+  seeing yours; each keeps their own records.
+- **The Inbox is derived from `connection_requests`**, not a generic
+  notifications table. `InboxItem` has a `kind`, so other notices can be added
+  later.
+- **The migration was rewritten in place** (it's unmerged). Anyone who
+  applied the first version locally needs `supabase db reset`.
 
 ## 7. Risks and follow-ups
 
-- **Email enumeration.** `find_frugal_user` confirms whether an email has an
-  account, and there's no rate limiting in the API. That's acceptable for a
-  personal app among friends; a public deployment should add throttling or an
-  invite code.
-- **Unwanted links.** Anyone who knows your email can add you and put shares
-  on your People page. Unlink removes them, but they could link again. A
-  block-list is a follow-up.
-- **Mis-matching.** Two genuinely different payments of the same amount within
-  7 days could pair up. Each would then count once instead of twice, and both
-  sides would still be mirrors. There's no UI to unpair manually yet. A
-  workaround is to edit one share.
-- **Unlinking changes balances.** After an unlink each side counts only its
-  own shares, so the two balances usually stop matching. The confirm dialog
-  says so.
-- **Transaction edits don't re-run matching.** Matching runs on share saves
-  and links. Editing a paired transaction's amount makes the pair invalid on
-  read, and it counts twice until a share is saved again.
-- **Not done:** merging an auto-created contact into an existing one,
-  multi-person groups shared across users, notifications, showing the other
-  user's avatar.
+- **Old settle-ups that paid someone** were stored as plain shares. Money out
+  can't be told apart from a cost paid wholly for them, so the backfill marks
+  them `split`. Once that person is connected, those rows sync as splits.
+  Money in was correctly backfilled as `payment`.
+- **Username enumeration.** Anyone signed in can list usernames by prefix,
+  and check whether an exact email has an account. That's normal for this
+  kind of app, but the API has no rate limiting.
+- **Re-requesting after a decline is allowed**, and there's no block-list
+  yet. Repeated requests are possible.
+- **No push or email notifications.** Only the Inbox count and the People
+  page banner. The Inbox refreshes when pages reload or after an action,
+  not live.
+- **Not done:** merging duplicate contacts, groups shared across users,
+  showing the other user's avatar.
