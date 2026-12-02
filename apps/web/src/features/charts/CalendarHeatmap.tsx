@@ -1,243 +1,134 @@
-import { useMemo, useState } from 'react'
-import type { AmountKind, HeatmapDay, InsightMode } from 'shared-types'
-import { ChartTooltip } from '../../components/ChartTooltip'
-import { formatCurrency } from '../../lib/formatCurrency'
+import { useMemo, useState, type CSSProperties } from 'react'
 import { addDays, endOfMonth, format, parseISO, startOfMonth } from 'date-fns'
+import type { AmountKind, HeatmapDay } from 'shared-types'
+import { ChartTooltip } from '../../components/ChartTooltip'
+import { EmptyState } from '../../components/EmptyState'
+import { Skeleton } from '../../components/Skeleton'
+import { formatCurrency } from '../../lib/formatCurrency'
 
 interface CalendarHeatmapProps {
-  title: string
+  /** The month shown ('yyyy-MM'). */
+  month: string
   days: HeatmapDay[]
   kind: AmountKind
   currencyCode: string
-  period: string
-  mode: InsightMode
   loading?: boolean
-  /** Called with the date string when a day cell is clicked. */
+  /** Called with the date ('yyyy-MM-dd') when a day with activity is picked. */
   onSelect?: (date: string) => void
-  /** The currently-selected date — highlighted with an accent ring. */
+  /** The selected date: drawn with the accent ring. */
   selectedKey?: string | null
 }
 
-const WEEKDAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
-const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+/** Faintest fill for a day with any activity, so small days still register. */
+const MIN_INTENSITY = 0.15
+const LEGEND_STEPS = [0.15, 0.35, 0.55, 0.78, 1]
 
-type DayCell = { date: string; dayNum: number; day: HeatmapDay | null }
+type DayCell = { date: string; dayNum: number; day: HeatmapDay | null } | null
 
-function buildMonthGrid(date: Date, daysByDate: Map<string, HeatmapDay>): DayCell[][] {
-  const monthStart = startOfMonth(date)
-  const monthEnd = endOfMonth(date)
-  const startDay = monthStart.getDay()
-  const totalDays = monthEnd.getDate()
-
-  const weeks: DayCell[][] = []
-  let currentWeek: DayCell[] = []
-
-  for (let i = 0; i < startDay; i++) {
-    currentWeek.push({ date: '', dayNum: 0, day: null })
+/** The month as weeks of seven cells; null pads the first and last week. */
+function buildMonthGrid(monthStart: Date, daysByDate: Map<string, HeatmapDay>): DayCell[] {
+  const cells: DayCell[] = Array.from({ length: monthStart.getDay() }, () => null)
+  const total = endOfMonth(monthStart).getDate()
+  for (let dayNum = 1; dayNum <= total; dayNum++) {
+    const date = format(addDays(monthStart, dayNum - 1), 'yyyy-MM-dd')
+    cells.push({ date, dayNum, day: daysByDate.get(date) ?? null })
   }
-
-  for (let dayNum = 1; dayNum <= totalDays; dayNum++) {
-    const currentDate = addDays(monthStart, dayNum - 1)
-    const dateStr = format(currentDate, 'yyyy-MM-dd')
-    currentWeek.push({ date: dateStr, dayNum, day: daysByDate.get(dateStr) ?? null })
-
-    if (currentWeek.length === 7) {
-      weeks.push(currentWeek)
-      currentWeek = []
-    }
-  }
-
-  if (currentWeek.length > 0) {
-    while (currentWeek.length < 7) {
-      currentWeek.push({ date: '', dayNum: 0, day: null })
-    }
-    weeks.push(currentWeek)
-  }
-
-  return weeks
+  while (cells.length % 7 !== 0) cells.push(null)
+  return cells
 }
 
-function DayCellBlock({ cell, baseColor, maxAmount, onHover, onLeave, onClick }: { cell: DayCell; baseColor: string; maxAmount: number; onHover: (e: React.MouseEvent) => void; onLeave: () => void; onClick?: () => void }) {
-  const isEmpty = cell.dayNum === 0
-  const hasData = cell.day !== null
-  const opacity = hasData ? Math.max(0.15, Math.sqrt(cell.day!.total / maxAmount)) : 1
-
-  if (isEmpty) {
-    return <div style={{ height: '22px' }} />
-  }
-
-  return (
-    <div
-      style={{
-        height: '22px',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        borderRadius: '4px',
-        position: 'relative',
-        cursor: hasData ? 'pointer' : 'default',
-      }}
-      onMouseEnter={onHover}
-      onMouseLeave={onLeave}
-      onClick={hasData && onClick ? onClick : undefined}
-    >
-      <div
-        style={{
-          position: 'absolute',
-          inset: 0,
-          borderRadius: '4px',
-          background: hasData ? baseColor : 'var(--surface-raised)',
-          opacity,
-          transition: 'opacity var(--transition)',
-        }}
-      />
-      <span
-        style={{
-          fontSize: '0.6rem',
-          fontWeight: 500,
-          color: 'var(--text)',
-          position: 'relative',
-          zIndex: 1,
-        }}
-      >
-        {cell.dayNum}
-      </span>
-    </div>
-  )
-}
-
-export function CalendarHeatmap({ title, days, kind, currencyCode, period, mode, loading, onSelect, selectedKey }: CalendarHeatmapProps) {
+/**
+ * Monthly view of "by date": a calendar whose days fill in proportion to how
+ * much moved that day (square-root scaled, so one big day doesn't wash out the
+ * rest). Days with activity are buttons; hover or focus shows the amount.
+ */
+export function CalendarHeatmap({ month, days, kind, currencyCode, loading, onSelect, selectedKey }: CalendarHeatmapProps) {
   const [tooltip, setTooltip] = useState<{ date: string; amount: string; x: number; y: number } | null>(null)
 
+  const daysByDate = useMemo(() => new Map(days.map((d) => [d.date, d])), [days])
   const maxAmount = useMemo(() => Math.max(...days.map((d) => d.total), 1), [days])
-
-  const daysByDate = useMemo(() => {
-    const map = new Map<string, HeatmapDay>()
-    for (const day of days) map.set(day.date, day)
-    return map
-  }, [days])
-
-  const baseColor = kind === 'expense' ? 'var(--outflow)' : 'var(--amount-positive)'
-
-  const calendarGrid = useMemo(() => buildMonthGrid(parseISO(period + '-01'), daysByDate), [period, daysByDate])
+  const cells = useMemo(() => buildMonthGrid(startOfMonth(parseISO(month + '-01')), daysByDate), [month, daysByDate])
 
   if (loading) {
     return (
-      <div style={{ position: 'relative' }}>
-        <h4 style={{ fontSize: '0.95rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: 'var(--space-2)' }}>{title}</h4>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '4px', marginBottom: '4px' }}>
-          {WEEKDAYS.map((day, i) => (
-            <div key={i} style={{ textAlign: 'center', fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-muted)', padding: '4px 0' }}>{day}</div>
-          ))}
-        </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '4px' }}>
+      <div className="heatmap" aria-busy="true">
+        <div className="heatmap-grid">
           {Array.from({ length: 35 }).map((_, i) => (
-            <div key={i} style={{ height: '40px', borderRadius: '6px', background: 'var(--surface-raised)' }} />
+            <Skeleton key={i} shape="block" height={40} />
           ))}
         </div>
       </div>
     )
   }
 
-  if (mode === 'yearly') {
-    const year = Number(period)
-    const months = Array.from({ length: 12 }, (_, i) => new Date(year, i, 1))
-
+  if (days.length === 0) {
     return (
-      <div className="insight-heatmap" style={{ position: 'relative' }}>
-        <h4 style={{ fontSize: '0.95rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: 'var(--space-2)' }}>{title}</h4>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 'var(--space-4)' }}>
-          {months.map((monthDate, idx) => {
-            const grid = buildMonthGrid(monthDate, daysByDate)
-            return (
-              <div key={idx}>
-                <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '6px' }}>
-                  {MONTH_NAMES[idx]}
-                </div>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '2px' }}>
-                  {WEEKDAYS.map((d, i) => (
-                    <div key={i} style={{ textAlign: 'center', fontSize: '0.55rem', color: 'var(--text-muted)' }}>{d}</div>
-                  ))}
-                  {grid.flatMap((week, wi) =>
-                    week.map((cell, di) => (
-                      <DayCellBlock
-                        key={`${wi}-${di}`}
-                        cell={cell}
-                        baseColor={baseColor}
-                        maxAmount={maxAmount}
-                        onHover={(e) => {
-                          if (cell.day) {
-                            const rect = (e.currentTarget as HTMLElement).getBoundingClientRect()
-                            setTooltip({ date: cell.date, amount: formatCurrency(cell.day.total, currencyCode), x: rect.left + rect.width / 2, y: rect.top - 8 })
-                          }
-                        }}
-                        onLeave={() => setTooltip(null)}
-                        onClick={() => cell.day && onSelect?.(cell.date)}
-                      />
-                    ))
-                  )}
-                </div>
-              </div>
-            )
-          })}
-        </div>
-
-        {tooltip && (
-          <div className="chart-tooltip-anchor" style={{ left: tooltip.x, top: tooltip.y }}>
-            <ChartTooltip title={format(parseISO(tooltip.date), 'MMM d, yyyy')} rows={[{ value: tooltip.amount }]} />
-          </div>
-        )}
-      </div>
+      <EmptyState
+        title={kind === 'expense' ? 'No spending in this month' : 'No income in this month'}
+        description="Pick another month, or import transactions for this one."
+      />
     )
+  }
+
+  const color = kind === 'expense' ? 'var(--outflow)' : 'var(--amount-positive)'
+  const showTooltip = (el: HTMLElement, date: string, total: number) => {
+    const rect = el.getBoundingClientRect()
+    setTooltip({ date, amount: formatCurrency(total, currencyCode), x: rect.left + rect.width / 2, y: rect.top - 8 })
   }
 
   return (
-    <div className="insight-heatmap" style={{ position: 'relative' }}>
-      <h4 style={{ fontSize: '0.95rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: 'var(--space-2)' }}>{title}</h4>
-      <div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '4px', marginBottom: '4px' }}>
-          {WEEKDAYS.map((day, i) => (
-            <div key={i} style={{ textAlign: 'center', fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-muted)', padding: '4px 0' }}>{day}</div>
-          ))}
-        </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '4px' }}>
-          {calendarGrid.map((week, weekIndex) =>
-            week.map(({ date, dayNum, day }, dayIndex) => {
-              const isEmpty = dayNum === 0
-              const hasData = day !== null
-              const opacity = hasData ? Math.max(0.15, Math.sqrt(day.total / maxAmount)) : 1
+    <div className="heatmap insight-chart" style={{ '--heatmap-color': color } as CSSProperties}>
+      <div className="heatmap-grid heatmap-weekdays" aria-hidden="true">
+        {WEEKDAYS.map((d) => (
+          <span key={d}>{d}</span>
+        ))}
+      </div>
+      <div className="heatmap-grid">
+        {cells.map((cell, i) => {
+          if (!cell) return <span key={i} className="heatmap-day is-pad" aria-hidden="true" />
+          const { date, dayNum, day } = cell
+          if (!day) {
+            return (
+              <span key={date} className="heatmap-day">
+                <span className="heatmap-day-num">{dayNum}</span>
+              </span>
+            )
+          }
+          const intensity = Math.max(MIN_INTENSITY, Math.sqrt(day.total / maxAmount))
+          const amount = formatCurrency(day.total, currencyCode)
+          return (
+            <button
+              key={date}
+              type="button"
+              className={`heatmap-day has-data${selectedKey === date ? ' is-selected' : ''}`}
+              aria-pressed={onSelect ? selectedKey === date : undefined}
+              aria-label={`${format(parseISO(date), 'EEEE, MMMM d')}: ${amount}`}
+              disabled={!onSelect}
+              onClick={() => onSelect?.(date)}
+              onMouseEnter={(e) => showTooltip(e.currentTarget, date, day.total)}
+              onMouseLeave={() => setTooltip(null)}
+              onFocus={(e) => showTooltip(e.currentTarget, date, day.total)}
+              onBlur={() => setTooltip(null)}
+            >
+              <span className="heatmap-day-fill" style={{ opacity: intensity }} aria-hidden="true" />
+              <span className="heatmap-day-num">{dayNum}</span>
+            </button>
+          )
+        })}
+      </div>
 
-              return (
-                <div
-                  key={`${weekIndex}-${dayIndex}`}
-                  className={`heatmap-day${hasData && onSelect && selectedKey === date ? ' is-selected' : ''}`}
-                  role={hasData && onSelect ? 'button' : undefined}
-                  tabIndex={hasData && onSelect ? 0 : undefined}
-                  aria-pressed={hasData && onSelect && selectedKey !== undefined ? selectedKey === date : undefined}
-                  aria-label={hasData && onSelect ? `${format(parseISO(date), 'MMM d')}: ${formatCurrency(day.total, currencyCode)}` : undefined}
-                  onClick={hasData && onSelect ? () => onSelect(date) : undefined}
-                  onKeyDown={hasData && onSelect ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelect(date) } } : undefined}
-                  style={{ height: '40px', display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: '6px', position: 'relative', cursor: hasData ? 'pointer' : 'default', visibility: isEmpty ? 'hidden' : 'visible' }}
-                  onMouseEnter={(e) => {
-                    if (day) {
-                      const rect = e.currentTarget.getBoundingClientRect()
-                      setTooltip({ date, amount: formatCurrency(day.total, currencyCode), x: rect.left + rect.width / 2, y: rect.top - 8 })
-                    }
-                  }}
-                  onMouseLeave={() => setTooltip(null)}
-                >
-                  <div style={{ position: 'absolute', inset: 0, borderRadius: '6px', background: hasData ? baseColor : 'var(--surface-raised)', opacity, transition: 'opacity var(--transition)' }} />
-                  <span style={{ fontSize: '0.8rem', fontWeight: 500, color: 'var(--text)', position: 'relative', zIndex: 1 }}>{dayNum}</span>
-                </div>
-              )
-            })
-          )}
-        </div>
+      <div className="heatmap-legend" aria-hidden="true">
+        <span>Less</span>
+        {LEGEND_STEPS.map((o) => (
+          <span key={o} className="heatmap-legend-swatch" style={{ opacity: o }} />
+        ))}
+        <span>More</span>
       </div>
 
       {tooltip && (
         <div className="chart-tooltip-anchor" style={{ left: tooltip.x, top: tooltip.y }}>
-          <ChartTooltip title={format(parseISO(tooltip.date), 'MMM d, yyyy')} rows={[{ value: tooltip.amount }]} />
+          <ChartTooltip title={format(parseISO(tooltip.date), 'EEE, MMM d')} rows={[{ value: tooltip.amount }]} />
         </div>
       )}
     </div>

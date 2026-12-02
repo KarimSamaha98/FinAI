@@ -1,134 +1,101 @@
 import { useMemo } from 'react'
-import { Bar, BarChart, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { ChartTooltip } from '../../components/ChartTooltip'
+import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import type { AmountKind, HeatmapDay } from 'shared-types'
-import { formatCurrency } from '../../lib/formatCurrency'
-import { format, parseISO } from 'date-fns'
+import { ChartTooltip } from '../../components/ChartTooltip'
+import { EmptyState } from '../../components/EmptyState'
+import { Skeleton } from '../../components/Skeleton'
+import { formatCompactCurrency, formatCurrency } from '../../lib/formatCurrency'
+import { formatPeriod } from '../../lib/period'
 import { ColumnHitTargets } from './ColumnHitTargets'
 import { useAnimateOnDataChange } from './useAnimateOnDataChange'
 
+const CHART_HEIGHT = 240
+const MONTH_LABELS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
 interface MonthlyBarChartProps {
-  title: string
+  /** The year shown ('yyyy'): all twelve months get a column, empty ones included. */
+  year: string
   days: HeatmapDay[]
   kind: AmountKind
   currencyCode: string
   loading?: boolean
-  /** Called with the month key ('yyyy-MM') when a bar is clicked. */
+  /** Called with the month key ('yyyy-MM') when a column is clicked. */
   onSelect?: (monthKey: string) => void
-  /** The currently-selected month key — highlighted with an accent ring. */
+  /** The selected month key; the other columns recede. */
   selectedKey?: string | null
 }
 
-interface TooltipPayloadEntry {
-  payload: { monthLabel: string; total: number }
+interface MonthDatum {
+  monthKey: string
+  monthLabel: string
+  total: number
 }
 
-function MonthTooltip({ active, payload, currencyCode }: { active?: boolean; payload?: TooltipPayloadEntry[]; currencyCode: string }) {
+function MonthTooltip({ active, payload, currencyCode }: { active?: boolean; payload?: { payload: MonthDatum }[]; currencyCode: string }) {
   if (!active || !payload?.length) return null
-  const { monthLabel, total } = payload[0].payload
-  return <ChartTooltip title={monthLabel} rows={[{ value: formatCurrency(total, currencyCode) }]} />
+  const { monthKey, total } = payload[0].payload
+  return <ChartTooltip title={formatPeriod('monthly', monthKey)} rows={[{ value: formatCurrency(total, currencyCode) }]} />
 }
 
-export function MonthlyBarChart({ title, days, kind, currencyCode, loading, onSelect, selectedKey }: MonthlyBarChartProps) {
-  const monthlyData = useMemo(() => {
+/** Yearly view of "by date": one column per month of the year. */
+export function MonthlyBarChart({ year, days, kind, currencyCode, loading, onSelect, selectedKey }: MonthlyBarChartProps) {
+  const monthlyData = useMemo<MonthDatum[]>(() => {
     const totals = new Map<string, number>()
     for (const day of days) {
       const monthKey = day.date.slice(0, 7)
       totals.set(monthKey, (totals.get(monthKey) ?? 0) + day.total)
     }
-    return [...totals.entries()]
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([monthKey, total]) => ({
-        monthKey,
-        monthLabel: format(parseISO(monthKey + '-01'), 'MMM'),
-        total,
-      }))
-  }, [days])
+    return MONTH_LABELS.map((monthLabel, i) => {
+      const monthKey = `${year}-${String(i + 1).padStart(2, '0')}`
+      return { monthKey, monthLabel, total: totals.get(monthKey) ?? 0 }
+    })
+  }, [days, year])
   const barAnimation = useAnimateOnDataChange(monthlyData)
 
   if (loading) {
-    const skeletonData = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'].map((label, i) => ({
-      monthKey: 'skel',
-      monthLabel: label,
-      total: 400 + (i % 5) * 120,
-    }))
-
-    return (
-      <div>
-        <h4 style={{ fontSize: '0.95rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: 'var(--space-2)' }}>{title}</h4>
-        <ResponsiveContainer width="100%" height={220}>
-          <BarChart data={skeletonData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} barSize={28} barGap={4}>
-            <XAxis dataKey="monthLabel" stroke="var(--border)" tick={{ fill: 'var(--text-muted)', fontSize: 12 }} tickLine={false} />
-            <YAxis stroke="var(--border)" tick={false} tickLine={false} width={48} />
-            <Bar dataKey="total" radius={[4, 4, 0, 0]}>
-              {skeletonData.map((_, i) => (
-                <Cell key={i} fill="var(--surface-raised)" />
-              ))}
-            </Bar>
-          </BarChart>
-        </ResponsiveContainer>
-      </div>
-    )
+    return <Skeleton shape="block" height={CHART_HEIGHT} />
   }
 
-  if (monthlyData.length === 0) {
+  if (days.length === 0) {
     return (
-      <div>
-        <h4 style={{ fontSize: '0.95rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: 'var(--space-2)' }}>{title}</h4>
-        <p style={{ color: 'var(--text-muted)' }}>No data for this period.</p>
-      </div>
+      <EmptyState
+        title={kind === 'expense' ? 'No spending in this year' : 'No income in this year'}
+        description="Pick another year, or import transactions for this one."
+      />
     )
   }
 
   const barColor = kind === 'expense' ? 'var(--outflow)' : 'var(--amount-positive)'
+  const pickable = (i: number) => monthlyData[i].total > 0
 
   return (
-    <div>
-      <h4 style={{ fontSize: '0.95rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: 'var(--space-2)' }}>{title}</h4>
-      <ResponsiveContainer width="100%" height={220}>
-        <BarChart
-          data={monthlyData}
-          margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
-          barSize={28}
-          barGap={4}
-          style={onSelect ? { cursor: 'pointer' } : undefined}
-        >
-          <XAxis
-            dataKey="monthLabel"
-            stroke="var(--border)"
-            tick={{ fill: 'var(--text-muted)', fontSize: 12 }}
-            tickLine={false}
-          />
+    <div className="insight-chart">
+      <ResponsiveContainer width="100%" height={CHART_HEIGHT}>
+        <BarChart data={monthlyData} margin={{ top: 8, right: 4, left: 0, bottom: 0 }} style={onSelect ? { cursor: 'pointer' } : undefined}>
+          <CartesianGrid stroke="var(--separator)" strokeDasharray="2 4" vertical={false} />
+          <XAxis dataKey="monthLabel" axisLine={false} tickLine={false} interval={0} tick={{ fill: 'var(--text-muted)', fontSize: 12 }} />
           <YAxis
-            stroke="var(--border)"
-            tick={{ fill: 'var(--text-muted)', fontSize: 12 }}
+            orientation="right"
+            axisLine={false}
             tickLine={false}
-            tickFormatter={(v: number) => {
-              if (v >= 1000) return `$${(v / 1000).toFixed(0)}k`
-              return `$${v}`
-            }}
-            width={48}
+            tick={{ fill: 'var(--text-muted)', fontSize: 12 }}
+            tickFormatter={(v: number) => (v === 0 ? '0' : formatCompactCurrency(v, currencyCode))}
+            width={60}
           />
-          <Tooltip
-            content={<MonthTooltip currencyCode={currencyCode} />}
-            cursor={{ fill: 'var(--border)', opacity: 0.2 }}
-            isAnimationActive={false}
-          />
-          <Bar dataKey="total" radius={[4, 4, 0, 0]} {...barAnimation}>
-            {monthlyData.map((m, i) => {
-              const isSelected = selectedKey === m.monthKey
-              return (
-                <Cell
-                  key={i}
-                  fill={barColor}
-                  opacity={selectedKey && !isSelected ? 0.45 : 1}
-                  stroke={isSelected ? 'var(--accent)' : 'none'}
-                  strokeWidth={isSelected ? 2 : 0}
-                />
-              )
-            })}
+          <Tooltip content={<MonthTooltip currencyCode={currencyCode} />} cursor={{ fill: 'var(--fill-quaternary)' }} isAnimationActive={false} />
+          <Bar dataKey="total" maxBarSize={32} radius={[4, 4, 0, 0]} {...barAnimation}>
+            {monthlyData.map((m) => (
+              <Cell key={m.monthKey} fill={barColor} fillOpacity={selectedKey && selectedKey !== m.monthKey ? 0.4 : 1} />
+            ))}
           </Bar>
-          {onSelect && <ColumnHitTargets count={monthlyData.length} onPick={(i) => onSelect(monthlyData[i].monthKey)} />}
+          {onSelect && (
+            <ColumnHitTargets
+              count={monthlyData.length}
+              onPick={(i) => {
+                if (pickable(i)) onSelect(monthlyData[i].monthKey)
+              }}
+            />
+          )}
         </BarChart>
       </ResponsiveContainer>
     </div>

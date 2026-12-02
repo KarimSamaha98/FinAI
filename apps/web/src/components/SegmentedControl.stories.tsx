@@ -25,7 +25,7 @@ function Demo({ options, initial, wide }: { options: string[]; initial: string; 
       value={value}
       onChange={setValue}
       options={options.map((o) => ({ value: o, label: o }))}
-      className={wide ? 'insights-flow-tabs' : undefined}
+      className={wide ? 'segmented--block' : undefined}
     />
   )
 }

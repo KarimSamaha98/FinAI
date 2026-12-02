@@ -62,7 +62,7 @@ export function readInsightsView(params: URLSearchParams): InsightsView {
 }
 
 export interface BreakdownDetails {
-  /** The dates to fetch: the month for a yearly By Date bar, else the selected period. */
+  /** The dates to fetch: the day or month picked on By Date, else the selected period. */
   range: { from: string; to: string }
   /** Which fetched rows belong to the breakdown. */
   match: (row: DisplayRow) => boolean
@@ -75,7 +75,9 @@ export function breakdownDetails(split: ActiveSplit, mode: InsightMode, period: 
   const { type, itemKey, kind } = split
   // In yearly mode the By Date chart targets a month ('yyyy-MM'); in monthly mode a day ('yyyy-MM-dd').
   const isMonth = type === 'calendar' && itemKey.length === 7
-  const range = isMonth ? periodRange('monthly', itemKey) : periodRange(mode, period)
+  const isDay = type === 'calendar' && !isMonth
+  // A day fetches (and hands off to Transactions) just that day, not the whole period.
+  const range = isMonth ? periodRange('monthly', itemKey) : isDay ? { from: itemKey, to: itemKey } : periodRange(mode, period)
   const match = (row: DisplayRow) => {
     if (rowKind(row) !== kind) return false
     if (type === 'category') return categoryKey(row.categoryId) === itemKey
