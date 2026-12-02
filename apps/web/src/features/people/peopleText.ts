@@ -1,4 +1,4 @@
-import type { PersonSummary } from 'shared-types'
+import type { ContactLink, PersonSummary } from 'shared-types'
 import { formatCurrency } from '../../lib/formatCurrency'
 
 export type PersonStatusTone = 'owed' | 'owe' | 'settled'
@@ -22,4 +22,21 @@ export function balancesDetail(person: PersonSummary): string | null {
   const { balances, homeCurrencyCode } = person
   if (balances.length === 0 || (balances.length === 1 && balances[0].currencyCode === homeCurrencyCode)) return null
   return balances.map((b) => `In ${b.currencyCode}: ${balanceText(b.amount, b.currencyCode)}`).join(' · ')
+}
+
+/** A linked person's connection, for their page: a short badge and one sentence on what's in sync. */
+export function linkStatusText(link: ContactLink, name: string): { badge: string; note: string } {
+  switch (link.status) {
+    case 'connected':
+      return {
+        badge: 'Connected',
+        note: `Costs either of you split with the other are in sync. Payments are each person’s own record, so your balance and ${name}’s can differ until you both record them.`,
+      }
+    case 'pending':
+      return { badge: 'Request sent', note: `Waiting for ${name} to accept. Until then, nothing here is in sync; you can still split costs with them.` }
+    case 'declined':
+      return { badge: 'Declined', note: `${name} declined your request. Nothing here is in sync.` }
+    case 'disconnected':
+      return { badge: 'Not connected', note: `${name} isn’t connected with you anymore. Nothing here is in sync.` }
+  }
 }

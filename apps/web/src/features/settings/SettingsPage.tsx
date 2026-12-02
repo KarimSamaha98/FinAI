@@ -17,6 +17,8 @@ export function SettingsPage() {
   const { options: currencyOptions } = useCurrencies()
   const [photoError, setPhotoError] = useState<string | null>(null)
   const [uploading, setUploading] = useState(false)
+  const [usernameError, setUsernameError] = useState<string | null>(null)
+  const [usernameSaved, setUsernameSaved] = useState(false)
   const countryOptions = useMemo(() => [{ value: '', label: 'Not set' }, ...listCountries().map((c) => ({ value: c.code, label: c.name }))], [])
 
   async function handlePhoto(file: File | undefined) {
@@ -33,6 +35,21 @@ export function SettingsPage() {
       setPhotoError(err instanceof Error ? err.message : 'We couldn’t upload photo. Try again.')
     } finally {
       setUploading(false)
+    }
+  }
+
+  /** Saves a new username (lowercase; 3–20 letters, numbers, _ or .); the API says if it's taken. */
+  async function saveUsername(value: string) {
+    const username = value.trim().replace(/^@/, '').toLowerCase()
+    setUsernameSaved(false)
+    if (!profile || username === profile.username) return setUsernameError(null)
+    if (!/^[a-z0-9_.]{3,20}$/.test(username)) return setUsernameError('Use 3–20 letters, numbers, _ or .')
+    try {
+      await updateProfile({ username })
+      setUsernameError(null)
+      setUsernameSaved(true)
+    } catch (err) {
+      setUsernameError(err instanceof Error && err.message ? err.message : 'We couldn’t save your username. Try again.')
     }
   }
 
@@ -73,6 +90,29 @@ export function SettingsPage() {
               }}
             />
           </label>
+          <label>
+            Username
+            <span className="username-field">
+              <span className="username-field-at" aria-hidden="true">
+                @
+              </span>
+              <input
+                type="text"
+                maxLength={21}
+                autoCapitalize="none"
+                autoComplete="off"
+                spellCheck={false}
+                defaultValue={profile.username}
+                aria-describedby="username-help"
+                aria-invalid={usernameError ? true : undefined}
+                onBlur={(e) => void saveUsername(e.target.value)}
+              />
+            </span>
+            <span id="username-help" className="field-label">
+              {usernameSaved ? 'Saved. ' : ''}People on Frugal can find you by this or by your email, to connect and split costs.
+            </span>
+          </label>
+          {usernameError && <Alert variant="error">{usernameError}</Alert>}
           <label>
             Country
             <FieldSelect value={profile.countryCode ?? ''} options={countryOptions} onChange={(code) => updateProfile({ countryCode: code || null })} />

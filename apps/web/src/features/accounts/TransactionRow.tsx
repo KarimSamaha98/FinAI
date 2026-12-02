@@ -19,6 +19,12 @@ interface TransactionRowProps {
   showDate?: boolean
   /** Opens the row's actions, anchored to the row. Omit for a display-only row (e.g. the CSV wizard's preview). */
   onClick?: (anchor: HTMLElement) => void
+  /**
+   * A short note at the end of the meta line, e.g. on a person's page
+   * whether the row is in sync with them ("sync") or only in the user's
+   * books ("local").
+   */
+  note?: { label: string; tone: 'sync' | 'local' }
 }
 
 /** 1-based index of a portion's month within its split, e.g. Sep within Sep–Aug = 1. */
@@ -67,7 +73,7 @@ function shortDate(iso: string): string {
  * and which month stay in the accessible label). A flagged row shows a flag
  * ("needs attention"). Income is teal, expenses use the text colour.
  */
-export function TransactionRow({ row, categories, accounts, splitByTransactionId, showAccount = false, showDate = true, onClick }: TransactionRowProps) {
+export function TransactionRow({ row, categories, accounts, splitByTransactionId, showAccount = false, showDate = true, onClick, note }: TransactionRowProps) {
   const isSplitPortion = row.kind === 'month_split_portion'
   const isGroup = row.kind === 'reconciliation_net'
   const split = isSplitPortion ? splitByTransactionId?.get(row.sourceTransactionIds[0]) : undefined
@@ -98,7 +104,7 @@ export function TransactionRow({ row, categories, accounts, splitByTransactionId
           : null
   const kindLabel = kind?.label ?? null
   const amount = formatCurrency(row.amount, row.currencyCode)
-  const ariaLabel = [row.flagged ? 'Needs attention' : null, formatDate(row.date), description, amount, categoryLabel, showAccount ? account?.name : null, kindLabel, splitMeta, peopleText, transferText]
+  const ariaLabel = [row.flagged ? 'Needs attention' : null, formatDate(row.date), description, amount, categoryLabel, showAccount ? account?.name : null, kindLabel, splitMeta, peopleText, transferText, note?.label]
     .filter(Boolean)
     .join(', ')
 
@@ -139,6 +145,12 @@ export function TransactionRow({ row, categories, accounts, splitByTransactionId
               </span>
             )}
             {showDate && <span className="txn-meta-date">{shortDate(row.date)}</span>}
+            {note && (
+              <span className={`txn-meta-note is-${note.tone}`}>
+                {note.tone === 'sync' && <LinkIcon />}
+                {note.label}
+              </span>
+            )}
           </span>
         </span>
 

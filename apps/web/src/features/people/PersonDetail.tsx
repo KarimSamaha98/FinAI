@@ -21,7 +21,7 @@ import { SettleUpWizard } from './SettleUpWizard'
 import { RenameSheet } from './RenameSheet'
 import { LinkPersonSheet } from './AddPersonSheet'
 import { LinkedShares } from './LinkedShares'
-import { balancesDetail, personStatus } from './peopleText'
+import { balancesDetail, linkStatusText, personStatus } from './peopleText'
 
 interface PersonDetailProps {
   contactId: string
@@ -56,6 +56,15 @@ export function PersonDetail({ contactId, onBack }: PersonDetailProps) {
   const rows = person?.transactions ?? []
   const link = summary?.contact.link ?? null
   const linkedShares = person?.linkedShares ?? []
+  const linkText = link ? linkStatusText(link, name) : null
+  // Which of the user's own transactions with them sync (splits, once connected).
+  const kindByTransaction = new Map((person?.shares ?? []).map((s) => [s.transactionId, s.kind]))
+  const noteFor = (transactionId: string) => {
+    if (!link) return undefined
+    const kind = kindByTransaction.get(transactionId)
+    if (kind === 'payment') return { label: 'Only in your books', tone: 'local' as const }
+    return link.status === 'connected' ? { label: 'In sync', tone: 'sync' as const } : { label: 'Not in sync', tone: 'local' as const }
+  }
 
   const back = (
     <button type="button" className="text-button person-detail-back" onClick={onBack}>
@@ -94,16 +103,13 @@ export function PersonDetail({ contactId, onBack }: PersonDetailProps) {
             <div className="person-hero-text">
               <h2 className="person-hero-name">
                 {name}
-                {link && (
-                  <Badge
-                    variant={link.active ? 'accent' : 'neutral'}
-                    className="person-link-badge"
-                    title={link.active ? `${link.frugalName} on Frugal: you both see this balance` : `${link.frugalName} on Frugal: the link isn’t active`}
-                  >
-                    <LinkIcon /> On Frugal
+                {link && linkText && (
+                  <Badge variant={link.status === 'connected' ? 'accent' : 'neutral'} className="person-link-badge" title={`@${link.username} on Frugal`}>
+                    <LinkIcon /> {linkText.badge}
                   </Badge>
                 )}
               </h2>
+              {link && <span className="person-hero-handle">@{link.username}</span>}
               <span className={`person-status is-${status.tone}`}>{status.label}</span>
               {summary.net !== 0 && <PrivateAmount className="mono person-hero-amount" amount={Math.abs(summary.net)} currencyCode={summary.homeCurrencyCode} />}
               {detail && <span className="person-hero-detail">{detail}</span>}
@@ -120,6 +126,8 @@ export function PersonDetail({ contactId, onBack }: PersonDetailProps) {
             </div>
           </Card>
 
+          {linkText && <p className="person-link-note">{linkText.note}</p>}
+
           {link && <LinkedShares name={name} items={linkedShares} />}
 
           {rows.length === 0 && linkedShares.length === 0 ? (
@@ -129,7 +137,7 @@ export function PersonDetail({ contactId, onBack }: PersonDetailProps) {
                 title={`Nothing with ${name} yet`}
                 description={
                   link
-                    ? `Open a transaction in Transactions and choose “Split with people” to share it with them. What ${name} shares with you shows up here too.`
+                    ? `Open a transaction in Transactions and choose “Split with people” to share it with them. What ${name} splits with you shows up here too once you’re connected.`
                     : 'Open a transaction in Transactions and choose “Split with people” to share it with them.'
                 }
               />
@@ -139,7 +147,15 @@ export function PersonDetail({ contactId, onBack }: PersonDetailProps) {
               {rows.map((row, index) => (
                 <Fragment key={row.sourceTransactionIds[0]}>
                   {(index === 0 || rows[index - 1].date !== row.date) && <TransactionDayHeader date={row.date} />}
-                  <TransactionRow row={row} categories={categories} accounts={accounts} showAccount={accounts.length > 1} showDate={false} onClick={() => setViewingShared(row.sourceTransactionIds[0])} />
+                  <TransactionRow
+                    row={row}
+                    categories={categories}
+                    accounts={accounts}
+                    showAccount={accounts.length > 1}
+                    showDate={false}
+                    note={noteFor(row.sourceTransactionIds[0])}
+                    onClick={() => setViewingShared(row.sourceTransactionIds[0])}
+                  />
                 </Fragment>
               ))}
             </ul>
@@ -155,8 +171,8 @@ export function PersonDetail({ contactId, onBack }: PersonDetailProps) {
         items={[
           { label: 'Rename', icon: <PencilIcon />, onSelect: () => setRenaming(true) },
           link
-            ? { label: 'Unlink from Frugal', icon: <LinkIcon />, onSelect: () => setUnlinking(true) }
-            : { label: 'Link to their Frugal account', icon: <LinkIcon />, onSelect: () => setLinking(true) },
+            ? { label: link.status === 'pending' ? 'Cancel request' : 'Unlink from Frugal', icon: <LinkIcon />, onSelect: () => setUnlinking(true) }
+            : { label: 'Connect on Frugal', icon: <LinkIcon />, onSelect: () => setLinking(true) },
           { label: 'Delete', icon: <TrashIcon />, danger: true, onSelect: () => setDeleting(true) },
         ]}
       />
@@ -179,15 +195,14 @@ export function PersonDetail({ contactId, onBack }: PersonDetailProps) {
       <ConfirmDialog
         open={unlinking}
         onClose={() => setUnlinking(false)}
-        title={`Unlink ${name}?`}
-        confirmLabel="Unlink"
+        title={link?.status === 'pending' ? `Cancel your request to ${name}?` : `Unlink ${name}?`}
+        confirmLabel={link?.status === 'pending' ? 'Cancel request' : 'Unlink'}
         onConfirm={async () => {
           await peopleApi.unlinkContact(contactId)
         }}
       >
         <p>
-          You’ll each keep the other as a plain name with your own shares, but you’ll stop seeing what they share with you (and they’ll stop seeing yours), so
-          your balances may no longer match. Linking again brings it all back.
+          {name} stays in your People as a plain name, with everything you recorded. You’ll stop seeing the costs they split with you, and they’ll stop seeing yours.
         </p>
       </ConfirmDialog>
       {linking && <LinkPersonSheet contactId={contactId} name={name} onClose={() => setLinking(false)} />}

@@ -1,5 +1,5 @@
 /** Deterministic sample data for stories (shapes from shared-types). */
-import type { Account, AccountSummary, Category, CategoryIconKey, Contact, DisplayRow, PeopleSummary, PersonDetail, PersonShareItem, PersonSummary, SettleUpCandidate, SplitGroup } from 'shared-types'
+import type { Account, AccountSummary, Category, CategoryIconKey, Contact, DisplayRow, InboxItem, PeopleSummary, PersonDetail, PersonShareItem, PersonSummary, SettleUpCandidate, SplitGroup } from 'shared-types'
 
 const NOW = '2026-11-28T12:00:00.000Z'
 const USER = '00000000-0000-4000-8000-000000000001'
@@ -110,7 +110,7 @@ export const tickets = row(13, '2026-11-18', 'Concert tickets', -90, null, 1, { 
 export const groceries = row(14, '2026-11-25', 'Costco run', -64, 0, 0, { people: split(sam) })
 
 function shareItem(n: number, r: DisplayRow, amount: number): PersonShareItem {
-  return { shareId: id(600 + n), transactionId: r.sourceTransactionIds[0], date: r.date, description: r.description, currencyCode: 'USD', amount, matched: false }
+  return { shareId: id(600 + n), transactionId: r.sourceTransactionIds[0], date: r.date, description: r.description, currencyCode: 'USD', amount, kind: amount < 0 ? 'payment' : 'split' }
 }
 
 /** Sam: 32 (Costco) + 30 (dinner) + 45 (tickets) − 75 (e-transfer) = 32. */
@@ -125,21 +125,27 @@ export const samDetail: PersonDetail = {
 }
 
 /**
- * Sam as a linked Frugal user: on top of the user's own shares, Sam split a
- * $60 cab with the user (−$30: the user owes Sam for it), and Sam's side of
- * the $75 e-transfer, already counted by the user's own record of it.
- * 32 − 30 = 2.
+ * Sam as a connected Frugal user: on top of the user's own shares, Sam split
+ * a $60 cab with the user (−$30: the user owes Sam for it), in sync. The
+ * user's record of Sam's $75 e-transfer is a payment: only in the user's
+ * books. 32 − 30 = 2.
  */
-export const linkedSam: Contact = { ...sam, link: { active: true, frugalName: 'Sam Lee' } }
+export const linkedSam: Contact = { ...sam, link: { status: 'connected', username: 'samlee', frugalName: 'Sam Lee' } }
 export const linkedSamDetail: PersonDetail = {
   ...samDetail,
   summary: { ...samSummary, contact: linkedSam, net: 2, balances: [{ currencyCode: 'USD', amount: 2 }] },
-  shares: samDetail.shares.map((s) => (s.amount === -75 ? { ...s, matched: true } : s)),
-  linkedShares: [
-    { shareId: id(701), date: '2026-11-26', description: 'Uber to the airport', currencyCode: 'USD', transactionAmount: -60, amount: -30, counted: true },
-    { shareId: id(702), date: '2026-11-25', description: 'E-transfer to Alex', currencyCode: 'USD', transactionAmount: -75, amount: -75, counted: false },
-  ],
+  linkedShares: [{ shareId: id(701), date: '2026-11-26', description: 'Uber to the airport', currencyCode: 'USD', transactionAmount: -60, amount: -30 }],
 }
+
+/** Sam with the user's request still waiting: usable, nothing in sync yet. */
+export const pendingSam: Contact = { ...sam, link: { status: 'pending', username: 'samlee', frugalName: 'Sam Lee' } }
+export const pendingSamDetail: PersonDetail = { ...samDetail, summary: { ...samSummary, contact: pendingSam } }
+
+/** The Inbox: a request to answer, and an answer to one of the user's. */
+export const inboxItems: InboxItem[] = [
+  { kind: 'connection_request', requestId: id(801), from: { username: 'morgan', displayName: 'Morgan Lee' }, createdAt: '2026-11-27T10:00:00.000Z' },
+  { kind: 'connection_answer', requestId: id(802), to: { username: 'samlee', displayName: 'Sam Lee' }, accepted: true, answeredAt: '2026-11-26T09:00:00.000Z' },
+]
 
 export const peopleSummary: PeopleSummary = { homeCurrencyCode: 'USD', people: [samSummary, priyaSummary] }
 

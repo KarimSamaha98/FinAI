@@ -1,4 +1,4 @@
-import type { Contact, PeopleSummary, PersonDetail, SaveSplitInput, SettleUpCandidate, SettleUpInput, SplitGroup } from 'shared-types'
+import type { AcceptConnectionInput, Contact, FrugalUserMatch, InboxItem, PeopleSummary, PersonDetail, SaveSplitInput, SettleUpCandidate, SettleUpInput, SplitGroup } from 'shared-types'
 import { apiClient } from '../lib/apiClient'
 import { invalidateApi } from '../lib/queryClient'
 import { useApiQuery } from './useApiQuery'
@@ -21,6 +21,31 @@ export function usePerson(contactId: string | null) {
 export function useContacts() {
   const { data, loading, error } = useApiQuery<Contact[]>('/contacts', { errorMessage: 'Failed to load people' })
   return { contacts: data ?? NO_CONTACTS, loading, error }
+}
+
+const NO_MATCHES: FrugalUserMatch[] = []
+
+/** Whether a search for Frugal users is worth sending: an email, or 2+ characters of a username. */
+export function isSearchable(query: string): boolean {
+  return query.trim().replace(/^@/, '').length >= 2
+}
+
+/** Frugal users matching an exact email or a username prefix (pass the debounced query). */
+export function useFrugalUserSearch(query: string) {
+  const q = query.trim()
+  const { data, loading } = useApiQuery<FrugalUserMatch[]>(isSearchable(q) ? `/connections/search?q=${encodeURIComponent(q)}` : null, {
+    keepPrevious: true,
+    errorMessage: 'Search failed',
+  })
+  return { matches: isSearchable(q) ? (data ?? NO_MATCHES) : NO_MATCHES, loading }
+}
+
+const NO_ITEMS: InboxItem[] = []
+
+/** Connection requests to answer, and answers to the user's requests. */
+export function useInbox() {
+  const { data, loading, error } = useApiQuery<InboxItem[]>('/inbox', { errorMessage: 'Failed to load your inbox' })
+  return { items: data ?? NO_ITEMS, loading, error }
 }
 
 const NO_CANDIDATES: SettleUpCandidate[] = []
@@ -50,20 +75,20 @@ export const peopleApi = {
   createContact: (displayName: string) => mutate(apiClient.post<Contact>('/contacts', { displayName })),
   renameContact: (id: string, displayName: string) => mutate(apiClient.patch<Contact>(`/contacts/${id}`, { displayName })),
   deleteContact: (id: string) => mutate(apiClient.delete<void>(`/contacts/${id}`)),
-  /** Adds another Frugal user (exact sign-in email) as a person; they get you as a person too, and you share one balance. */
-  addLinkedContact: (email: string, displayName?: string) => mutate(apiClient.post<Contact>('/contacts/link', { email, ...(displayName ? { displayName } : {}) })),
-  /** Links an existing person to a Frugal user: your history with them becomes part of the shared balance. */
-  linkContact: (id: string, email: string) => mutate(apiClient.post<Contact>(`/contacts/${id}/link`, { email })),
-  /** Unlinks a person on both sides: each of you keeps a plain name and your own shares. */
+  /** Adds a Frugal user (picked from search) as a person and asks them to connect. */
+  addLinkedContact: (username: string, displayName?: string) => mutate(apiClient.post<Contact>('/contacts/link', { username, ...(displayName ? { displayName } : {}) })),
+  /** Links an existing person to a Frugal user and asks them to connect. */
+  linkContact: (id: string, username: string) => mutate(apiClient.post<Contact>(`/contacts/${id}/link`, { username })),
+  /** Unlinks a person on your side (withdraws a waiting request). */
   unlinkContact: (id: string) => mutate(apiClient.delete<Contact>(`/contacts/${id}/link`)),
+  /** Accepts a connection request: as a new person, or linked to one you already have. */
+  acceptRequest: (requestId: string, input: AcceptConnectionInput) => mutate(apiClient.post<Contact>(`/connections/requests/${requestId}/accept`, input)),
+  declineRequest: (requestId: string) => mutate(apiClient.post<void>(`/connections/requests/${requestId}/decline`, {})),
+  /** Clears an answer to one of your requests from the inbox. */
+  dismissAnswer: (requestId: string) => mutate(apiClient.post<void>(`/connections/requests/${requestId}/dismiss`, {})),
   settleUp: (contactId: string, input: SettleUpInput) => mutate(apiClient.post<void>(`/people/${contactId}/settle-up`, input)),
   /** Replaces who a transaction is shared with (no shares: not shared). Money in shared wholly with one person: they paid you back. */
   saveSplit: (transactionId: string, input: SaveSplitInput) => mutate(apiClient.put<SplitGroup>(`/shares/${transactionId}`, input)),
-}
-
-/** Whether what was typed looks like an email (so it can only mean a Frugal user). */
-export function looksLikeEmail(value: string): boolean {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim())
 }
 
 /** What to tell the person when a request fails: the API error's sentence (already written for people), or a fallback. */
