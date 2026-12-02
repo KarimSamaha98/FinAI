@@ -25,15 +25,23 @@ export type SplitMode = z.infer<typeof SplitModeSchema>;
 // ── Contacts ───────────────────────────────────────────────────────────────
 
 /**
- * A person can be another Frugal user (a linked contact). Links are
- * two-sided: linking someone gives them a contact for you, linked back, and
- * over an active link you both see the same balance, mirrored (see
- * docs/linked-people.md).
+ * A person can be another Frugal user (a linked contact). Linking sends them
+ * a connection request; once they accept (linking one of their people back
+ * to you) you're connected, and each sees the other's splits with them.
+ * Payments stay in each user's own books. See docs/linked-people.md.
+ *
+ * - connected: both sides link each other; splits sync.
+ * - pending: your request is waiting for them.
+ * - declined: they declined your request.
+ * - disconnected: they unlinked you, or the request was withdrawn.
  */
+export const ContactLinkStatusSchema = z.enum(["connected", "pending", "declined", "disconnected"]);
+export type ContactLinkStatus = z.infer<typeof ContactLinkStatusSchema>;
+
 export const ContactLinkSchema = z.object({
-  /** Both sides point at each other: their shares with you count here. */
-  active: z.boolean(),
-  /** Their name on Frugal (their profile's display name). */
+  status: ContactLinkStatusSchema,
+  username: z.string(),
+  /** Their name on Frugal (their profile's display name, or username). */
   frugalName: z.string(),
 });
 export type ContactLink = z.infer<typeof ContactLinkSchema>;
@@ -57,16 +65,66 @@ export type UpdateContactInput = z.infer<typeof UpdateContactInputSchema>;
 
 /**
  * Add a Frugal user as a person (POST /contacts/link), or link an existing
- * person to one (POST /contacts/:id/link): by their exact sign-in email.
+ * person to one (POST /contacts/:id/link), by their username (picked from
+ * a search, GET /connections/search). Sends them a connection request.
  * displayName is optional when adding (defaults to their Frugal name).
  */
 export const LinkContactInputSchema = z.object({
-  email: z.string().trim().email().max(320),
+  username: z.string().trim().toLowerCase().min(1).max(40),
   displayName: z.string().trim().min(1).max(80).optional(),
 });
 export type LinkContactInput = z.infer<typeof LinkContactInputSchema>;
 
+/** A Frugal user found by search: by exact email, or username prefix. Never their email. */
+export const FrugalUserMatchSchema = z.object({
+  username: z.string(),
+  displayName: z.string(),
+});
+export type FrugalUserMatch = z.infer<typeof FrugalUserMatchSchema>;
+
+// ── Inbox ──────────────────────────────────────────────────────────────────
+
+/**
+ * What's waiting for the user:
+ * - connection_request: someone wants to connect (accept or decline);
+ * - connection_answer: someone answered the user's request (dismiss).
+ */
+export const InboxItemSchema = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("connection_request"),
+    requestId: z.string().uuid(),
+    from: FrugalUserMatchSchema,
+    createdAt: z.string().datetime(),
+  }),
+  z.object({
+    kind: z.literal("connection_answer"),
+    requestId: z.string().uuid(),
+    to: FrugalUserMatchSchema,
+    accepted: z.boolean(),
+    answeredAt: z.string().datetime(),
+  }),
+]);
+export type InboxItem = z.infer<typeof InboxItemSchema>;
+
+/**
+ * Accept a connection request: link one of the user's people to the sender
+ * (contactId: someone already in their list, not linked to anyone), or add
+ * them as a new person (displayName optional, defaults to their Frugal name).
+ */
+export const AcceptConnectionInputSchema = z.object({
+  contactId: z.string().uuid().optional(),
+  displayName: z.string().trim().min(1).max(80).optional(),
+});
+export type AcceptConnectionInput = z.infer<typeof AcceptConnectionInputSchema>;
+
 // ── Shares and payments ────────────────────────────────────────────────────
+
+/**
+ * split: their part of money the user paid out — syncs to a connected user.
+ * payment: settle up or "paid you back" — stays in the user's own books.
+ */
+export const ShareKindSchema = z.enum(["split", "payment"]);
+export type ShareKind = z.infer<typeof ShareKindSchema>;
 
 /** One person's share of a transaction. */
 export const PersonShareSchema = z.object({
@@ -148,15 +206,14 @@ export const PersonShareItemSchema = z.object({
   currencyCode: CurrencyCodeSchema,
   /** Signed like a balance (+ they owe the user, − they paid the user back). */
   amount: z.number(),
-  /** A linked person recorded the same payment on their side; it's counted once. */
-  matched: z.boolean(),
+  kind: ShareKindSchema,
 });
 export type PersonShareItem = z.infer<typeof PersonShareItemSchema>;
 
 /**
- * A share a linked person made with the user, from their side: their
+ * A split a connected person made with the user, from their side: their
  * transaction (only its date, description, currency and total), and the
- * share signed like the user's balance with them.
+ * share signed like the user's balance with them. Only splits sync.
  */
 export const LinkedShareItemSchema = z.object({
   shareId: z.string().uuid(),
@@ -165,10 +222,8 @@ export const LinkedShareItemSchema = z.object({
   currencyCode: CurrencyCodeSchema,
   /** Their transaction's amount, signed from their side (− they paid out, + they received). */
   transactionAmount: z.number(),
-  /** Signed like the user's balance: − the user owes them for it, + they owe the user (the user paid them). */
+  /** Signed like the user's balance: − the user owes them for it. */
   amount: z.number(),
-  /** false: it's the same payment as one of the user's own shares, which already counts it. */
-  counted: z.boolean(),
 });
 export type LinkedShareItem = z.infer<typeof LinkedShareItemSchema>;
 
@@ -176,7 +231,7 @@ export const PersonDetailSchema = z.object({
   summary: PersonSummarySchema,
   /** Newest first. */
   shares: z.array(PersonShareItemSchema),
-  /** A linked person's shares with the user (from their side), newest first; empty when not linked. */
+  /** A connected person's splits with the user (from their side), newest first; empty unless connected. */
   linkedShares: z.array(LinkedShareItemSchema),
   /**
    * Every transaction with them, in full and newest first: each expense

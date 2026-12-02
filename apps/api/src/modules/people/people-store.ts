@@ -1,8 +1,8 @@
-import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, sql } from 'drizzle-orm'
 import type { ContactLink, PersonShare } from 'shared-types'
 import type { Db } from '../../db/client.js'
-import { contacts, transactionShares, transactions } from '../../db/schema.js'
-import { linkedEvents, type IncomingShare, type OwnLinkedShare } from './linked-shares.js'
+import { connectionRequests, contacts, transactionShares, transactions } from '../../db/schema.js'
+import { linkStatus, mirrorSplits, type IncomingSplit, type SentRequestStatus } from './linked-shares.js'
 
 /**
  * Shares and balances with people, shared by the people service, reporting,
@@ -76,11 +76,12 @@ export interface PersonEvent {
 }
 
 /**
- * Everything that moved the user's balances with people: each share, signed,
- * on its transaction's date (+ their part of an expense, − a payment from
- * them), plus — for people who are linked Frugal users — their shares with
- * the user, mirrored (see linked-shares.ts). A balance is the sum; at a
- * date, the sum of what's dated on or before it.
+ * Everything that moved the user's balances with people: each of the user's
+ * shares, signed, on its transaction's date (+ their part of an expense, − a
+ * payment from them), plus — for connected Frugal users — their *splits*
+ * with the user, mirrored (payments stay in each user's own books; see
+ * linked-shares.ts). A balance is the sum; at a date, the sum of what's
+ * dated on or before it.
  */
 export async function loadPersonEvents(tx: Db, contactId?: string): Promise<PersonEvent[]> {
   const ownEvents = (await loadShares(tx, { contactId })).map(({ share, transaction }) => ({
@@ -89,37 +90,33 @@ export async function loadPersonEvents(tx: Db, contactId?: string): Promise<Pers
     amount: Number(share.amount),
     date: transaction.date,
   }))
-  const { own, incoming } = await loadLinkedShares(tx)
-  const mirrored = linkedEvents(own, incoming).filter((e) => !contactId || e.contactId === contactId)
+  const mirrored = mirrorSplits(await loadIncomingSplits(tx)).filter((e) => !contactId || e.contactId === contactId)
   return [...ownEvents, ...mirrored]
 }
 
-// ── Linked people (another Frugal user as a person) ─────────────────────────
+// ── Connected people (another Frugal user as a person) ──────────────────────
 //
-// The only cross-user reads go through SECURITY DEFINER functions scoped to
-// the caller (supabase/migrations/*_linked_people.sql); still call these
+// The only cross-user reads go through read-only SECURITY DEFINER functions
+// scoped to the caller (supabase/migrations/*_linked_people.sql); call these
 // inside runInTenantContext, which is what scopes them.
 
-interface IncomingShareRow extends Record<string, unknown> {
+interface IncomingSplitRow extends Record<string, unknown> {
   share_id: string
   my_contact_id: string
-  from_user_id: string
   amount: string
-  counterpart_share_id: string | null
   transaction_date: string
   currency_code: string
   description: string
   transaction_amount: string
 }
 
-/** Shares linked users made with the user, over active links (their side, unsigned for the user). */
-export async function loadIncomingShares(tx: Db): Promise<IncomingShare[]> {
-  const rows = await tx.execute<IncomingShareRow>(sql`select * from linked_incoming_shares()`)
+/** Splits connected users made with the user (their side, signed like their balance). */
+export async function loadIncomingSplits(tx: Db): Promise<IncomingSplit[]> {
+  const rows = await tx.execute<IncomingSplitRow>(sql`select * from linked_incoming_shares()`)
   return [...rows].map((r) => ({
     shareId: r.share_id,
     myContactId: r.my_contact_id,
     amount: Number(r.amount),
-    counterpartShareId: r.counterpart_share_id,
     currencyCode: r.currency_code,
     date: String(r.transaction_date),
     description: r.description,
@@ -127,54 +124,47 @@ export async function loadIncomingShares(tx: Db): Promise<IncomingShare[]> {
   }))
 }
 
-/** The user's own shares on linked contacts, in the shape the matching rules want. */
-export async function loadOwnLinkedShares(tx: Db): Promise<OwnLinkedShare[]> {
-  const rows = await tx
-    .select({ share: transactionShares, transaction: transactions })
-    .from(transactionShares)
-    .innerJoin(transactions, eq(transactionShares.transactionId, transactions.id))
-    .innerJoin(contacts, eq(transactionShares.contactId, contacts.id))
-    .where(isNotNull(contacts.linkedUserId))
-  return rows.map(({ share, transaction }) => ({
-    id: share.id,
-    contactId: share.contactId,
-    amount: Number(share.amount),
-    counterpartShareId: share.counterpartShareId,
-    currencyCode: transaction.currencyCode,
-    date: transaction.date,
-    transactionAmount: Number(transaction.amount),
-  }))
-}
-
-/** Both sides of every linked balance (empty arrays when nobody is linked). */
-export async function loadLinkedShares(tx: Db): Promise<{ own: OwnLinkedShare[]; incoming: IncomingShare[] }> {
-  const incoming = await loadIncomingShares(tx)
-  if (incoming.length === 0) {
-    // Nothing from the other side: own shares count as they are, no need to load them for matching.
-    return { own: [], incoming }
-  }
-  return { own: await loadOwnLinkedShares(tx), incoming }
-}
-
 interface LinkStatusRow extends Record<string, unknown> {
   contact_id: string
   linked_user_id: string
   linked_back: boolean
-  their_name: string | null
+  username: string | null
+  display_name: string | null
 }
 
+export type ContactLinkInfo = ContactLink & { linkedUserId: string }
+
 /** Link status of each of the user's linked contacts, by contact id. */
-export async function contactLinks(tx: Db): Promise<Map<string, ContactLink & { linkedUserId: string }>> {
-  const rows = await tx.execute<LinkStatusRow>(sql`select * from linked_contact_status()`)
+export async function contactLinks(tx: Db): Promise<Map<string, ContactLinkInfo>> {
+  const [rows, sent] = await Promise.all([
+    tx.execute<LinkStatusRow>(sql`select * from linked_contact_status()`),
+    // RLS: the user's own requests (sent or received); newest first, so the first per person wins.
+    tx
+      .select({ toUserId: connectionRequests.toUserId, status: connectionRequests.status })
+      .from(connectionRequests)
+      .where(eq(connectionRequests.fromUserId, sql`current_app_user_id()`))
+      .orderBy(desc(connectionRequests.createdAt)),
+  ])
+  const latestSent = new Map<string, SentRequestStatus>()
+  for (const r of sent) if (!latestSent.has(r.toUserId)) latestSent.set(r.toUserId, r.status)
   return new Map(
-    [...rows].map((r) => [r.contact_id, { linkedUserId: r.linked_user_id, active: r.linked_back, frugalName: r.their_name ?? 'Frugal user' }]),
+    [...rows].map((r) => [
+      r.contact_id,
+      {
+        linkedUserId: r.linked_user_id,
+        status: linkStatus(r.linked_back, latestSent.get(r.linked_user_id) ?? null),
+        username: r.username ?? '',
+        frugalName: r.display_name ?? r.username ?? 'Frugal user',
+      },
+    ]),
   )
 }
 
-/** Currencies of linked users' shares with the user (to warm rates before reading balances). */
+/** Currencies of connected users' splits with the user (to warm rates before reading balances). */
 export async function linkedCurrencyCodes(tx: Db): Promise<string[]> {
-  return [...new Set((await loadIncomingShares(tx)).map((s) => s.currencyCode))]
+  return [...new Set((await loadIncomingSplits(tx)).map((s) => s.currencyCode))]
 }
+
 
 /** Σ events per currency, in cents, leaving out currencies that net to zero. */
 export function balancesOf(events: Pick<PersonEvent, 'currencyCode' | 'amount'>[]): Map<string, number> {
