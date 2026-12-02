@@ -4,6 +4,7 @@ import { TransactionRow } from './TransactionRow'
 import { AccountTiles } from './AccountTiles'
 import { AccountMark } from './AccountMark'
 import { UncategorizedNotice } from './UncategorizedNotice'
+import { FlaggedNotice } from './FlaggedNotice'
 import { accounts, accountSummaries, categories, rows } from '../../stories/fixtures'
 import { Card } from '../../components/Card'
 import { formatCurrency } from '../../lib/formatCurrency'
@@ -99,6 +100,15 @@ export const Uncategorized: Story = {
   render: () => (
     <div style={{ maxWidth: 900 }}>
       <UncategorizedNotice count={3} onOpen={() => {}} />
+    </div>
+  ),
+}
+
+/** Flagged transactions ("needs attention"): the notice filters the ledger to them; each row shows a flag (Components/Transaction card → Flagged). */
+export const Flagged: Story = {
+  render: () => (
+    <div style={{ maxWidth: 900 }}>
+      <FlaggedNotice count={2} onOpen={() => {}} />
     </div>
   ),
 }

@@ -118,6 +118,7 @@ export type NetWorthAccount = z.infer<typeof NetWorthAccountSchema>;
 export const NetWorthSchema = z.object({
   asOf: z.string().date(),
   homeCurrencyCode: CurrencyCodeSchema,
+  /** Accounts, plus balances with people (owed to the user adds, owed by the user subtracts). */
   total: z.number(),
   accounts: z.array(NetWorthAccountSchema),
 });

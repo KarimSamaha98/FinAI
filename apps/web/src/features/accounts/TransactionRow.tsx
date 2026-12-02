@@ -1,10 +1,10 @@
 import type { CSSProperties } from 'react'
-import type { Account, Category, DisplayRow, MonthSplit } from 'shared-types'
+import type { Account, Category, DisplayRow, DisplayRowPeople, DisplayRowTransfer, MonthSplit } from 'shared-types'
 import { formatCurrency } from '../../lib/formatCurrency'
 import { formatDate, formatMonthYear } from '../../lib/formatDate'
 import { categoryColor } from '../../lib/categoryColor'
 import { CategoryIcon } from '../../components/categoryIcons'
-import { LinkIcon, MoreIcon, SplitIcon } from '../../components/icons'
+import { FlagIcon, LinkIcon, MoreIcon, PeopleIcon, SplitIcon, TransferIcon } from '../../components/icons'
 import { AccountMark } from './AccountMark'
 
 interface TransactionRowProps {
@@ -28,6 +28,24 @@ function monthIndexIn(portionDate: string, startMonth: string): number {
   return portionYear * 12 + portionMonth - (startYear * 12 + startMonthNum) + 1
 }
 
+function names(people: string[]): string {
+  if (people.length <= 2) return people.join(' and ')
+  return `${people.slice(0, 2).join(', ')} +${people.length - 2}`
+}
+
+/** The meta for money out shared with people ("With Sam and Priya") or money in from someone ("From Sam"). */
+function peopleMeta(people: DisplayRowPeople): string {
+  return `${people.role === 'payment' ? 'From' : 'With'} ${names(people.names)}`
+}
+
+/** The meta for a transfer between the user's accounts: "Chequing → Visa", with both amounts across currencies. */
+function transferMeta(transfer: DisplayRowTransfer, accounts: Account[]): string {
+  const name = (id: string | null) => accounts.find((a) => a.id === id)?.name ?? 'another account'
+  const route = `${name(transfer.fromAccountId)} → ${name(transfer.toAccountId)}`
+  if (transfer.sentCurrencyCode === transfer.receivedCurrencyCode) return route
+  return `${route} · ${formatCurrency(transfer.sent, transfer.sentCurrencyCode)} → ${formatCurrency(transfer.received, transfer.receivedCurrencyCode)}`
+}
+
 function shortDate(iso: string): string {
   const [year, month, day] = iso.split('-').map(Number)
   return new Date(year, month - 1, day).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
@@ -43,8 +61,11 @@ function shortDate(iso: string): string {
  * The category is a tile in the category's chart colour (so a month scans by
  * category, matching Insights) with its name spelled out in the meta line;
  * uncategorized rows get a yellow dashed tile and say so. The account shows as
- * its type icon + name when several accounts are in view. Linked and split
- * rows carry an inline badge. Income is teal, expenses use the text colour.
+ * its type icon + name when several accounts are in view. Linked, split
+ * (across months), transfer, shared-with-people and payback (Payment) rows
+ * carry an inline badge; the badge is the only hint on the card (who, where
+ * and which month stay in the accessible label). A flagged row shows a flag
+ * ("needs attention"). Income is teal, expenses use the text colour.
  */
 export function TransactionRow({ row, categories, accounts, splitByTransactionId, showAccount = false, showDate = true, onClick }: TransactionRowProps) {
   const isSplitPortion = row.kind === 'month_split_portion'
@@ -62,10 +83,22 @@ export function TransactionRow({ row, categories, accounts, splitByTransactionId
       : 'Split across months'
     : null
 
+  const peopleText = row.people ? peopleMeta(row.people) : null
+  const transferText = row.transfer ? transferMeta(row.transfer, accounts) : null
+
   const description = row.description || 'No description'
-  const kindLabel = isSplitPortion ? 'Split' : isGroup ? 'Linked' : null
+  const kind = isSplitPortion
+    ? { label: 'Split', icon: <SplitIcon /> }
+    : row.transfer
+      ? { label: 'Transfer', icon: <TransferIcon /> }
+      : row.people
+        ? { label: row.people.role === 'payment' ? 'Payment' : 'Shared', icon: <PeopleIcon /> }
+        : isGroup
+          ? { label: 'Linked', icon: <LinkIcon /> }
+          : null
+  const kindLabel = kind?.label ?? null
   const amount = formatCurrency(row.amount, row.currencyCode)
-  const ariaLabel = [formatDate(row.date), description, amount, categoryLabel, showAccount ? account?.name : null, kindLabel, splitMeta]
+  const ariaLabel = [row.flagged ? 'Needs attention' : null, formatDate(row.date), description, amount, categoryLabel, showAccount ? account?.name : null, kindLabel, splitMeta, peopleText, transferText]
     .filter(Boolean)
     .join(', ')
 
@@ -84,11 +117,16 @@ export function TransactionRow({ row, categories, accounts, splitByTransactionId
 
         <span className="txn-main">
           <span className="txn-title">
+            {row.flagged && (
+              <span className="txn-flag" title="Needs attention" aria-hidden="true">
+                <FlagIcon />
+              </span>
+            )}
             <span className="txn-description">{description}</span>
-            {kindLabel && (
+            {kind && (
               <span className="txn-kind">
-                {isSplitPortion ? <SplitIcon /> : <LinkIcon />}
-                {kindLabel}
+                {kind.icon}
+                {kind.label}
               </span>
             )}
           </span>
@@ -100,7 +138,6 @@ export function TransactionRow({ row, categories, accounts, splitByTransactionId
                 {account.name}
               </span>
             )}
-            {splitMeta && <span>{splitMeta}</span>}
             {showDate && <span className="txn-meta-date">{shortDate(row.date)}</span>}
           </span>
         </span>

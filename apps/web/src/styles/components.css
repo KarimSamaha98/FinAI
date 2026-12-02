@@ -1220,11 +1220,16 @@ dialog::backdrop {
 /* Net worth + its trend in one hero card; every account in one grouped list
    beside it (stacked below on narrower windows). */
 
+/* Net worth across the top; Accounts and People side by side under it. */
 .home-grid {
   display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-4);
   align-items: start;
+}
+
+.home-grid > .home-hero {
+  grid-column: 1 / -1;
 }
 
 @media (max-width: 1000px) {
@@ -1246,6 +1251,13 @@ dialog::backdrop {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: var(--space-3);
+}
+
+/* The eye (hide balances) and the range picker, as one toolbar. */
+.home-hero-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
 }
 
 .home-hero-figure {
@@ -1750,7 +1762,6 @@ dialog::backdrop {
   margin-top: var(--space-2);
   border-top: 1px solid var(--separator);
 }
-
 
 /* Narrow lists: the badge drops under the description, the meta wraps less. */
 @container (max-width: 520px) {
@@ -2762,7 +2773,6 @@ dialog::backdrop {
   outline-offset: 2px;
 }
 
-
 /* Clickable charts: axis labels and the bars themselves are drawn above the
    hit targets, so let clicks through them — a bar click selects its column. */
 .recharts-wrapper:has(.chart-hit-targets) text,
@@ -2870,7 +2880,6 @@ dialog::backdrop {
   color: var(--text-muted);
   margin: 0 0 var(--space-3) 0;
 }
-
 
 /* Split panel card: the chart defines the row height; when split, a rounded
    inset panel is absolutely positioned over the right third and scrolls
@@ -3494,7 +3503,6 @@ dialog::backdrop {
   font: var(--type-subhead);
 }
 
-
 /* A sheet's button row: trailing-aligned, primary last (nearest the thumb
    and the reading end). Wraps on narrow sheets. */
 .sheet-actions {
@@ -3752,7 +3760,6 @@ dialog::backdrop {
   font-weight: 600;
 }
 
-
 /* Settings rows: label + description on the left, a control on the right. */
 .setting-rows {
   display: flex;
@@ -4002,6 +4009,55 @@ dialog::backdrop {
   font-weight: 600;
 }
 
+/* A row with no date column (who paid / how it's split): name, then amount. */
+.select-row.is-static.select-row--undated {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+/* A name in a row that opens the person: reads as the title (text colour,
+   not accent: colour means money and status), underlined on hover/focus. */
+.select-row-title .text-button {
+  min-height: 0;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+}
+
+.select-row-title .text-button:hover,
+.select-row-title .text-button:focus-visible {
+  color: inherit;
+  text-decoration: underline;
+}
+
+/* A titled section inside a dialog (Shared transaction: Who paid, How it's split). */
+.sheet-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.sheet-section-title {
+  margin: 0;
+  font: var(--type-subhead);
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+/* An option card for a person: their initials, then the title and detail. */
+.option-card.option-card--person {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--space-3);
+}
+
+.option-card-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
 .link-anchor {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -4157,3 +4213,1052 @@ dialog::backdrop {
     top: calc(max(var(--space-2), env(safe-area-inset-top)) + var(--hit-min) + var(--space-2) + 1px);
   }
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   People, shared transactions, transfers, privacy mode, flags
+   (PR #46: People, groups and transfers). Multi-step flows run in
+   WizardModal; everything follows the web-native rules in Storybook →
+   Introduction (bordered surfaces, overlay border + shadow, tokens only).
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* A balance with its eye beside it (account card on Transactions). */
+.balance-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* A filter chip that toggles (e.g. "Flagged"), pressed = on. */
+.dropdown-trigger.filter-toggle[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--status-warning) 16%, transparent);
+  color: var(--status-attention);
+}
+
+.filter-toggle svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* In a wizard's column it's one row high, not a 16rem flex basis. */
+.wizard-question > .search-input {
+  flex: none;
+}
+
+.action-choice.is-danger .wizard-choice-icon {
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+  color: var(--danger);
+}
+
+.action-choice.is-danger .wizard-choice-title {
+  color: var(--danger);
+}
+
+.action-menu-confirm {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.wizard-question {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.wizard-question h2 {
+  margin: 0;
+  font: var(--type-title-3);
+}
+
+.wizard-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: var(--space-2);
+}
+
+.wizard-choice-icon {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-md);
+  background: var(--tint-soft);
+  color: var(--accent-text);
+}
+
+.wizard-choice-icon svg {
+  width: 22px;
+  height: 22px;
+}
+
+.wizard-choice-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.wizard-choices--stacked {
+  grid-template-columns: 1fr;
+  /* Every option the same height, whatever its text wraps to. */
+  grid-auto-rows: 1fr;
+}
+
+.wizard-choice-title {
+  font: var(--type-headline);
+}
+
+.wizard-choice-detail {
+  color: var(--text-muted);
+  font: var(--type-footnote);
+}
+
+.wizard-inline-field {
+  max-width: 24rem;
+}
+
+.wizard-fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.wizard-field-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.wizard-field-row .wizard-inline-field {
+  flex: 1 1 12rem;
+}
+
+/* One shell for every setup flow: header, stepper, scrolling body, and a
+   sticky footer per step. md for forms, lg for the CSV preview and review. */
+.wizard-modal {
+  --wizard-width: 34rem;
+  --wizard-pad: var(--space-5);
+  width: min(var(--wizard-width), calc(100vw - 2rem));
+  max-width: none;
+  /* One fixed frame per wizard: the footer never moves, the content scrolls. */
+  height: min(44rem, calc(100svh - 2rem));
+  max-height: calc(100svh - 2rem);
+  padding: 0;
+  border: 1px solid var(--overlay-border);
+  border-radius: var(--radius-sheet);
+  color: var(--text);
+  background: var(--surface-raised);
+  box-shadow: var(--overlay-shadow);
+  overflow: hidden;
+}
+
+.wizard-modal--lg {
+  --wizard-width: 60rem;
+}
+
+/* A compact chooser (not a multi-step wizard): narrower, and only as tall as its content. */
+.wizard-modal--sm {
+  --wizard-width: 28rem;
+  /* fit-content, not auto: a modal dialog is pinned top and bottom, so auto would stretch it. */
+  height: fit-content;
+}
+
+.wizard-modal[open] {
+  display: flex;
+  flex-direction: column;
+  animation: sheet-in var(--duration-spring) var(--spring);
+}
+
+.wizard-modal.no-enter[open] {
+  animation: none;
+}
+
+.wizard-modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--wizard-pad) var(--wizard-pad) 0;
+}
+
+.wizard-modal-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.wizard-modal-title {
+  margin: 0;
+  font: var(--type-title-3);
+  letter-spacing: -0.01em;
+}
+
+.wizard-modal-subtitle {
+  margin: 0;
+  color: var(--text-muted);
+  font: var(--type-footnote);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wizard-modal-body {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-4) var(--wizard-pad) 0;
+}
+
+/* A step fills the body so its footer sits at the bottom even when short. */
+.wizard-step {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.wizard-step-content {
+  /* Fills the frame, so a short step (e.g. a result screen) can centre itself. */
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.wizard-question h2:focus,
+.wizard-done h2:focus {
+  outline: none;
+}
+
+.wizard-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: auto calc(-1 * var(--wizard-pad)) 0;
+  padding: var(--space-3) var(--wizard-pad) max(var(--space-4), env(safe-area-inset-bottom));
+  border-top: 1px solid var(--separator);
+  background: var(--surface-raised);
+}
+
+.wizard-footer-start,
+.wizard-footer-end {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.wizard-footer-end {
+  margin-left: auto;
+}
+
+/* While the discard prompt is up, the rest of the wizard is inert and dimmed:
+   the only way on is to answer it. */
+/* The steps line up with the title and body: the same side padding. */
+.wizard-modal-stepper {
+  flex: 0 0 auto;
+  padding: var(--space-3) var(--wizard-pad) 0;
+}
+
+.wizard-modal.is-prompting .wizard-modal-header,
+.wizard-modal.is-prompting .wizard-modal-stepper,
+.wizard-modal.is-prompting .wizard-modal-body {
+  opacity: 0.4;
+  filter: saturate(0.6);
+  transition: opacity var(--duration-fast) var(--ease-out);
+}
+
+.wizard-discard {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--wizard-pad) max(var(--space-4), env(safe-area-inset-bottom));
+  border-top: 1px solid var(--separator);
+  background: var(--tint-soft);
+  animation: wizard-discard-in var(--duration-fast) var(--ease-out);
+}
+
+.wizard-discard-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font: var(--type-footnote);
+  color: var(--text-muted);
+}
+
+.wizard-discard-text strong {
+  color: var(--text);
+  font: var(--type-headline);
+}
+
+.wizard-discard-actions {
+  display: flex;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+
+@keyframes wizard-discard-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@media (max-width: 560px) {
+  .wizard-modal {
+    --wizard-pad: var(--space-4);
+    /* 100%, not 100vw: vw includes the page scrollbar and would overflow. */
+    width: 100%;
+    height: 100%;
+    max-height: 100%;
+    margin: 0;
+    border-radius: 0;
+  }
+
+  .wizard-modal-header {
+    padding-top: max(var(--space-4), env(safe-area-inset-top));
+  }
+
+  .wizard-modal--sm {
+    height: fit-content;
+    margin-top: auto;
+    border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+  }
+
+  .wizard-modal--sm .wizard-modal-header {
+    padding-top: var(--wizard-pad);
+  }
+
+  .wizard-footer .btn,
+  .wizard-discard .btn {
+    flex: 1 1 auto;
+  }
+
+  .wizard-footer-start,
+  .wizard-footer-end,
+  .wizard-discard-actions {
+    flex: 1 1 auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wizard-modal,
+  .wizard-modal[open],
+  .wizard-discard,
+  .wizard-done-badge,
+  .stepper-segment {
+    animation: none;
+    transition: none;
+  }
+}
+
+/* Money owed between the user and other people. Balances are neutral (label
+   colour): they're neither income nor spending, so the status chip, not the
+   amount's colour, says who owes whom. */
+.person-initials {
+  width: 2rem;
+  height: 2rem;
+  font: var(--type-caption-1);
+  font-weight: 600;
+}
+
+.person-initials.is-lg {
+  width: 3.5rem;
+  height: 3.5rem;
+  font: var(--type-headline);
+}
+
+/* Who owes whom: tint for money coming to the user. */
+.person-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.15rem 0.55rem;
+  border-radius: var(--radius-full);
+  font: var(--type-caption-1);
+  font-weight: 600;
+  white-space: nowrap;
+  background: var(--fill-tertiary);
+  color: var(--text-muted);
+}
+
+.person-status.is-owed {
+  background: var(--tint-soft);
+  color: var(--accent-text);
+}
+
+.person-status.is-owe {
+  background: color-mix(in srgb, var(--outflow) 14%, transparent);
+  color: var(--outflow);
+}
+
+/* Home: People table */
+/* Home's People card, laid out like the Accounts card beside it. */
+.people-card {
+  padding-bottom: var(--space-2);
+}
+
+.people-card > .card-header {
+  margin-bottom: var(--space-2);
+}
+
+.people-card-empty {
+  margin: 0;
+  padding: 0 0.25rem;
+  color: var(--text-muted);
+  font: var(--type-subhead);
+  max-width: 40rem;
+}
+
+.people-table {
+  display: flex;
+  flex-direction: column;
+  padding: 0 var(--space-2);
+}
+
+.people-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 3.25rem;
+  padding: var(--space-2);
+  border-radius: var(--radius-md);
+  color: var(--text);
+  text-decoration: none;
+  transition: background var(--transition);
+}
+
+.people-row:hover {
+  background: var(--fill-quaternary);
+}
+
+.people-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.people-row-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font: var(--type-callout);
+  font-weight: 500;
+}
+
+.people-row-amount {
+  min-width: 5.5rem;
+  text-align: right;
+  font: var(--type-headline);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+@media (max-width: 520px) {
+  .people-row {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: 'avatar name amount' 'avatar name status';
+    row-gap: 0.15rem;
+  }
+
+  .people-row > .person-initials {
+    grid-area: avatar;
+  }
+
+  .people-row-name {
+    grid-area: name;
+  }
+
+  .people-row-amount {
+    grid-area: amount;
+    min-width: 0;
+  }
+
+  .people-row > .person-status {
+    grid-area: status;
+    justify-self: end;
+  }
+}
+
+/* People page: the list of everyone beside the selected person (stacked and taking turns on a phone). */
+.people-page-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-5);
+  max-width: 1100px;
+  margin: 0 auto;
+  width: 100%;
+}
+
+.people-page {
+  display: grid;
+  grid-template-columns: minmax(15rem, 20rem) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-5);
+}
+
+.people-list {
+  padding: var(--space-1);
+}
+
+.people-list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.people-list li + li {
+  border-top: 1px solid var(--separator);
+}
+
+.people-list-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--hit-min);
+  padding: 0.55rem 0.6rem;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--text);
+  font: var(--type-body);
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--transition);
+}
+
+.people-list-row:hover {
+  border: 1px solid var(--separator);
+  background: var(--surface);
+}
+
+.people-list-row.is-selected {
+  background: var(--tint-soft);
+}
+
+.people-list-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.people-list-name {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.people-list-status {
+  color: var(--text-muted);
+  font: var(--type-footnote);
+}
+
+.people-list-status.is-owed {
+  color: var(--accent-text);
+}
+
+.people-list-status.is-owe {
+  color: var(--outflow);
+}
+
+.people-list-amount {
+  font: var(--type-headline);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.people-page-placeholder {
+  padding: var(--space-5) 0;
+}
+
+.person-detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.person-detail-back {
+  display: none;
+  align-self: flex-start;
+  align-items: center;
+  gap: 0.2rem;
+}
+
+.person-detail-back svg {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+
+.rename-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.person-hero-name {
+  margin: 0;
+  font: var(--type-title-3);
+  font-weight: 600;
+}
+
+@media (max-width: 767px) {
+  .people-page {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .people-page-wrap.has-selection > h1,
+  .people-page.has-selection .people-list,
+  .people-page-placeholder {
+    display: none;
+  }
+
+  .person-detail-back {
+    display: inline-flex;
+  }
+}
+
+.person-hero {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+  padding: var(--space-5);
+}
+
+.person-hero-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+.person-hero-amount {
+  font: var(--type-large-title);
+  font-size: 2.25rem;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.person-hero-detail {
+  font: var(--type-footnote);
+  color: var(--text-muted);
+}
+
+.person-hero-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.split-row-input {
+  width: 5.5rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Group wizard: the shortcut to pay someone back instead */
+.group-payback {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--hit-min);
+  padding: 0.6rem 0.75rem;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--tint-soft);
+  color: var(--accent-text);
+  font: var(--type-body);
+  text-align: left;
+  cursor: pointer;
+}
+
+.group-payback:hover {
+  filter: brightness(0.97);
+}
+
+.group-payback:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.group-payback > svg {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.group-payback-text {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.group-payback-title {
+  font-weight: 600;
+}
+
+.group-payback-sub {
+  color: var(--text-muted);
+  font: var(--type-footnote);
+}
+
+/* Groups: the user's own transactions in the wizard and the group sheet */
+.group-items {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.group-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--hit-min);
+  padding: 0.35rem 0;
+}
+
+.group-item + .group-item {
+  border-top: 1px solid var(--separator);
+}
+
+.group-item-main {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.group-item-title {
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.group-item-sub {
+  color: var(--text-muted);
+  font: var(--type-footnote);
+}
+
+.group-item > .mono,
+.allocation-row .mono {
+  flex: none;
+  white-space: nowrap;
+}
+
+.group-item-title.text-button {
+  padding: 0;
+  text-align: left;
+}
+
+/* "Add a transaction" sits at its own width under the list. */
+.wizard-question > .btn {
+  flex: none;
+  align-self: flex-start;
+}
+
+/* The group sheet */
+.group-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.group-sheet-total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--separator);
+  font: var(--type-headline);
+}
+
+.group-sheet-total .mono {
+  font-variant-numeric: tabular-nums;
+}
+
+.group-sheet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.group-sheet-confirm {
+  flex: 1 1 100%;
+  color: var(--text-muted);
+  font: var(--type-footnote);
+}
+
+/* Contact picker */
+.contact-picker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.contact-picker-list {
+  display: flex;
+  flex-direction: column;
+  max-height: 14rem;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.contact-picker-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--hit-min);
+  padding: 0.4rem 0.5rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--text);
+  font: var(--type-body);
+  text-align: left;
+  cursor: pointer;
+}
+
+/* Same feedback as select rows: a fill on hover, an accent tint when picked (no border jump). */
+.contact-picker-row:hover {
+  background: var(--fill-quaternary);
+}
+
+.contact-picker-row.is-selected {
+  background: color-mix(in srgb, var(--accent) 5%, var(--surface));
+}
+
+.contact-picker-row.is-add {
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+.contact-picker-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.contact-picker-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.contact-picker-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.375rem;
+  height: 1.375rem;
+  border-radius: var(--radius-full);
+  box-shadow: inset 0 0 0 1.5px var(--separator-opaque);
+  color: var(--on-tint);
+  font: var(--type-caption-1);
+  font-weight: 700;
+}
+
+.contact-picker-check.is-on {
+  background: var(--accent);
+  box-shadow: none;
+}
+
+.contact-picker-empty {
+  padding: 0.4rem 0.5rem;
+  color: var(--text-muted);
+  font: var(--type-footnote);
+}
+
+.split-row-include {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--text-muted);
+  font: var(--type-footnote);
+  white-space: nowrap;
+}
+
+.transfer-summary {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--separator);
+  background: var(--surface);
+}
+
+.transfer-side {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.transfer-side .mono {
+  white-space: nowrap;
+}
+
+.transfer-side-label {
+  font-weight: 600;
+}
+
+.transfer-side-sub {
+  color: var(--text-muted);
+  font: var(--type-footnote);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.transfer-arrow {
+  color: var(--text-muted);
+  font: var(--type-title-3);
+}
+
+.transfer-note {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--text-muted);
+  font: var(--type-footnote);
+}
+
+.transfer-change {
+  margin-top: var(--space-2);
+}
+
+@media (max-width: 480px) {
+  .transfer-summary {
+    grid-template-columns: 1fr;
+  }
+
+  .transfer-arrow {
+    transform: rotate(90deg);
+    justify-self: start;
+    margin-left: var(--space-2);
+  }
+}
+
+/* ── Person cards: each person's part in the split editor ─────────────── */
+.person-cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.person-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 0.7rem 0.85rem;
+  border: 1.5px solid transparent;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--separator);
+  background: var(--surface);
+}
+
+.person-card-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.person-card-main {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.person-card-name {
+  padding: 0;
+  color: var(--text);
+  font: var(--type-body);
+  font-weight: 600;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.person-card-status {
+  color: var(--text-muted);
+  font: var(--type-footnote);
+}
+
+.person-card-amount {
+  flex: none;
+  min-width: 4.5rem;
+  text-align: right;
+  font: var(--type-headline);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.is-private {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+/* Smaller dots, centred on the line, so a big total doesn't turn into a row of discs. */
+.private-dots {
+  font-size: 0.75em;
+  letter-spacing: 0.1em;
+  line-height: 1;
+}
+
+/* The eye beside a balance (an IconButton): accent while balances are hidden. */
+.privacy-toggle[aria-pressed='true'] {
+  color: var(--accent-text);
+}
+
+/* Flagged ("needs attention"): a small flag before the description. */
+.txn-flag {
+  flex: 0 0 auto;
+  display: inline-flex;
+  color: var(--status-attention);
+}
+
+.txn-flag svg {
+  width: 13px;
+  height: 13px;
+}
+

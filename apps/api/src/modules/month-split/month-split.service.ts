@@ -1,11 +1,12 @@
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common'
-import { eq, inArray } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 import type { MonthSplit } from 'shared-types'
 import { DB } from '../../db/db.module.js'
 import type { Db } from '../../db/client.js'
 import { runInTenantContext } from '../../db/tenant-context.js'
-import { monthSplits, reconciliationGroupMembers, transactions } from '../../db/schema.js'
+import { monthSplits, transactionGroupMembers, transactions } from '../../db/schema.js'
 import { mapPostgresError } from '../../common/postgres-error.js'
+import { sharedTransactionIds } from '../people/people-store.js'
 
 function toMonthSplit(row: typeof monthSplits.$inferSelect): MonthSplit {
   return {
@@ -71,14 +72,18 @@ export class MonthSplitService {
     })
   }
 
+  /** A transaction in a group, shared with people or paying someone's share can't be split across months. */
   private async assertNotReconciled(tx: Db, transactionId: string): Promise<void> {
     const [existing] = await tx
-      .select({ id: reconciliationGroupMembers.id })
-      .from(reconciliationGroupMembers)
-      .where(inArray(reconciliationGroupMembers.transactionId, [transactionId]))
+      .select({ id: transactionGroupMembers.id })
+      .from(transactionGroupMembers)
+      .where(eq(transactionGroupMembers.transactionId, transactionId))
       .limit(1)
     if (existing) {
-      throw new ConflictException('Transaction is part of a reconciliation group and cannot be month-split')
+      throw new ConflictException('This transaction is linked or in a transfer, so it can’t be split across months. Take it out first.')
+    }
+    if ((await sharedTransactionIds(tx, [transactionId])).has(transactionId)) {
+      throw new ConflictException('This transaction is shared with people, so it can’t be split across months.')
     }
   }
 }

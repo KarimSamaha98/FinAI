@@ -69,10 +69,18 @@ export interface DemoTransaction {
   category: string | null
 }
 
-export interface DemoReconciliationGroup {
+export interface DemoGroup {
   id: string
   label: string | null
+  kind: 'link' | 'transfer'
   transactionIds: string[]
+}
+
+/** A person's share of a transaction, signed like a balance: + they owe the user, − they paid the user back. */
+export interface DemoShare {
+  transactionId: string
+  contactName: string
+  amount: number
 }
 
 export interface DemoMonthSplit {
@@ -96,7 +104,9 @@ export interface DemoDataset {
   accounts: DemoAccount[]
   customCategories: { name: string; icon: CategoryIconKey }[]
   transactions: DemoTransaction[]
-  reconciliationGroups: DemoReconciliationGroup[]
+  groups: DemoGroup[]
+  contacts: string[]
+  shares: DemoShare[]
   monthSplits: DemoMonthSplit[]
   importProfile: DemoImportProfile | null
 }
@@ -288,28 +298,44 @@ export function buildDemoDataset(reference = new Date()): DemoDataset {
   // Future-dated reimbursement — included in the point-in-time net worth, excluded from the series
   add(checking, iso(subMonths(reference, -1)), 250, 'Tax Refund — Expected', 'Reimbursement')
 
-  // ── Reconciliation groups ──────────────────────────────────────────────
+  // ── Groups: links and transfers ────────────────────────────────────────
   const byDescription = (description: string, monthsAgo: number): DemoTransaction[] =>
     transactions.filter((t) => t.description === description && t.date >= iso(startOfMonth(subMonths(reference, monthsAgo))) && t.date < iso(startOfMonth(subMonths(reference, monthsAgo - 1))))
-  const group = (label: string | null, members: DemoTransaction[]): DemoReconciliationGroup => ({ id: randomUUID(), label, transactionIds: members.map((t) => t.id) })
+  const group = (label: string | null, members: DemoTransaction[], kind: DemoGroup['kind'] = 'link'): DemoGroup => ({
+    id: randomUUID(),
+    label,
+    kind,
+    transactionIds: members.map((t) => t.id),
+  })
 
-  const reconciliationGroups: DemoReconciliationGroup[] = []
-  // Shared dinner, net zero (paid 120, three friends repaid 40 each)
-  const dinner = add(checking, dayInMonth(3, 14), -120, 'Dinner with Alex & Sam', 'Dining')
-  const repayments = [
-    add(checking, dayInMonth(3, 16), 40, 'Dinner Repayment — Alex', 'Reimbursement'),
-    add(checking, dayInMonth(3, 17), 40, 'Dinner Repayment — Sam', 'Reimbursement'),
-    add(checking, dayInMonth(3, 19), 40, 'Dinner Repayment — Jordan', 'Reimbursement'),
+  const groups: DemoGroup[] = []
+  // A purchase and its refund, linked: nets to the part kept.
+  const jacket = add(checking, dayInMonth(2, 6), -180, 'Winter Jacket', 'Shopping')
+  const jacketRefund = add(checking, dayInMonth(2, 12), 180, 'Winter Jacket — Refund', 'Shopping')
+  groups.push(group('Returned jacket', [jacket, jacketRefund]))
+
+  // ── People: a dinner shared four ways ──────────────────────────────────
+  // Paid 160; Alex, Sam and Jordan owe 40 each. Alex and Sam paid back
+  // (each e-transfer is theirs, wholly), so only Jordan still owes.
+  const contacts = ['Alex', 'Sam', 'Jordan']
+  const dinner = add(checking, dayInMonth(3, 14), -160, 'Dinner with Alex, Sam & Jordan', 'Dining')
+  const alexPaid = add(checking, dayInMonth(3, 16), 40, 'E-transfer from Alex', 'Reimbursement')
+  const samPaid = add(checking, dayInMonth(3, 17), 40, 'E-transfer from Sam', 'Reimbursement')
+  const shares: DemoShare[] = [
+    { transactionId: dinner.id, contactName: 'Alex', amount: 40 },
+    { transactionId: dinner.id, contactName: 'Sam', amount: 40 },
+    { transactionId: dinner.id, contactName: 'Jordan', amount: 40 },
+    { transactionId: alexPaid.id, contactName: 'Alex', amount: -40 },
+    { transactionId: samPaid.id, contactName: 'Sam', amount: -40 },
   ]
-  reconciliationGroups.push(group('Dinner with Alex & Sam', [dinner, ...repayments]))
   // Credit-card payment pair (cross-account)
   const cardPaymentOut = add(checking, dayInMonth(2, 22), -200, 'Visa Payment', 'Transfers')
   const cardPaymentIn = add(visa, dayInMonth(2, 22), 200, 'Visa Payment', 'Transfers')
-  reconciliationGroups.push(group('Credit card payment', [cardPaymentOut, cardPaymentIn]))
+  groups.push(group('Credit card payment', [cardPaymentOut, cardPaymentIn], 'transfer'))
   // The two most recent savings + brokerage transfer pairs
   for (const monthsAgo of [1, 0]) {
-    reconciliationGroups.push(group(`Savings Transfer — ${monthLabel(monthsAgo)}`, byDescription('Savings Transfer', monthsAgo)))
-    reconciliationGroups.push(group(`Brokerage Transfer — ${monthLabel(monthsAgo)}`, byDescription('Brokerage Transfer', monthsAgo)))
+    groups.push(group(`Savings Transfer — ${monthLabel(monthsAgo)}`, byDescription('Savings Transfer', monthsAgo), 'transfer'))
+    groups.push(group(`Brokerage Transfer — ${monthLabel(monthsAgo)}`, byDescription('Brokerage Transfer', monthsAgo), 'transfer'))
   }
 
   // ── One import profile, on the checking account ────────────────────────
@@ -341,7 +367,9 @@ export function buildDemoDataset(reference = new Date()): DemoDataset {
     accounts,
     customCategories,
     transactions,
-    reconciliationGroups,
+    groups,
+    contacts,
+    shares,
     monthSplits,
     importProfile,
   }

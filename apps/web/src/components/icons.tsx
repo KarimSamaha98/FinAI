@@ -306,3 +306,64 @@ export function UploadIcon() {
     </Icon>
   )
 }
+
+export function EyeIcon() {
+  return (
+    <Icon>
+      <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z" />
+      <circle cx="12" cy="12" r="3" />
+    </Icon>
+  )
+}
+
+export function EyeOffIcon() {
+  return (
+    <Icon>
+      <path d="M10.6 5.1A9.6 9.6 0 0 1 12 5c6.4 0 10 7 10 7a17.6 17.6 0 0 1-2.9 3.9" />
+      <path d="M6.6 6.6C3.7 8.4 2 12 2 12s3.6 7 10 7a9.4 9.4 0 0 0 5.4-1.6" />
+      <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" />
+      <path d="m3 3 18 18" />
+    </Icon>
+  )
+}
+
+/** A flag on a pole: "needs attention" (flag a transaction to act on later). */
+export function FlagIcon() {
+  return (
+    <Icon>
+      <path d="M5 21V4" />
+      <path d="M5 4h11l-2 4 2 4H5" />
+    </Icon>
+  )
+}
+
+export function PencilLineIcon() {
+  return (
+    <Icon>
+      <path d="M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17v3z" />
+      <path d="M14 20h6" />
+    </Icon>
+  )
+}
+
+/** Two people: IOUs (money owed between the user and others). */
+export function PeopleIcon() {
+  return (
+    <Icon>
+      <circle cx="9" cy="8" r="3.2" />
+      <path d="M3.5 19.5a5.5 5.5 0 0 1 11 0" />
+      <circle cx="16.5" cy="9" r="2.6" />
+      <path d="M15.5 14.2a4.6 4.6 0 0 1 5 5.3" />
+    </Icon>
+  )
+}
+
+/** Two opposing arrows: money moving between the user's own accounts. */
+export function TransferIcon() {
+  return (
+    <Icon>
+      <path d="M4 8h14l-3.5-3.5" />
+      <path d="M20 16H6l3.5 3.5" />
+    </Icon>
+  )
+}

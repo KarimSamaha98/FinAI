@@ -4,7 +4,8 @@ import type { AccountSummary } from 'shared-types'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { accountTypeLabel } from '../../lib/accountTypes'
-import { formatCurrency } from '../../lib/formatCurrency'
+import { PrivateAmount } from '../../components/PrivateAmount'
+import { PrivacyToggle } from '../../components/PrivacyToggle'
 import { formatDate } from '../../lib/formatDate'
 
 interface AccountHeaderProps {
@@ -27,9 +28,14 @@ export function AccountHeader({ account, hasProfile }: AccountHeaderProps) {
           {account.institution ? ` · ${account.institution}` : ''}
         </span>
       </div>
-      <p className={`mono balance-card-amount${account.balance < 0 ? ' is-negative' : ''}`}>
-        {formatCurrency(account.balance, account.balanceCurrencyCode)}
-      </p>
+      <div className="balance-line">
+        <PrivateAmount
+          amount={account.balance}
+          currencyCode={account.balanceCurrencyCode}
+          className={`mono balance-card-amount${account.balance < 0 ? ' is-negative' : ''}`}
+        />
+        <PrivacyToggle />
+      </div>
       <div className="balance-card-foot">
         <span className="balance-card-meta">
           Last updated {account.lastTransactionUpdatedAt ? formatDate(account.lastTransactionUpdatedAt.slice(0, 10)) : 'never'}

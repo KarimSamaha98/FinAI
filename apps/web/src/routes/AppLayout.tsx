@@ -4,14 +4,16 @@ import { supabase } from '../lib/supabaseClient'
 import { IconButton } from '../components/IconButton'
 import { BrandLockup } from '../components/BrandMark'
 import { Avatar } from '../components/Avatar'
-import { CloseIcon, HomeIcon, InsightsIcon, LogoutIcon, MenuIcon, SettingsIcon, TransactionIcon } from '../components/icons'
+import { CloseIcon, HomeIcon, InsightsIcon, LogoutIcon, MenuIcon, PeopleIcon, SettingsIcon, TransactionIcon } from '../components/icons'
 import { useProfile } from '../hooks/useProfile'
 import { DrawerProvider } from '../context/DrawerContext'
+import { PrivacyProvider } from '../context/PrivacyContext'
 
 const NAV_LINKS = [
   { to: '/', label: 'Home', icon: HomeIcon },
   { to: '/accounts', label: 'Transactions', icon: TransactionIcon },
   { to: '/insights', label: 'Insights', icon: InsightsIcon },
+  { to: '/people', label: 'People', icon: PeopleIcon },
   { to: '/settings', label: 'Settings', icon: SettingsIcon },
 ]
 
@@ -108,7 +110,10 @@ export function AppLayout() {
       </aside>
       <div className="app-content">
         <DrawerProvider>
-          <Outlet />
+          {/* Hide balances (privacy mode) applies to every page. */}
+          <PrivacyProvider>
+            <Outlet />
+          </PrivacyProvider>
         </DrawerProvider>
       </div>
     </div>

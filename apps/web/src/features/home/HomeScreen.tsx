@@ -1,10 +1,12 @@
-import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import type { AccountType, NetWorthAccount } from 'shared-types'
 import { DateRangePresetPicker } from '../../components/DateRangePresetPicker'
-import type { DateRange } from '../../components/DateRangePicker'
-import { getPresetRange } from '../../lib/dateRangePresets'
-import { formatCurrency } from '../../lib/formatCurrency'
+import { rangeFromParams, rangeToParams, type DateRangePreset } from '../../lib/dateRangePresets'
+import { useUrlState } from '../../hooks/useUrlState'
+import { useScrollRestoreWhenReady } from '../../hooks/useScrollRestoreWhenReady'
+import { PrivateAmount } from '../../components/PrivateAmount'
+import { PrivacyToggle } from '../../components/PrivacyToggle'
+import { PeopleCard } from '../people/PeopleCard'
 import { formatDate } from '../../lib/formatDate'
 import { AccountMark } from '../accounts/AccountMark'
 import { Card } from '../../components/Card'
@@ -19,6 +21,8 @@ import { isFxUnavailable } from '../../lib/apiClient'
 import { useNetWorth } from '../../hooks/useNetWorth'
 import { useNetWorthSeries } from '../../hooks/useNetWorthSeries'
 import { NetWorthChart } from './NetWorthChart'
+
+const HOME_DEFAULT_RANGE: DateRangePreset = '6m'
 
 /** Account groups, in display order. Pure groupings, no subtotals. */
 const HOME_BUCKETS: { type: AccountType; label: string }[] = [
@@ -46,9 +50,7 @@ function AccountRow({ account }: { account: NetWorthAccount }) {
         <span className="home-account-name">{account.name}</span>
         {account.institution && <span className="home-account-institution">{account.institution}</span>}
       </span>
-      <span className={`mono home-account-balance ${balanceClass(account.balance)}`}>
-        {formatCurrency(account.balance, account.currencyCode)}
-      </span>
+      <PrivateAmount amount={account.balance} currencyCode={account.currencyCode} className={`mono home-account-balance ${balanceClass(account.balance)}`} />
       <span className="home-account-chevron">
         <ChevronRightIcon />
       </span>
@@ -64,19 +66,24 @@ function HomeSkeleton() {
         <Skeleton width="16rem" height="2.6rem" />
         <Skeleton shape="block" height={260} />
       </Card>
-      <Card className="stack">
-        {Array.from({ length: 5 }).map((_, i) => (
-          <Skeleton key={i} height="2.25rem" shape="block" />
-        ))}
-      </Card>
+      {[0, 1].map((card) => (
+        <Card key={card} className="stack">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <Skeleton key={i} height="2.25rem" shape="block" />
+          ))}
+        </Card>
+      ))}
     </div>
   )
 }
 
 export function HomeScreen() {
-  const [dateRange, setDateRange] = useState<DateRange>(() => getPresetRange('6m'))
+  // The chart's range lives in the URL (?range= or ?from=&to=), so Back and reload keep it.
+  const [params, updateParams] = useUrlState()
+  const rangeSelection = rangeFromParams(params, HOME_DEFAULT_RANGE)
   const { netWorth, loading, error, refresh } = useNetWorth()
-  const { series, loading: seriesLoading, error: seriesError, refresh: refreshSeries } = useNetWorthSeries(dateRange)
+  const { series, loading: seriesLoading, error: seriesError, refresh: refreshSeries } = useNetWorthSeries(rangeSelection.range)
+  useScrollRestoreWhenReady(!loading && !seriesLoading)
 
   // A failed exchange-rate fetch means the totals can't be computed: show a
   // retry screen instead of misleading partial numbers.
@@ -121,12 +128,13 @@ export function HomeScreen() {
             <div className="home-hero-head">
               <div className="home-hero-figure">
                 <span className="home-hero-label">Net worth</span>
-                <span className={`mono home-hero-amount ${balanceClass(netWorth.total)}`}>
-                  {formatCurrency(netWorth.total, netWorth.homeCurrencyCode)}
-                </span>
+                <PrivateAmount amount={netWorth.total} currencyCode={netWorth.homeCurrencyCode} className={`mono home-hero-amount ${balanceClass(netWorth.total)}`} />
                 <span className="home-hero-asof">as of {formatDate(netWorth.asOf)}</span>
               </div>
-              <DateRangePresetPicker value={dateRange} onChange={setDateRange} defaultPreset="6m" />
+              <div className="home-hero-tools">
+                <PrivacyToggle variant="filled" size="regular" />
+                <DateRangePresetPicker value={rangeSelection} onChange={(next) => updateParams(rangeToParams(next, HOME_DEFAULT_RANGE))} />
+              </div>
             </div>
             {seriesError && <Alert variant="error">{seriesError}</Alert>}
             <div className="home-hero-chart" aria-busy={seriesLoading}>
@@ -151,6 +159,8 @@ export function HomeScreen() {
               )
             })}
           </Card>
+
+          <PeopleCard />
         </div>
       )}
 

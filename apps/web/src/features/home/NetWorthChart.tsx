@@ -1,6 +1,7 @@
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import type { BucketGranularity, NetWorthSeriesPoint } from 'shared-types'
-import { formatCurrency } from '../../lib/formatCurrency'
+import { formatCurrency, maskedCurrency } from '../../lib/formatCurrency'
+import { usePrivacy } from '../../context/PrivacyContext'
 import { ChartTooltip } from '../../components/ChartTooltip'
 import { EmptyState } from '../../components/EmptyState'
 
@@ -16,22 +17,26 @@ function NetWorthTooltip({
   payload,
   label,
   currencyCode,
+  hidden,
 }: {
   active?: boolean
   payload?: { value: number }[]
   label?: string
   currencyCode: string
+  hidden: boolean
 }) {
   if (!active || !payload?.length) return null
-  return <ChartTooltip title={label} rows={[{ value: formatCurrency(payload[0].value, currencyCode) }]} />
+  return <ChartTooltip title={label} rows={[{ value: hidden ? maskedCurrency(currencyCode) : formatCurrency(payload[0].value, currencyCode) }]} />
 }
 
 /**
  * Net worth over time: one metric, so one hue (the brand), drawn as an area
  * so the trend reads at a glance. The value axis fits the data rather than
- * starting at zero: net worth is a level, and the change is the story.
+ * starting at zero: net worth is a level, and the change is the story. In
+ * privacy mode the trend stays; the axis labels read "—" and the tooltip is masked.
  */
 export function NetWorthChart({ points, granularity, currencyCode, height = 260 }: NetWorthChartProps) {
+  const { hidden } = usePrivacy()
   if (points.length === 0) {
     return <EmptyState title="No history for this range" description="Pick a longer range, or add transactions to an account." />
   }
@@ -67,9 +72,9 @@ export function NetWorthChart({ points, granularity, currencyCode, height = 260 
           tick={{ fill: 'var(--text-muted)', fontSize: 12 }}
           width={60}
           domain={['auto', 'auto']}
-          tickFormatter={(value: number) => compactCurrency.format(value)}
+          tickFormatter={(value: number) => (hidden ? '—' : compactCurrency.format(value))}
         />
-        <Tooltip content={<NetWorthTooltip currencyCode={currencyCode} />} cursor={{ stroke: 'var(--separator-opaque)' }} isAnimationActive={false} />
+        <Tooltip content={<NetWorthTooltip currencyCode={currencyCode} hidden={hidden} />} cursor={{ stroke: 'var(--separator-opaque)' }} isAnimationActive={false} />
         <Area
           dataKey="total"
           name={`Net worth (${granularity})`}

@@ -20,7 +20,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { createDb } from '../db/client.js'
 import { runInTenantContext } from '../db/tenant-context.js'
-import { accounts, categories, importProfiles, monthSplits, profiles, reconciliationGroupMembers, reconciliationGroups, transactions } from '../db/schema.js'
+import { accounts, categories, contacts, importProfiles, monthSplits, profiles, transactionGroupMembers, transactionGroups, transactionShares, transactions } from '../db/schema.js'
 import { validateEnv } from '../config/env.js'
 import { ExchangeRatesService } from '../modules/exchange-rates/exchange-rates.service.js'
 import { FrankfurterProvider } from '../modules/exchange-rates/frankfurter.provider.js'
@@ -165,11 +165,24 @@ async function main(): Promise<void> {
         await tx.insert(transactions).values(batch.map((t) => toInsert(t, userId, categoryIdByName)))
       }
 
-      await tx.insert(reconciliationGroups).values(
-        dataset.reconciliationGroups.map((g) => ({ id: g.id, userId, label: g.label })),
-      )
-      const members = dataset.reconciliationGroups.flatMap((g) => g.transactionIds.map((transactionId) => ({ groupId: g.id, transactionId })))
-      if (members.length > 0) await tx.insert(reconciliationGroupMembers).values(members)
+      await tx.insert(transactionGroups).values(dataset.groups.map((g) => ({ id: g.id, userId, label: g.label, kind: g.kind })))
+      const members = dataset.groups.flatMap((g) => g.transactionIds.map((transactionId) => ({ groupId: g.id, transactionId })))
+      if (members.length > 0) await tx.insert(transactionGroupMembers).values(members)
+
+      const contactRows = dataset.contacts.length
+        ? await tx.insert(contacts).values(dataset.contacts.map((displayName) => ({ userId, displayName }))).returning()
+        : []
+      const contactIdByName = new Map(contactRows.map((c) => [c.displayName, c.id]))
+      if (dataset.shares.length > 0) {
+        await tx.insert(transactionShares).values(
+          dataset.shares.map((share) => ({
+            userId,
+            transactionId: share.transactionId,
+            contactId: contactIdByName.get(share.contactName)!,
+            amount: String(share.amount),
+          })),
+        )
+      }
 
       if (dataset.monthSplits.length > 0) {
         await tx.insert(monthSplits).values(dataset.monthSplits.map((s) => ({ transactionId: s.transactionId, startMonth: s.startMonth, numMonths: s.numMonths })))
@@ -195,7 +208,7 @@ async function main(): Promise<void> {
   console.log(`  password:  ${demoPassword}`)
   console.log(`  accounts:  ${dataset.accounts.length} — ${dataset.accounts.map((a) => `${a.name} (${a.type}, ${a.currencyCode})`).join('; ')}`)
   console.log(`  tx count:  ${dataset.transactions.length}`)
-  console.log(`  groups:    ${dataset.reconciliationGroups.length}, month splits: ${dataset.monthSplits.length}`)
+  console.log(`  groups:    ${dataset.groups.length}, shared with people: ${new Set(dataset.shares.map((s) => s.transactionId)).size}, month splits: ${dataset.monthSplits.length}`)
   console.log('  note:      foreign balances convert to home automatically via Frankfurter; per-transaction rates can be overridden in the form.')
 }
 

@@ -1,0 +1,159 @@
+import { Fragment, useState } from 'react'
+import { ChevronLeftIcon, InfoIcon, PencilIcon, PeopleIcon, TrashIcon } from '../../components/icons'
+import { Card } from '../../components/Card'
+import { Alert } from '../../components/Alert'
+import { Button } from '../../components/Button'
+import { SkeletonList } from '../../components/Skeleton'
+import { Menu } from '../../components/Menu'
+import { ConfirmDialog } from '../../components/ConfirmDialog'
+import { EmptyState } from '../../components/EmptyState'
+import { PrivateAmount } from '../../components/PrivateAmount'
+import { usePrivacy } from '../../context/PrivacyContext'
+import { isFxUnavailable } from '../../lib/apiClient'
+import { peopleApi, usePerson } from '../../hooks/usePeople'
+import { useAccounts } from '../../hooks/useAccounts'
+import { useCategories } from '../../hooks/useCategories'
+import { TransactionDayHeader, TransactionRow } from '../accounts/TransactionRow'
+import { SharedModal } from '../groups/SharedModal'
+import { PersonInitials } from './PersonInitials'
+import { SettleUpWizard } from './SettleUpWizard'
+import { RenameSheet } from './RenameSheet'
+import { balancesDetail, personStatus } from './peopleText'
+
+interface PersonDetailProps {
+  contactId: string
+  /** Back to the list of people (phone widths, where the list and the person don't fit side by side). */
+  onBack: () => void
+}
+
+/**
+ * One person: the balance with them, then every transaction with them in
+ * full, under day headers like Transactions: each expense shared with them
+ * and each time they paid you back. The balance is simply the sum. A card
+ * opens the transaction as a group (who paid, how it's split). The People
+ * page's right-hand panel.
+ */
+export function PersonDetail({ contactId, onBack }: PersonDetailProps) {
+  const { person, loading, error } = usePerson(contactId)
+  const { accounts } = useAccounts()
+  const { categories } = useCategories()
+  // Privacy mode hides balances (this one too), never transaction amounts.
+  const { hidden } = usePrivacy()
+  const [settling, setSettling] = useState(false)
+  // A transaction with them, open as a group (who paid, how it's split).
+  const [viewingShared, setViewingShared] = useState<string | null>(null)
+  const [editMenu, setEditMenu] = useState<HTMLElement | null>(null)
+  const [renaming, setRenaming] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+
+  const summary = person?.summary
+  const name = summary?.contact.displayName ?? ''
+  const rows = person?.transactions ?? []
+
+  const back = (
+    <button type="button" className="text-button person-detail-back" onClick={onBack}>
+      <ChevronLeftIcon /> People
+    </button>
+  )
+
+  if (isFxUnavailable(error)) {
+    return (
+      <section className="person-detail">
+        {back}
+        <Card>
+          <EmptyState tone="error" icon={<InfoIcon />} title="Fetching data failed" description="We couldn’t fetch exchange rates, so these totals can’t be shown right now." />
+        </Card>
+      </section>
+    )
+  }
+
+  const status = summary ? personStatus(summary) : null
+  const detail = summary && !hidden ? balancesDetail(summary) : null
+
+  return (
+    <section className="person-detail" aria-label={name || 'Person'}>
+      {back}
+      {error && <Alert variant="error">{error}</Alert>}
+      {loading && (
+        <Card>
+          <SkeletonList rows={4} />
+        </Card>
+      )}
+
+      {summary && person && status && (
+        <>
+          <Card className="person-hero">
+            <PersonInitials name={name} size="lg" />
+            <div className="person-hero-text">
+              <h2 className="person-hero-name">{name}</h2>
+              <span className={`person-status is-${status.tone}`}>{status.label}</span>
+              {summary.net !== 0 && <PrivateAmount className="mono person-hero-amount" amount={Math.abs(summary.net)} currencyCode={summary.homeCurrencyCode} />}
+              {detail && <span className="person-hero-detail">{detail}</span>}
+            </div>
+            <div className="person-hero-actions">
+              <Button variant="secondary" aria-haspopup="menu" onClick={(e) => setEditMenu(e.currentTarget)}>
+                Edit
+              </Button>
+              {summary.balances.length > 0 && (
+                <Button variant="primary" onClick={() => setSettling(true)}>
+                  Settle up
+                </Button>
+              )}
+            </div>
+          </Card>
+
+          {rows.length === 0 ? (
+            <Card>
+              <EmptyState
+                icon={<PeopleIcon />}
+                title={`Nothing with ${name} yet`}
+                description="Open a transaction in Transactions and choose “Split with people” to share it with them."
+              />
+            </Card>
+          ) : (
+            <ul className="txn-list" aria-label={`Transactions with ${name}`}>
+              {rows.map((row, index) => (
+                <Fragment key={row.sourceTransactionIds[0]}>
+                  {(index === 0 || rows[index - 1].date !== row.date) && <TransactionDayHeader date={row.date} />}
+                  <TransactionRow row={row} categories={categories} accounts={accounts} showAccount={accounts.length > 1} showDate={false} onClick={() => setViewingShared(row.sourceTransactionIds[0])} />
+                </Fragment>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+
+      <Menu
+        open={!!editMenu}
+        anchor={editMenu}
+        onClose={() => setEditMenu(null)}
+        aria-label={`Edit ${name}`}
+        items={[
+          { label: 'Rename', icon: <PencilIcon />, onSelect: () => setRenaming(true) },
+          { label: 'Delete', icon: <TrashIcon />, danger: true, onSelect: () => setDeleting(true) },
+        ]}
+      />
+      <ConfirmDialog
+        open={deleting}
+        onClose={() => setDeleting(false)}
+        title={`Delete ${name}?`}
+        confirmLabel="Delete person"
+        onConfirm={async () => {
+          await peopleApi.deleteContact(contactId)
+          onBack()
+        }}
+      >
+        <p>
+          {person && person.shares.length > 0
+            ? `${name} still has a share in ${person.shares.length === 1 ? 'a transaction' : `${person.shares.length} transactions`}. Take them off those first; deleting will be refused until then.`
+            : `${name} will be removed from your people.`}
+        </p>
+      </ConfirmDialog>
+      {renaming && <RenameSheet contactId={contactId} name={name} onClose={() => setRenaming(false)} />}
+      {settling && summary && <SettleUpWizard summary={summary} onClose={() => setSettling(false)} />}
+      {viewingShared && (
+        <SharedModal transactionId={viewingShared} accounts={accounts} onClose={() => setViewingShared(null)} />
+      )}
+    </section>
+  )
+}

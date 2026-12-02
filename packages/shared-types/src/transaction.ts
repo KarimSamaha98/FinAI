@@ -31,6 +31,8 @@ export const TransactionSchema = z.object({
   /** amount × exchangeRate in the home currency (signed like amount); null when no rate. */
   convertedValue: z.number().nullable(),
   rateSource: RateSourceSchema,
+  /** When the user flagged it as needing attention (to act on later); null = not flagged. */
+  flaggedAt: z.string().datetime().nullable(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
 });
@@ -72,6 +74,13 @@ export const CategorizeTransactionsInputSchema = z.object({
 });
 export type CategorizeTransactionsInput = z.infer<typeof CategorizeTransactionsInputSchema>;
 
+/** Flag several transactions as needing attention, or clear their flags ("Mark as done"). */
+export const FlagTransactionsInputSchema = z.object({
+  transactionIds: z.array(z.string().uuid()).min(1).max(1000),
+  flagged: z.boolean(),
+});
+export type FlagTransactionsInput = z.infer<typeof FlagTransactionsInputSchema>;
+
 export const TransactionViewSchema = z.enum(["nominal", "real"]);
 export type TransactionView = z.infer<typeof TransactionViewSchema>;
 
@@ -97,6 +106,35 @@ export type TransactionListQuery = z.infer<typeof TransactionListQuerySchema>;
 export const DisplayRowKindSchema = z.enum(["plain", "reconciliation_net", "month_split_portion"]);
 export type DisplayRowKind = z.infer<typeof DisplayRowKindSchema>;
 
+/**
+ * The people on a row, for the ledger's subline ("With Sam and Alex",
+ * "From Sam"):
+ * - split: money out shared with them;
+ * - payment: money in from them (they paid the user back).
+ */
+export const DisplayRowPeopleSchema = z.object({
+  role: z.enum(["split", "payment"]),
+  /** The people involved, by display name, and their contact ids (same order). */
+  names: z.array(z.string()),
+  contactIds: z.array(z.string().uuid()),
+});
+export type DisplayRowPeople = z.infer<typeof DisplayRowPeopleSchema>;
+
+/**
+ * A transfer row's two sides, for the ledger's subline ("Chequing → Visa").
+ * With several transactions, the biggest out and the biggest in.
+ */
+export const DisplayRowTransferSchema = z.object({
+  fromAccountId: z.string().uuid().nullable(),
+  toAccountId: z.string().uuid().nullable(),
+  /** Magnitudes, each in its own currency. */
+  sent: z.number(),
+  sentCurrencyCode: CurrencyCodeSchema,
+  received: z.number(),
+  receivedCurrencyCode: CurrencyCodeSchema,
+});
+export type DisplayRowTransfer = z.infer<typeof DisplayRowTransferSchema>;
+
 export const DisplayRowSchema = z.object({
   kind: DisplayRowKindSchema,
   date: z.string().date(),
@@ -121,5 +159,17 @@ export const DisplayRowSchema = z.object({
   // month_split_portion = converted_value / num_months. Null when no rate.
   convertedValue: z.number().nullable(),
   rateSource: RateSourceSchema,
+  // "Needs attention": any underlying transaction is flagged (a group's
+  // member, a split portion's original).
+  flagged: z.boolean(),
+  // The people on a row (null when none): money out shared with them, or
+  // money in from them. In the real view the amount is already net of their
+  // shares (a dinner split three ways shows the user's third; a
+  // reimbursement nets to 0 and is hidden).
+  people: DisplayRowPeopleSchema.nullable(),
+  // A transfer between the user's own accounts (real-view group rows only;
+  // null otherwise). Its amount is what's left: an FX difference or a fee,
+  // usually 0.
+  transfer: DisplayRowTransferSchema.nullable(),
 });
 export type DisplayRow = z.infer<typeof DisplayRowSchema>;

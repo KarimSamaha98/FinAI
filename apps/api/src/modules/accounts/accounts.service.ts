@@ -7,7 +7,7 @@ import type { Account, AccountSummary, CreateAccountInput, NetWorth, NetWorthAcc
 import { DB } from '../../db/db.module.js'
 import type { Db } from '../../db/client.js'
 import { runInTenantContext } from '../../db/tenant-context.js'
-import { accounts, importProfiles, transactions } from '../../db/schema.js'
+import { accounts, importProfiles, profiles, transactions } from '../../db/schema.js'
 import { loadHomeCurrency } from '../../common/profile.js'
 import { mapPostgresError } from '../../common/postgres-error.js'
 import { ACCOUNT_CARDS_BUCKET, StorageService } from '../../storage/storage.module.js'
@@ -15,6 +15,7 @@ import { ExchangeRatesService } from '../exchange-rates/exchange-rates.service.j
 import { roundMoney } from '../exchange-rates/conversion.js'
 import { FxUnavailableError } from '../exchange-rates/fx-unavailable.error.js'
 import { buildBuckets, resolveGranularity } from '../reporting/buckets.js'
+import { loadPeopleBalances } from '../people/people-store.js'
 
 type AccountRow = typeof accounts.$inferSelect
 
@@ -142,7 +143,12 @@ export class AccountsService {
         }
         const [row] = await tx
           .insert(accounts)
-          .values({ ...input, cardColor, startingBalance: String(input.startingBalance), userId })
+          .values({
+            ...input,
+            cardColor,
+            startingBalance: String(input.startingBalance),
+            userId,
+          })
           .returning()
         return this.toSummary(tx, row, homeCurrencyCode)
       } catch (error) {
@@ -265,6 +271,14 @@ export class AccountsService {
         netAccounts.push(toNetWorthAccount(summary, summary.balance))
       }
 
+      // Balances with people: what they owe the user adds, what the user owes
+      // subtracts, each converted once at today's rate (a stock, like balances).
+      for (const balance of await loadPeopleBalances(tx)) {
+        if (balance.now === 0) continue
+        const rate = balance.currencyCode === homeCurrencyCode ? 1 : await this.exchangeRates.requireRate(balance.currencyCode, homeCurrencyCode, asOf)
+        total += balance.now * rate
+      }
+
       return {
         asOf,
         homeCurrencyCode,
@@ -314,6 +328,19 @@ export class AccountsService {
         }
       }
 
+      // Balances with people at each bucket's end, at that day's rate.
+      {
+        for (const balance of await loadPeopleBalances(tx)) {
+          for (const bucket of buckets) {
+            const cutoff = format(bucket.end, 'yyyy-MM-dd')
+            const outstanding = balance.at(cutoff)
+            if (outstanding === 0) continue
+            const rate = balance.currencyCode === homeCurrencyCode ? 1 : await this.exchangeRates.requireRate(balance.currencyCode, homeCurrencyCode, cutoff)
+            totalsByBucket.set(bucket.key, totalsByBucket.get(bucket.key)! + outstanding * rate)
+          }
+        }
+      }
+
       return {
         granularity,
         homeCurrencyCode,
@@ -338,6 +365,7 @@ export class AccountsService {
   private async warmUserCurrencies(userId: string): Promise<string> {
     const { homeCurrencyCode, currencies } = await runInTenantContext(this.db, userId, async (tx) => {
       const home = await this.homeCurrencyCode(tx, userId)
+      // Balances with people are in their shared transactions' currencies, covered by txRows.
       const [accountRows, txRows] = await Promise.all([
         tx.select({ currencyCode: accounts.currencyCode }).from(accounts).where(eq(accounts.isArchived, false)),
         tx.select({ currencyCode: transactions.currencyCode }).from(transactions),
