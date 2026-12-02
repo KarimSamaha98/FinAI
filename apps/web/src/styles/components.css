@@ -2597,38 +2597,6 @@ dialog::backdrop {
   outline: none;
 }
 
-/* Chart card header: title (+ range) on the left, paging arrows on the right. */
-.chart-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  margin-bottom: var(--space-2);
-}
-
-.chart-header-title {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 var(--space-2);
-  min-width: 0;
-  margin: 0;
-  font-size: 0.95rem;
-  font-weight: 600;
-  color: var(--text-muted);
-}
-
-.chart-header-subtitle {
-  font: var(--type-footnote);
-  font-weight: 500;
-  color: var(--text-muted);
-}
-
-.chart-header-arrows {
-  display: flex;
-  gap: var(--space-1);
-}
-
 .icon-button:disabled {
   opacity: 0.3;
   cursor: default;
@@ -2754,7 +2722,7 @@ dialog::backdrop {
 
 .insight-drill-summary {
   margin: 0;
-  font-size: 0.8rem;
+  font: var(--type-footnote);
   color: var(--text-muted);
 }
 
@@ -2764,15 +2732,6 @@ dialog::backdrop {
   font-size: 0.85rem;
 }
 
-.heatmap-day.is-selected {
-  box-shadow: 0 0 0 2px var(--accent);
-}
-
-.heatmap-day:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
 /* Clickable charts: axis labels and the bars themselves are drawn above the
    hit targets, so let clicks through them — a bar click selects its column. */
 .recharts-wrapper:has(.chart-hit-targets) text,
@@ -2780,105 +2739,82 @@ dialog::backdrop {
   pointer-events: none;
 }
 
-/* ── Insights page typography hierarchy ──────────────────────────── */
-.insights-period-sentence {
-  /* A centred row so the words and the dropdown pills share one centre line. */
+/* ── Period picker (Insights header) ─────────────────────────────────── */
+/* Month | Year, then ‹ [December 2026 ▾] ›. The menu is a month/year grid. */
+.period-picker {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  column-gap: 0.4rem;
-  row-gap: var(--space-1);
-  font: var(--type-title-3);
-  letter-spacing: -0.01em;
-  color: var(--text-muted);
-  line-height: 1.4;
+  gap: var(--space-2);
 }
 
-.insights-period-sentence .dropdown-trigger {
-  font: inherit;
-  font-weight: 600;
-  padding: 0.1rem 0.5rem;
-  min-height: auto;
-  border-radius: var(--radius-sm);
+.period-picker-nav {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
 }
 
-.insights-period-sentence .dropdown-trigger-chevron {
-  font-size: 0.65rem;
+.period-picker-trigger {
+  /* Fixed width so the arrows don't jump as the label changes. */
+  min-width: 9.5rem;
+  justify-content: space-between;
+  font-variant-numeric: tabular-nums;
 }
 
-.insights-period-sentence .dropdown-panel {
-  min-width: 14rem;
+.dropdown-panel.period-picker-panel {
+  min-width: 15rem;
+  max-height: none;
 }
 
-.insights-period-sentence .dropdown-item {
+.period-grid-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--space-1);
+}
+
+.period-grid-title {
   font: var(--type-subhead);
-  font-weight: 400;
-  min-height: auto;
-  padding: 0.4rem 0.65rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
-.insights-period-sentence .dropdown-option-check {
-  font-size: 0.75rem;
+.period-grid-cells {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2px;
 }
 
-/* Flat month/year picker buttons inside the period dropdown panel. */
-.period-picker-btn {
-  padding: 0.35rem 0.25rem;
-  border: none;
+.period-grid-cell {
+  min-height: 32px;
+  border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--text);
   font: var(--type-subhead);
-  font-weight: 400;
+  font-variant-numeric: tabular-nums;
   cursor: pointer;
   transition: background var(--transition), color var(--transition);
 }
 
-.period-picker-btn:hover {
+.period-grid-cell:hover:not(:disabled) {
   background: var(--fill-tertiary);
 }
 
-.period-picker-btn[data-selected] {
+.period-grid-cell.is-selected {
+  background: var(--tint-soft);
   color: var(--accent-text);
   font-weight: 600;
-  background: var(--tint-soft);
 }
 
-.period-picker-arrow {
-  background: none;
-  border: none;
-  color: var(--text-muted);
-  font-size: 1.1rem;
-  cursor: pointer;
-  padding: 0.25rem 0.5rem;
-  border-radius: var(--radius-sm);
-  transition: background var(--transition), color var(--transition);
+.period-grid-cell:disabled {
+  color: var(--label-tertiary);
+  cursor: default;
 }
 
-.period-picker-arrow:hover {
-  background: var(--fill-tertiary);
-  color: var(--text);
-}
-
-.insights-section-header {
-  font: var(--type-title-3);
-  letter-spacing: -0.01em;
-  color: var(--text);
-  margin: 0 0 var(--space-4) 0;
-}
-
-.insights-subheader {
-  font: var(--type-subhead);
-  font-weight: 600;
-  color: var(--text);
-  letter-spacing: -0.01em;
-  margin: 0 0 0.15rem 0;
-}
-
-.insights-hint {
-  font: var(--type-footnote);
-  color: var(--text-muted);
-  margin: 0 0 var(--space-3) 0;
+.period-grid-cell:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 /* Split panel card: the chart defines the row height; when split, a rounded
@@ -2886,10 +2822,12 @@ dialog::backdrop {
    internally — the drawer never stretches the card (chart height is fixed). */
 .split-panel-card {
   position: relative;
-  /* Guarantees the drawer fits its title, summary and at least two
-     transaction rows even when the chart is short (a few categories),
-     and keeps the card height stable between open and closed states. */
-  min-height: 240px;
+}
+
+/* While open, the drawer fits its title, summary and a few rows even when
+   the chart is short (one or two categories). Closed, the card hugs its chart. */
+.split-panel-card.is-split {
+  min-height: 280px;
 }
 
 .split-panel-chart {
@@ -2966,27 +2904,23 @@ dialog::backdrop {
   gap: var(--space-2);
 }
 
-.insight-drill-top .insight-drill-title {
+.insight-drill-heading {
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.insight-drill-title {
+  margin: 0;
+  font: var(--type-subhead);
+  font-weight: 600;
+  color: var(--text);
   overflow-wrap: anywhere;
 }
 
-.sheet-close.insight-drill-close {
-  width: 24px;
-  height: 24px;
-  margin: -2px -6px 0 0;
-}
-
-.sheet-close.insight-drill-close svg {
-  width: 12px;
-  height: 12px;
-}
-
-.split-panel-details .insight-drill-title {
-  font-size: 0.8rem;
-  font-weight: 700;
-  color: var(--text);
-  margin: 0;
+.insight-drill-top .icon-button {
+  margin: -4px -8px 0 0;
 }
 
 .drill-txn-list {
@@ -3046,8 +2980,11 @@ dialog::backdrop {
 }
 
 .drill-show-all {
-  display: inline-block;
-  margin-top: var(--space-2);
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  align-self: flex-start;
+  margin-top: var(--space-1);
   font: var(--type-footnote);
   font-weight: 600;
   color: var(--accent-text);
@@ -3056,6 +2993,17 @@ dialog::backdrop {
 
 .drill-show-all:hover {
   text-decoration: underline;
+}
+
+.drill-show-all svg {
+  width: 14px;
+  height: 14px;
+}
+
+.drill-show-all:focus-visible {
+  outline: none;
+  border-radius: var(--radius-sm);
+  box-shadow: var(--focus-ring);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -3084,6 +3032,47 @@ dialog::backdrop {
   .stat-group {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+
+.stat-group.stat-group--2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* StatDelta: "↓ 61% vs Oct" in a Stat caption. */
+.stat-delta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.stat-delta-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.stat-delta-value svg {
+  width: 12px;
+  height: 12px;
+  stroke-width: 2.5;
+}
+
+.stat-delta--good .stat-delta-value {
+  color: var(--amount-positive);
+}
+
+.stat-delta--bad .stat-delta-value {
+  color: var(--danger);
+}
+
+.stat-delta-suffix {
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Stat: a labelled figure on a tile one step below the card surface. */
@@ -3291,26 +3280,23 @@ dialog::backdrop {
   }
 }
 
-/* Insights: hairline between the Summary totals and Changes in one card. */
-.insights-keyline {
-  margin: var(--space-4) 0;
-  border: 0;
-  border-top: 1px solid var(--separator);
+/* Insights: Summary and Highlights side by side (2×2 tiles each); stacked on narrower screens. */
+.insights-overview {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+@media (max-width: 900px) {
+  .insights-overview {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .insights-empty {
   margin: var(--space-2) 0 0;
   color: var(--text-muted);
   font: var(--type-footnote);
-}
-
-/* Expenses | Income switch: full width, between Top Expenses and the per-side sections. */
-.segmented.insights-flow-tabs {
-  display: flex;
-}
-
-.segmented.insights-flow-tabs .segmented-option {
-  flex: 1;
 }
 
 /* ── Feedback: spinner, loading state, skeleton, empty state ─────────── */
@@ -5262,3 +5248,314 @@ dialog::backdrop {
   height: 13px;
 }
 
+/* ── Insights ────────────────────────────────────────────────────────── */
+
+/* Trend card action: ‹ Jan 2026 – Dec 2026 › */
+.trend-pager {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.trend-pager-range {
+  min-width: 9.5rem;
+  text-align: center;
+  font: var(--type-footnote);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+/* A centred key under a chart. */
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-1) var(--space-5);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+  font: var(--type-footnote);
+  color: var(--text-muted);
+}
+
+.chart-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.chart-legend-key {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+/* "Breakdown" heading between the summary and the per-side cards, with the
+   Expenses | Income switch on the right. Same rhythm as the page. */
+.insights-breakdown {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.insights-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  margin-top: var(--space-2);
+}
+
+.insights-section-heading {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.insights-section-title {
+  margin: 0;
+  font: var(--type-title-3);
+  letter-spacing: -0.01em;
+}
+
+.insights-section-description {
+  margin: 0;
+  font: var(--type-subhead);
+  color: var(--text-muted);
+}
+
+/* By category: ranked rows, each a button (tile, name, share, amount, bar). */
+.category-breakdown {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.category-bar {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--space-3);
+  padding: 6px var(--space-2);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background var(--transition), opacity var(--transition);
+}
+
+.category-bar:hover:not(:disabled) {
+  background: var(--fill-quaternary);
+}
+
+.category-bar:disabled {
+  cursor: default;
+}
+
+.category-bar:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.category-bar.is-selected {
+  background: var(--tint-soft);
+}
+
+.category-bar.is-dimmed {
+  opacity: 0.5;
+}
+
+.category-bar.is-dimmed:hover {
+  opacity: 1;
+}
+
+.txn-category.category-bar-icon {
+  width: 32px;
+  height: 32px;
+}
+
+.category-bar-body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.category-bar-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.category-bar-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: var(--type-subhead);
+  font-weight: 500;
+}
+
+.category-bar-share {
+  font: var(--type-footnote);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.category-bar-amount {
+  min-width: 6.5rem;
+  text-align: right;
+  font: var(--type-subhead);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.category-bar-track {
+  display: block;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--fill-tertiary);
+  overflow: hidden;
+}
+
+.category-bar-fill {
+  display: block;
+  height: 100%;
+  min-width: 3px;
+  border-radius: 3px;
+  transition: width var(--duration-base) var(--ease-out);
+}
+
+.category-breakdown-skeleton {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--space-3);
+  padding: 6px var(--space-2);
+}
+
+.category-breakdown-skeleton-text {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* By day: the month as a calendar; fills scale with the day's total. */
+.heatmap {
+  --heatmap-color: var(--outflow);
+  position: relative;
+}
+
+.heatmap-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.heatmap-weekdays {
+  margin-bottom: 4px;
+  font: var(--type-caption-1);
+  font-weight: 500;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.heatmap-day {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text-muted);
+  font: var(--type-footnote);
+  font-variant-numeric: tabular-nums;
+}
+
+.heatmap-day.is-pad {
+  visibility: hidden;
+}
+
+.heatmap-day.has-data {
+  color: var(--text);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.heatmap-day.has-data:disabled {
+  cursor: default;
+}
+
+.heatmap-day-fill {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--heatmap-color);
+  transition: opacity var(--transition);
+}
+
+.heatmap-day-num {
+  position: relative;
+}
+
+.heatmap-day.has-data:hover .heatmap-day-fill {
+  filter: brightness(0.95);
+}
+
+.heatmap-day.is-selected {
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent);
+}
+
+.heatmap-day:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.heatmap-legend {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  margin-top: var(--space-2);
+  font: var(--type-caption-1);
+  color: var(--text-muted);
+}
+
+.heatmap-legend-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: var(--heatmap-color);
+}
+
+.heatmap-legend > span:first-child {
+  margin-right: 2px;
+}
+
+.heatmap-legend > span:last-child {
+  margin-left: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .category-bar-fill {
+    transition: none;
+  }
+}

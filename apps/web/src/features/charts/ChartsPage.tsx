@@ -1,19 +1,21 @@
-import { useEffect } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, useLocation } from 'react-router-dom'
 import { format, parseISO } from 'date-fns'
-import type { DisplayRow, InsightMode, TopTransaction } from 'shared-types'
-import { PeriodSentence } from '../../components/PeriodSentence'
+import type { InsightMode, TrendPoint } from 'shared-types'
 import { shiftPeriod } from '../../lib/period'
+import { apiClient, isFxUnavailable } from '../../lib/apiClient'
+import { Alert } from '../../components/Alert'
+import { Button } from '../../components/Button'
 import { Card } from '../../components/Card'
+import { EmptyState } from '../../components/EmptyState'
+import { IconButton } from '../../components/IconButton'
 import { Page } from '../../components/Page'
 import { PageHeader } from '../../components/PageHeader'
-import { EmptyState } from '../../components/EmptyState'
-import { SkeletonList } from '../../components/Skeleton'
-import { Alert } from '../../components/Alert'
+import { PeriodPicker } from '../../components/PeriodPicker'
 import { SegmentedControl } from '../../components/SegmentedControl'
+import { ChevronLeftIcon, ChevronRightIcon, InfoIcon, InsightsIcon } from '../../components/icons'
 import { useProfile } from '../../hooks/useProfile'
 import { useCategories } from '../../hooks/useCategories'
-import { useAccounts } from '../../hooks/useAccounts'
 import { useCategoryBreakdown } from '../../hooks/useCategoryBreakdown'
 import { useHeatmap } from '../../hooks/useHeatmap'
 import { useDashboardSummary } from '../../hooks/useDashboardSummary'
@@ -21,61 +23,38 @@ import { useImportantThings } from '../../hooks/useImportantThings'
 import { useTrend } from '../../hooks/useTrend'
 import { useUrlState } from '../../hooks/useUrlState'
 import { useScrollRestoreWhenReady } from '../../hooks/useScrollRestoreWhenReady'
-import { TransactionRow } from '../accounts/TransactionRow'
-import { CategoryBarChart } from './CategoryBarChart'
 import { CalendarHeatmap } from './CalendarHeatmap'
-import { MonthlyBarChart } from './MonthlyBarChart'
-import { SummaryCard } from './DashboardMetrics'
+import { CategoryBreakdown } from './CategoryBreakdown'
+import { HighlightsCard, SummaryCard } from './DashboardMetrics'
 import { IncomeExpenseChart } from './IncomeExpenseChart'
 import { InsightDrillPanel } from './InsightDrillPanel'
+import { MonthlyBarChart } from './MonthlyBarChart'
 import { SplitPanelCard } from './SplitPanelCard'
-import { breakdownDetails, currentPeriod, readInsightsView, type FlowTab } from './insightsView'
+import { TopPayees } from './TopPayees'
+import { breakdownDetails, currentPeriod, readInsightsView, type ActiveSplit, type FlowTab } from './insightsView'
 
+/** Columns in the trend chart, and how far one press of its arrows moves. */
 const TREND_WINDOW = { monthly: 12, yearly: 5 } as const
 const TREND_STEP = { monthly: 4, yearly: 1 } as const
-const MIN_YEARLY_BARS = 6
-
-/** Wraps a Top-aggregate (latest occurrence + summed amount) so it renders
-    through the standard ledger `TransactionRow`. */
-/** The API reports top totals as positive amounts; expenses are signed negative so the row shows them in the expense colour. */
-function topTxnRow(item: TopTransaction, kind: 'expense' | 'income'): DisplayRow {
-  return {
-    kind: 'plain',
-    date: item.mostRecentDate,
-    amount: kind === 'expense' ? -Math.abs(item.amount) : Math.abs(item.amount),
-    currencyCode: item.currencyCode,
-    description: item.description,
-    categoryId: item.categoryId,
-    accountIds: [],
-    anchorAccountId: null,
-    sourceTransactionIds: [],
-    reconciliationGroupId: null,
-    monthSplitId: null,
-    convertedValue: null,
-    rateSource: 'auto',
-    flagged: false,
-    people: null,
-    transfer: null,
-  }
+/** Short period name for captions and ranges: "Nov" / "Nov 2025" / "2025". */
+function shortPeriod(mode: InsightMode, period: string, withYear = false): string {
+  if (mode === 'yearly') return period
+  return format(parseISO(period + '-01'), withYear ? 'MMM yyyy' : 'MMM')
 }
 
 export function ChartsPage() {
-  // The whole view lives in the URL (see insightsView.ts), so leaving (e.g.
-  // "Show all") and coming Back, or reloading, restores it exactly.
+  // The whole view lives in the URL (see insightsView.ts), so "Show all" and
+  // Back, or a reload, restore it exactly.
   const [params, updateParams] = useUrlState()
   const location = useLocation()
-  const { mode, period, trendAnchor, flowTab, activeSplit } = readInsightsView(params)
+  const { mode, period, trendAnchor, flowTab: flow, activeSplit } = readInsightsView(params)
 
   const periodPatch = (nextPeriod: string, nextMode: InsightMode) => (nextPeriod === currentPeriod(nextMode) ? null : nextPeriod)
   const trendPatch = (nextAnchor: string, forPeriod: string) => (nextAnchor === forPeriod ? null : nextAnchor)
   const closeSplit = () => updateParams({ drill: null })
 
-  const handleFlowTabChange = (tab: FlowTab) => {
-    updateParams({ tab: tab === 'expense' ? null : tab, drill: null })
-  }
   const { profile } = useProfile()
   const { categories } = useCategories()
-  const { accounts } = useAccounts()
 
   const summary = useDashboardSummary(mode, period)
   const expenseByCategory = useCategoryBreakdown(mode, period, 'expense')
@@ -85,95 +64,81 @@ export function ChartsPage() {
   const importantThings = useImportantThings(mode, period)
   const trend = useTrend(mode, trendAnchor)
 
+  const queries = [summary, expenseByCategory, incomeByCategory, expenseHeatmap, incomeHeatmap, importantThings, trend]
+  const errors = queries.map((q) => q.error).filter((e): e is string => Boolean(e))
+  const allLoaded = queries.every((q) => !q.loading)
+
   // Back from "Show all" lands where the page was scrolled, once its sections have loaded.
-  useScrollRestoreWhenReady(
-    !summary.loading && !expenseByCategory.loading && !incomeByCategory.loading && !expenseHeatmap.loading && !incomeHeatmap.loading && !importantThings.loading && !trend.loading,
-  )
+  useScrollRestoreWhenReady(allLoaded)
+  const [retrying, setRetrying] = useState(false)
 
-  const error =
-    summary.error ??
-    expenseByCategory.error ??
-    incomeByCategory.error ??
-    expenseHeatmap.error ??
-    incomeHeatmap.error ??
-    importantThings.error ??
-    trend.error
-
-  const handleModeChange = (nextMode: InsightMode) => {
-    // Picking the mode already shown changes nothing (it used to jump back to today).
-    if (nextMode === mode) return
-    // Monthly → Yearly keeps the selected month's year; Yearly → Monthly opens this month.
-    const nextPeriod = nextMode === 'yearly' ? period.slice(0, 4) : currentPeriod('monthly')
-    updateParams({
-      mode: nextMode === 'monthly' ? null : nextMode,
-      period: periodPatch(nextPeriod, nextMode),
-      trend: null,
-      drill: null,
-    })
+  const retryAll = async () => {
+    setRetrying(true)
+    // An exchange-rate outage may have left rows unpriced at write time:
+    // repair them first so the retry can actually recover (as Transactions does).
+    if (errors.some(isFxUnavailable)) await apiClient.post('/fx/sync').catch(() => {})
+    await Promise.all(queries.map((q) => q.refresh()))
+    setRetrying(false)
   }
 
-  const handlePeriodChange = (nextPeriod: string) => {
-    // Keep the trend window where it is if the new period is already on screen.
-    const nextAnchor = trend.points.some((p) => p.period === nextPeriod) ? trendAnchor : nextPeriod
-    updateParams({ period: periodPatch(nextPeriod, mode), trend: trendPatch(nextAnchor, nextPeriod), drill: null })
-  }
-
-  // Clicking anywhere outside the open drawer (but not inside a chart, where
-  // clicks belong to the select/toggle logic) closes it.
+  // Clicking outside the open drill panel (or Escape) closes it, except
+  // inside a chart, where clicks belong to the chart's own select/toggle logic.
   useEffect(() => {
     if (!activeSplit) return
     const handleDocClick = (e: MouseEvent) => {
       const target = e.target as HTMLElement | null
       if (!target) return
-      if (target.closest('.split-panel-drawer')) return
-      if (target.closest('.recharts-wrapper, .insight-heatmap')) return
+      if (target.closest('.split-panel-drawer, .insight-chart')) return
       closeSplit()
     }
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') closeSplit()
+    }
     document.addEventListener('mousedown', handleDocClick)
-    return () => document.removeEventListener('mousedown', handleDocClick)
+    document.addEventListener('keydown', handleKey)
+    return () => {
+      document.removeEventListener('mousedown', handleDocClick)
+      document.removeEventListener('keydown', handleKey)
+    }
     // closeSplit only patches the URL; re-subscribing when it changes identity would be noise.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeSplit?.type, activeSplit?.itemKey])
 
   const currencyCode = profile?.homeCurrencyCode ?? 'USD'
+  const unit = mode === 'monthly' ? 'month' : 'year'
 
-  const handleSplitSelect = (type: 'category' | 'calendar', itemKey: string, kind: 'expense' | 'income') => {
-    const isOpen = activeSplit && activeSplit.type === type && activeSplit.itemKey === itemKey && activeSplit.kind === kind
+  const handleModeChange = (nextMode: InsightMode) => {
+    if (nextMode === mode) return
+    // Monthly → Yearly keeps the selected month's year; Yearly → Monthly opens this month.
+    const nextPeriod = nextMode === 'yearly' ? period.slice(0, 4) : currentPeriod('monthly')
+    updateParams({ mode: nextMode === 'monthly' ? null : nextMode, period: periodPatch(nextPeriod, nextMode), trend: null, drill: null })
+  }
+
+  const handlePeriodChange = (nextPeriod: string) => {
+    // Keep the trend window still when the period is already in view.
+    const nextAnchor = trend.points.some((p) => p.period === nextPeriod) ? trendAnchor : nextPeriod
+    updateParams({ period: periodPatch(nextPeriod, mode), trend: trendPatch(nextAnchor, nextPeriod), drill: null })
+  }
+
+  const handleFlowChange = (next: FlowTab) => {
+    updateParams({ tab: next === 'expense' ? null : next, drill: null })
+  }
+
+  const handleSplitSelect = (type: ActiveSplit['type'], itemKey: string) => {
+    const isOpen = activeSplit?.type === type && activeSplit.itemKey === itemKey
     updateParams({ drill: isOpen ? null : `${type}:${itemKey}` })
   }
 
+  // ── Trend window ──────────────────────────────────────────────────────
+  // Always TREND_WINDOW columns ending at the anchor; periods the API didn't
+  // return (outside the data) are drawn as empty columns.
   const { earliestPeriod, latestPeriod } = trend
-  const trendPoints = trend.points.filter(
-    (p) => (!earliestPeriod || p.period >= earliestPeriod) && (!latestPeriod || p.period <= latestPeriod),
-  )
-
-  const paddedTrendPoints = (() => {
-    if (mode === 'monthly') {
-      const months: string[] = []
-      for (let i = 0; i < TREND_WINDOW[mode]; i++) {
-        months.push(shiftPeriod(mode, trendAnchor, -i))
-      }
-      months.reverse()
-      return months.map((p) => {
-        const existing = trendPoints.find(pt => pt.period === p)
-        if (existing) return existing
-        return { period: p, label: format(parseISO(p + '-01'), 'MMM'), totalIncome: 0, totalExpense: 0, savingsRate: null }
-      })
-    }
-    if (trendPoints.length >= MIN_YEARLY_BARS) return trendPoints
-    const currentYear = new Date().getFullYear()
-    const startYear = currentYear - MIN_YEARLY_BARS + 1
-    const existing = new Set(trendPoints.map(p => p.period))
-    const padded = [...trendPoints]
-    for (let year = startYear; year <= currentYear; year++) {
-      if (!existing.has(String(year))) {
-        padded.push({ period: String(year), label: String(year), totalIncome: 0, totalExpense: 0, savingsRate: null })
-      }
-    }
-    return padded.sort((a, b) => a.period.localeCompare(b.period))
-  })()
-
-  const windowStart = shiftPeriod(mode, trendAnchor, -(TREND_WINDOW[mode] - 1))
+  const windowPeriods = Array.from({ length: TREND_WINDOW[mode] }, (_, i) => shiftPeriod(mode, trendAnchor, i - TREND_WINDOW[mode] + 1))
+  const trendPoints: TrendPoint[] = windowPeriods.map((p) => {
+    const existing = trend.points.find((pt) => pt.period === p)
+    return existing ?? { period: p, label: shortPeriod(mode, p), totalIncome: 0, totalExpense: 0, savingsRate: null }
+  })
+  const windowStart = windowPeriods[0]
   const canPageBack = earliestPeriod !== null && windowStart > earliestPeriod
   const canPageForward = latestPeriod !== null && trendAnchor < latestPeriod
 
@@ -190,15 +155,15 @@ export function ChartsPage() {
     updateParams({ trend: trendPatch(stepped < latestPeriod ? stepped : latestPeriod, period) })
   }
 
-  const trendRange = trendPoints.length > 0
-    ? `${trendPoints[0].label} ${trendPoints[0].period.slice(0, 4)} – ${trendPoints[trendPoints.length - 1].label} ${trendPoints[trendPoints.length - 1].period.slice(0, 4)}`
-    : ''
+  const trendRange = `${shortPeriod(mode, windowStart, true)} – ${shortPeriod(mode, trendAnchor, true)}`
 
-  const isCategorySplit = (kind: string) => activeSplit?.type === 'category' && activeSplit.kind === kind
-  const isCalendarSplit = (kind: string) => activeSplit?.type === 'calendar' && activeSplit.kind === kind
+  // The period before the selected one, for the summary's comparisons.
+  const previousPeriod = shiftPeriod(mode, period, -1)
+  const previousPoint = trend.loading ? null : (trend.points.find((p) => p.period === previousPeriod) ?? null)
 
-  const splitDetails = (type: 'category' | 'calendar', kind: FlowTab) => {
-    if (!activeSplit || activeSplit.type !== type || activeSplit.kind !== kind) return null
+  // ── Drill-down panel ──────────────────────────────────────────────────
+  const drillPanel = (type: ActiveSplit['type']) => {
+    if (!activeSplit || activeSplit.type !== type) return null
     const { range, match, title } = breakdownDetails(activeSplit, mode, period, categories)
     return (
       <InsightDrillPanel
@@ -214,200 +179,191 @@ export function ChartsPage() {
     )
   }
 
+  const header = (
+    <PageHeader
+      title="Insights"
+      description="Where your money came from and where it went."
+      actions={<PeriodPicker mode={mode} period={period} max={currentPeriod(mode)} onModeChange={handleModeChange} onPeriodChange={handlePeriodChange} />}
+    />
+  )
+
+  // Totals can't be computed without exchange rates: fail loudly with a retry
+  // rather than show partial numbers (same as Home and Transactions).
+  if (errors.some(isFxUnavailable)) {
+    return (
+      <Page width="wide">
+        {header}
+        <Card>
+          <EmptyState
+            tone="error"
+            icon={<InfoIcon />}
+            title="Fetching data failed"
+            description="We couldn’t fetch exchange rates, so your totals and charts can’t be shown right now."
+            action={
+              <Button variant="primary" loading={retrying} onClick={retryAll}>
+                Try again
+              </Button>
+            }
+          />
+        </Card>
+      </Page>
+    )
+  }
+
+  // No transactions at all yet: one clear next step instead of a page of empty charts.
+  if (!trend.loading && !trend.error && earliestPeriod === null) {
+    return (
+      <Page width="wide">
+        {header}
+        <Card>
+          <EmptyState
+            icon={<InsightsIcon />}
+            title="No transactions to analyze yet"
+            description="Import a statement or add transactions, and your trends, totals and top categories show up here."
+            action={
+              <Link to="/import" className="btn btn-primary">
+                Import transactions
+              </Link>
+            }
+          />
+        </Card>
+      </Page>
+    )
+  }
+
+  const byCategory = flow === 'expense' ? expenseByCategory : incomeByCategory
+  const heatmap = flow === 'expense' ? expenseHeatmap : incomeHeatmap
+  const selectedKey = (type: ActiveSplit['type']) => (activeSplit?.type === type ? activeSplit.itemKey : null)
+  const flowNoun = flow === 'expense' ? 'spending' : 'income'
+
   return (
-    <Page>
-      <PageHeader title="Insights" />
+    <Page width="wide">
+      {header}
 
-      <PeriodSentence
-        mode={mode}
-        period={period}
-        onModeChange={handleModeChange}
-        onPeriodChange={handlePeriodChange}
-      />
+      {errors.length > 0 && (
+        <Alert variant="error" role="alert">
+          <p>{errors[0]}</p>
+          <Button size="sm" loading={retrying} onClick={retryAll}>
+            Try again
+          </Button>
+        </Alert>
+      )}
 
-      {error && <Alert variant="error">{error}</Alert>}
-
-      {/* Trend chart */}
-      <Card title={mode === 'monthly' ? 'Monthly trend' : 'Yearly trend'} description="Select a bar to jump to that period.">
+      <Card
+        title="Income and expenses"
+        description={`Select a ${unit} to see its details below.`}
+        action={
+          <div className="trend-pager">
+            <IconButton variant="plain" size="small" icon={<ChevronLeftIcon />} label="Show earlier periods" onClick={pageBack} disabled={!canPageBack} />
+            <span className="trend-pager-range">{trendRange}</span>
+            <IconButton variant="plain" size="small" icon={<ChevronRightIcon />} label="Show later periods" onClick={pageForward} disabled={!canPageForward} />
+          </div>
+        }
+      >
         <IncomeExpenseChart
-          subtitle={mode === 'monthly' ? trendRange : trendPoints.length > 0 ? `${trendPoints[0].period} – ${trendPoints[trendPoints.length - 1].period}` : ''}
-          points={paddedTrendPoints}
+          mode={mode}
+          points={trendPoints}
           currencyCode={currencyCode}
           currentPeriod={period}
           loading={trend.loading}
           onSelectPeriod={handlePeriodChange}
-          onPageBack={canPageBack ? pageBack : undefined}
-          onPageForward={canPageForward ? pageForward : undefined}
-          stepLabel={mode === 'monthly' ? '4 months' : '1 year'}
         />
       </Card>
 
-      {/* Summary: totals, then (below a keyline) the biggest category changes */}
-      <SummaryCard
-        current={summary}
-        loading={summary.loading}
-        changes={importantThings.categoryChanges}
-        changesLoading={importantThings.loading}
-        currencyCode={currencyCode}
-      />
-
-      {/* Expenses | Income: every section below belongs to the selected side */}
-      <SegmentedControl
-        value={flowTab}
-        options={[
-          { value: 'expense', label: 'Expenses' },
-          { value: 'income', label: 'Income' },
-        ]}
-        onChange={handleFlowTabChange}
-        ariaLabel="Show expense or income insights"
-        className="insights-flow-tabs"
-      />
-
-      {flowTab === 'expense' ? (
-        <>
-      {/* Expenses — By Category */}
-      <SplitPanelCard
-        subheader="By category"
-        hint="Select a category to see its transactions."
-        isSplit={isCategorySplit('expense')}
-        details={splitDetails('category', 'expense')}
-      >
-        <CategoryBarChart
-          title=""
-          points={expenseByCategory.points}
-          kind="expense"
+      <div className="insights-overview">
+        <SummaryCard
+          current={summary}
+          loading={summary.loading}
+          previous={previousPoint}
+          previousLabel={shortPeriod(mode, previousPeriod)}
           currencyCode={currencyCode}
-          loading={expenseByCategory.loading}
-          selectedKey={isCategorySplit('expense') ? activeSplit?.itemKey : null}
-          onSelect={(key) => handleSplitSelect('category', key, 'expense')}
         />
-      </SplitPanelCard>
+        <HighlightsCard changes={importantThings.categoryChanges} loading={importantThings.loading} unit={unit} currencyCode={currencyCode} />
+      </div>
 
-      {/* Expenses — By Date */}
-      <SplitPanelCard
-        subheader="By date"
-        hint="Select a date to see its transactions."
-        isSplit={isCalendarSplit('expense')}
-        details={splitDetails('calendar', 'expense')}
-      >
-        {mode === 'yearly' ? (
-          <MonthlyBarChart
-            title=""
-            days={expenseHeatmap.days}
-            kind="expense"
-            currencyCode={currencyCode}
-            loading={expenseHeatmap.loading}
-            selectedKey={isCalendarSplit('expense') ? activeSplit?.itemKey ?? null : null}
-            onSelect={(monthKey) => handleSplitSelect('calendar', monthKey, 'expense')}
+      {/* Breakdown: every section below belongs to the selected side. */}
+      <section className="insights-breakdown" aria-labelledby="insights-breakdown-title">
+        <header className="insights-section-head">
+          <div className="insights-section-heading">
+            <h2 id="insights-breakdown-title" className="insights-section-title">
+              Breakdown
+            </h2>
+            <p className="insights-section-description">Your {flowNoun} by category, by date and by payee.</p>
+          </div>
+          <SegmentedControl
+            value={flow}
+            options={[
+              { value: 'expense', label: 'Expenses' },
+              { value: 'income', label: 'Income' },
+            ]}
+            onChange={handleFlowChange}
+            ariaLabel="Break down expenses or income"
           />
-        ) : (
-          <CalendarHeatmap
-            title=""
-            days={expenseHeatmap.days}
-            kind="expense"
+        </header>
+
+        <SplitPanelCard
+          title="By category"
+          description="Select a category to see its transactions."
+          isSplit={activeSplit?.type === 'category'}
+          details={drillPanel('category')}
+        >
+          <CategoryBreakdown
+            points={byCategory.points}
+            kind={flow}
+            categories={categories}
             currencyCode={currencyCode}
-            period={period}
-            mode={mode}
-            loading={expenseHeatmap.loading}
-            selectedKey={isCalendarSplit('expense') ? activeSplit?.itemKey : null}
-            onSelect={(date) => handleSplitSelect('calendar', date, 'expense')}
+            loading={byCategory.loading}
+            selectedKey={selectedKey('category')}
+            onSelect={(key) => handleSplitSelect('category', key)}
           />
-        )}
-      </SplitPanelCard>
+        </SplitPanelCard>
 
-      {/* Expenses — Top Expenses */}
-      <Card title="Top expenses" description="The largest single payments this period.">
-        {importantThings.loading && <SkeletonList rows={3} />}
-        {!importantThings.loading && importantThings.topExpenses.length === 0 && <EmptyState title="No expenses for this period." />}
-        {!importantThings.loading && importantThings.topExpenses.length > 0 && (
-          <ul className="txn-list">
-            {importantThings.topExpenses.map((item) => (
-              <TransactionRow
-                key={`${item.description}-${item.mostRecentDate}`}
-                row={topTxnRow(item, 'expense')}
-                categories={categories}
-                accounts={accounts}
-                showAccount={false}
-              />
-            ))}
-          </ul>
-        )}
-      </Card>
+        <SplitPanelCard
+          title={mode === 'monthly' ? 'By day' : 'By month'}
+          description={`Select a ${mode === 'monthly' ? 'day' : 'month'} to see its transactions.`}
+          isSplit={activeSplit?.type === 'calendar'}
+          details={drillPanel('calendar')}
+        >
+          {mode === 'yearly' ? (
+            <MonthlyBarChart
+              year={period}
+              days={heatmap.days}
+              kind={flow}
+              currencyCode={currencyCode}
+              loading={heatmap.loading}
+              selectedKey={selectedKey('calendar')}
+              onSelect={(monthKey) => handleSplitSelect('calendar', monthKey)}
+            />
+          ) : (
+            <CalendarHeatmap
+              month={period}
+              days={heatmap.days}
+              kind={flow}
+              currencyCode={currencyCode}
+              loading={heatmap.loading}
+              selectedKey={selectedKey('calendar')}
+              onSelect={(date) => handleSplitSelect('calendar', date)}
+            />
+          )}
+        </SplitPanelCard>
 
-        </>
-      ) : (
-        <>
-      {/* Income — By Category */}
-      <SplitPanelCard
-        subheader="By category"
-        hint="Select a category to see its transactions."
-        isSplit={isCategorySplit('income')}
-        details={splitDetails('category', 'income')}
-      >
-        <CategoryBarChart
-          title=""
-          points={incomeByCategory.points}
-          kind="income"
-          currencyCode={currencyCode}
-          loading={incomeByCategory.loading}
-          selectedKey={isCategorySplit('income') ? activeSplit?.itemKey : null}
-          onSelect={(key) => handleSplitSelect('category', key, 'income')}
-        />
-      </SplitPanelCard>
-
-      {/* Income — By Date */}
-      <SplitPanelCard
-        subheader="By date"
-        hint="Select a date to see its transactions."
-        isSplit={isCalendarSplit('income')}
-        details={splitDetails('calendar', 'income')}
-      >
-        {mode === 'yearly' ? (
-          <MonthlyBarChart
-            title=""
-            days={incomeHeatmap.days}
-            kind="income"
+        <Card
+          title={flow === 'expense' ? 'Top payees' : 'Top income sources'}
+          description={
+            flow === 'expense'
+              ? 'Who you paid the most this period, all payments combined.'
+              : 'Who paid you the most this period, all deposits combined.'
+          }
+        >
+          <TopPayees
+            items={flow === 'expense' ? importantThings.topExpenses : importantThings.topIncome}
+            kind={flow}
+            categories={categories}
             currencyCode={currencyCode}
-            loading={incomeHeatmap.loading}
-            selectedKey={isCalendarSplit('income') ? activeSplit?.itemKey ?? null : null}
-            onSelect={(monthKey) => handleSplitSelect('calendar', monthKey, 'income')}
+            loading={importantThings.loading}
           />
-        ) : (
-          <CalendarHeatmap
-            title=""
-            days={incomeHeatmap.days}
-            kind="income"
-            currencyCode={currencyCode}
-            period={period}
-            mode={mode}
-            loading={incomeHeatmap.loading}
-            selectedKey={isCalendarSplit('income') ? activeSplit?.itemKey : null}
-            onSelect={(date) => handleSplitSelect('calendar', date, 'income')}
-          />
-        )}
-      </SplitPanelCard>
-
-      {/* Income — Top Income */}
-      <Card title="Top income" description="The largest single deposits this period.">
-        {importantThings.loading && <SkeletonList rows={3} />}
-        {!importantThings.loading && importantThings.topIncome.length === 0 && <EmptyState title="No income for this period." />}
-        {!importantThings.loading && importantThings.topIncome.length > 0 && (
-          <ul className="txn-list">
-            {importantThings.topIncome.map((item) => (
-              <TransactionRow
-                key={`${item.description}-${item.mostRecentDate}`}
-                row={topTxnRow(item, 'income')}
-                categories={categories}
-                accounts={accounts}
-                showAccount={false}
-              />
-            ))}
-          </ul>
-        )}
-      </Card>
-
-        </>
-      )}
+        </Card>
+      </section>
     </Page>
   )
 }

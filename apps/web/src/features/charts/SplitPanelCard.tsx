@@ -5,10 +5,10 @@ import { Card } from '../../components/Card'
 const COLLAPSE_MS = 250
 
 interface SplitPanelCardProps {
-  /** Card title, rendered inside the card above the chart. */
-  subheader?: string
-  /** Instruction line under the subheader, e.g. "Click a bar to see its transactions". */
-  hint?: string
+  /** Card title. */
+  title: string
+  /** One line under the title, e.g. "Select a category to see its transactions." */
+  description?: string
   /** The chart or main content that shrinks when the drawer opens. */
   children: ReactNode
   /** Transaction breakdown shown in the inset panel. Only rendered when `isSplit`. */
@@ -17,7 +17,7 @@ interface SplitPanelCardProps {
   isSplit?: boolean
 }
 
-export function SplitPanelCard({ subheader, hint, children, details, isSplit }: SplitPanelCardProps) {
+export function SplitPanelCard({ title, description, children, details, isSplit }: SplitPanelCardProps) {
   const detailsRef = useRef<HTMLDivElement>(null)
   const wasOpenRef = useRef(false)
   const [heldDetails, setHeldDetails] = useState<ReactNode>(null)
@@ -54,7 +54,7 @@ export function SplitPanelCard({ subheader, hint, children, details, isSplit }: 
   }, [isSplit, details])
 
   return (
-    <Card title={subheader} description={hint}>
+    <Card title={title} description={description}>
       <div className={`split-panel-card${isSplit ? ' is-split' : ''}`}>
         <div className="split-panel-chart">{children}</div>
         <div className="split-panel-drawer" aria-hidden={!isSplit}>
