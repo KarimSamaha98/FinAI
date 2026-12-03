@@ -48,8 +48,12 @@ export function linkStatus(linkedBack: boolean, sentRequest: SentRequestStatus):
   return 'disconnected'
 }
 
-/** The share kind a write gets: money out is a split, money in is someone paying the user back. */
+/**
+ * The share kind a write gets: money in is always someone paying the user
+ * back; money out is a split unless the user says they were paying someone
+ * back.
+ */
 export function shareKindFor(transactionAmount: number, explicit?: 'split' | 'payment'): 'split' | 'payment' {
-  if (explicit) return explicit
-  return transactionAmount < 0 ? 'split' : 'payment'
+  if (transactionAmount > 0) return 'payment'
+  return explicit ?? 'split'
 }

@@ -119,9 +119,12 @@ export type AcceptConnectionInput = z.infer<typeof AcceptConnectionInputSchema>;
 
 // ── Shares and payments ────────────────────────────────────────────────────
 
+
 /**
  * split: their part of money the user paid out — syncs to a connected user.
- * payment: settle up or "paid you back" — stays in the user's own books.
+ * payment: a reimbursement — they paid the user back (money in), or the user
+ * paid them back (money out, "You paid someone back"); stays in the user's
+ * own books.
  */
 export const ShareKindSchema = z.enum(["split", "payment"]);
 export type ShareKind = z.infer<typeof ShareKindSchema>;
@@ -133,6 +136,7 @@ export const PersonShareSchema = z.object({
   contactName: z.string(),
   /** Signed like a balance: + they owe the user, − they paid the user back. */
   amount: z.number(),
+  kind: ShareKindSchema,
 });
 export type PersonShare = z.infer<typeof PersonShareSchema>;
 
@@ -167,6 +171,12 @@ export const SaveSplitInputSchema = z.object({
       }),
     )
     .max(30),
+  /**
+   * Only for money out: "payment" records it as the user paying someone back
+   * (one person, the whole amount). Money in is always a payment; money out
+   * is a split unless this says otherwise.
+   */
+  kind: ShareKindSchema.optional(),
 });
 export type SaveSplitInput = z.input<typeof SaveSplitInputSchema>;
 export type SaveSplitData = z.output<typeof SaveSplitInputSchema>;

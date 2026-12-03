@@ -137,7 +137,8 @@ export class ReportingQueryService {
         if (!shares.length) return display
         const amount = Number(row.amount)
         const people: DisplayRowPeople = {
-          role: amount < 0 ? 'split' : 'payment',
+          // A reimbursement either way (money in from them, or money out paying them back) is a payment.
+          role: amount < 0 && shares.every((s) => s.kind === 'split') ? 'split' : 'payment',
           names: shares.map((s) => s.contactName),
           contactIds: shares.map((s) => s.contactId),
         }

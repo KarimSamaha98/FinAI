@@ -430,7 +430,7 @@ export class PeopleService {
   async saveSplit(userId: string, transactionId: string, input: SaveSplitData): Promise<SplitGroup> {
     return runInTenantContext(this.db, userId, async (tx) => {
       const transaction = await this.requireTransaction(tx, transactionId)
-      await this.writeShares(tx, userId, transaction, input.shares)
+      await this.writeShares(tx, userId, transaction, input.shares, input.kind)
       return this.readSplit(tx, transaction)
     })
   }
@@ -448,6 +448,10 @@ export class PeopleService {
     }
     const problem = sharesProblem(amount, shares.map((s) => s.amount))
     if (problem) throw new BadRequestException(SHARE_PROBLEMS[problem])
+    // Paying someone back is one person and the whole amount, like being paid back.
+    if (kind === 'payment' && amount < 0 && (shares.length !== 1 || cents(shares[0].amount) !== -cents(amount))) {
+      throw new BadRequestException('Paying someone back is the whole amount, to one person')
+    }
     if (shares.length) await this.requireShareable(tx, transaction)
 
     const existing = await tx.select().from(transactionShares).where(eq(transactionShares.transactionId, transaction.id))
@@ -457,7 +461,7 @@ export class PeopleService {
     // An edited share keeps its kind (a settle-up stays a payment).
     for (const s of shares) {
       const kept = existing.find((e) => e.contactId === s.contactId)
-      if (kept) await tx.update(transactionShares).set({ amount: String(s.amount), ...(kind ? { kind } : {}) }).where(eq(transactionShares.id, kept.id))
+      if (kept) await tx.update(transactionShares).set({ amount: String(s.amount), ...(kind ? { kind: shareKindFor(amount, kind) } : {}) }).where(eq(transactionShares.id, kept.id))
       else
         await tx
           .insert(transactionShares)

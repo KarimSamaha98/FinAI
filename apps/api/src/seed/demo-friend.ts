@@ -17,7 +17,7 @@
  */
 import { randomUUID } from 'node:crypto'
 import { format, startOfMonth, subMonths } from 'date-fns'
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import type { Db } from '../db/client.js'
 import { runInTenantContext } from '../db/tenant-context.js'
 import { accounts, connectionRequests, contacts, profiles, transactionShares, transactions } from '../db/schema.js'
@@ -45,7 +45,13 @@ interface SeedFriendsInput {
   reference?: Date
 }
 
-export async function seedDemoFriends({ db, demoUserId, demoName, demoAccountId, friendUserId, requesterUserId, reference = new Date() }: SeedFriendsInput): Promise<void> {
+export async function seedDemoFriends(input: SeedFriendsInput): Promise<void> {
+  await seedConnectedFriend(input)
+  await seedPendingRequest(input)
+}
+
+/** Riley, connected with the demo user, with two synced splits and a payment recorded on each side. */
+export async function seedConnectedFriend({ db, demoUserId, demoName, demoAccountId, friendUserId, reference = new Date() }: Omit<SeedFriendsInput, 'requesterUserId'>): Promise<void> {
   const balanceAsOf = format(subMonths(reference, 13), 'yyyy-MM-dd')
   const friendAccountId = randomUUID()
   const groceries = { id: randomUUID(), date: dayInMonth(reference, 1, 8), amount: -120, description: 'Groceries for the cabin' }
@@ -58,7 +64,7 @@ export async function seedDemoFriends({ db, demoUserId, demoName, demoAccountId,
     await tx.insert(connectionRequests).values({ fromUserId: demoUserId, toUserId: friendUserId, createdAt: new Date(`${dayInMonth(reference, 1, 1)}T12:00:00Z`) })
     await tx.insert(transactions).values({ ...sent, userId: demoUserId, amount: sent.amount.toFixed(2), currencyCode: 'USD', accountId: demoAccountId, sourceType: 'manual' })
     const [riley] = await tx.insert(contacts).values({ userId: demoUserId, displayName: 'Riley', linkedUserId: friendUserId }).returning()
-    // Settling up with Riley: a payment, in the demo user's books only.
+    // Paying Riley back: a payment, in the demo user's books only.
     await tx.insert(transactionShares).values({ userId: demoUserId, transactionId: sent.id, contactId: riley.id, amount: '60', kind: 'payment' })
   })
 
@@ -67,7 +73,7 @@ export async function seedDemoFriends({ db, demoUserId, demoName, demoAccountId,
     await tx
       .update(connectionRequests)
       .set({ status: 'accepted', respondedAt: new Date(`${dayInMonth(reference, 1, 2)}T12:00:00Z`) })
-      .where(eq(connectionRequests.toUserId, friendUserId))
+      .where(and(eq(connectionRequests.toUserId, friendUserId), eq(connectionRequests.fromUserId, demoUserId), eq(connectionRequests.status, 'pending')))
     await tx.insert(accounts).values({ id: friendAccountId, userId: friendUserId, name: 'Riley Checking', type: 'checking', institution: 'Chase', currencyCode: 'USD', startingBalance: '1800.00', balanceAsOf })
     await tx.insert(transactions).values(
       [groceries, received, tickets].map((t) => ({ ...t, userId: friendUserId, amount: t.amount.toFixed(2), currencyCode: 'USD', accountId: friendAccountId, sourceType: 'manual' as const })),
@@ -79,8 +85,10 @@ export async function seedDemoFriends({ db, demoUserId, demoName, demoAccountId,
       { userId: friendUserId, transactionId: received.id, contactId: demoContact.id, amount: '-60', kind: 'payment' },
     ])
   })
+}
 
-  // Morgan asked to connect; the demo user hasn't answered.
+/** Morgan asked to connect with the demo user, who hasn't answered: a request waiting in the demo user's Inbox. */
+export async function seedPendingRequest({ db, demoUserId, demoName, requesterUserId }: Pick<SeedFriendsInput, 'db' | 'demoUserId' | 'demoName' | 'requesterUserId'>): Promise<void> {
   await runInTenantContext(db, requesterUserId, async (tx) => {
     await tx.update(profiles).set({ displayName: REQUESTER_NAME }).where(eq(profiles.id, requesterUserId))
     await tx.insert(contacts).values({ userId: requesterUserId, displayName: demoName, linkedUserId: demoUserId })

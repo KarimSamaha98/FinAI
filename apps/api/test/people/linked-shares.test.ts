@@ -98,5 +98,7 @@ describe('shareKindFor', () => {
     expect(shareKindFor(-100)).toBe('split')
     expect(shareKindFor(25)).toBe('payment')
     expect(shareKindFor(-25, 'payment')).toBe('payment')
+    // Money in is always someone paying the user back.
+    expect(shareKindFor(25, 'split')).toBe('payment')
   })
 })

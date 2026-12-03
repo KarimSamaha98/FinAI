@@ -62,6 +62,7 @@ export function toPersonShare(loaded: LoadedShare, names: Map<string, string>): 
     contactId: loaded.share.contactId,
     contactName: names.get(loaded.share.contactId) ?? 'Someone',
     amount,
+    kind: loaded.share.kind,
   }
 }
 

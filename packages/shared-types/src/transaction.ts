@@ -108,9 +108,10 @@ export type DisplayRowKind = z.infer<typeof DisplayRowKindSchema>;
 
 /**
  * The people on a row, for the ledger's subline ("With Sam and Alex",
- * "From Sam"):
+ * "From Sam", "To Sam"):
  * - split: money out shared with them;
- * - payment: money in from them (they paid the user back).
+ * - payment: a reimbursement — money in from them (they paid the user back)
+ *   or money out to them (the user paid them back).
  */
 export const DisplayRowPeopleSchema = z.object({
   role: z.enum(["split", "payment"]),
