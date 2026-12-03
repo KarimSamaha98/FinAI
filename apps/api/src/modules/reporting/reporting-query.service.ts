@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common'
 import { and, desc, eq, gte, inArray, lte } from 'drizzle-orm'
-import { splitNet, type DateRangeFilter, type DisplayRow, type DisplayRowPeople, type TransactionView } from 'shared-types'
+import { userPart, type DateRangeFilter, type DisplayRow, type DisplayRowPeople, type TransactionView } from 'shared-types'
 import { DB } from '../../db/db.module.js'
 import type { Db } from '../../db/client.js'
 import { runInTenantContext } from '../../db/tenant-context.js'
@@ -143,7 +143,8 @@ export class ReportingQueryService {
           contactIds: shares.map((s) => s.contactId),
         }
         if (view === 'nominal') return { ...display, people }
-        const mine = splitNet(amount, shares.map((s) => s.amount))
+        // The user's part: their portion of a split, all of a payback they made, nothing of one they received.
+        const mine = userPart(amount, shares)
         return Math.abs(mine) < 0.005 ? null : { ...withAmount(display, mine, amount), people }
       }
 

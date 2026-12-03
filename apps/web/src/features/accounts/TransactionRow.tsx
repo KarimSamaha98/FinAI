@@ -25,6 +25,8 @@ interface TransactionRowProps {
    * books ("local").
    */
   note?: { label: string; tone: 'sync' | 'local' }
+  /** Leave out the kind pill (Shared, Payment, …), e.g. on a person's page where every row is shared. */
+  hideKind?: boolean
 }
 
 /** 1-based index of a portion's month within its split, e.g. Sep within Sep–Aug = 1. */
@@ -73,7 +75,7 @@ function shortDate(iso: string): string {
  * and which month stay in the accessible label). A flagged row shows a flag
  * ("needs attention"). Income is teal, expenses use the text colour.
  */
-export function TransactionRow({ row, categories, accounts, splitByTransactionId, showAccount = false, showDate = true, onClick, note }: TransactionRowProps) {
+export function TransactionRow({ row, categories, accounts, splitByTransactionId, showAccount = false, showDate = true, onClick, note, hideKind = false }: TransactionRowProps) {
   const isSplitPortion = row.kind === 'month_split_portion'
   const isGroup = row.kind === 'reconciliation_net'
   const split = isSplitPortion ? splitByTransactionId?.get(row.sourceTransactionIds[0]) : undefined
@@ -129,7 +131,7 @@ export function TransactionRow({ row, categories, accounts, splitByTransactionId
               </span>
             )}
             <span className="txn-description">{description}</span>
-            {kind && (
+            {kind && !hideKind && (
               <span className="txn-kind">
                 {kind.icon}
                 {kind.label}

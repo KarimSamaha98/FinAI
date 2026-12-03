@@ -302,6 +302,23 @@ export function splitNet(transactionAmount: number, shares: number[]): number {
 }
 
 /**
+ * The user's part of a transaction shared with people — what the real view
+ * (Transactions' real mode, Insights) counts as theirs:
+ * - money out split with people: the amount less what they owe (the user's
+ *   own portion stays spending);
+ * - money out paying someone back: all of it (repaying someone is the
+ *   user's own spending: their share of what that person paid);
+ * - money in from someone paying the user back: nothing (it's theirs; it
+ *   stays in the nominal list only).
+ * Splits and payback-out don't mix on one transaction, so on money out only
+ * the split shares come off.
+ */
+export function userPart(transactionAmount: number, shares: { amount: number; kind: "split" | "payment" }[]): number {
+  if (transactionAmount > 0) return splitNet(transactionAmount, shares.map((s) => s.amount));
+  return splitNet(transactionAmount, shares.filter((s) => s.kind === "split").map((s) => s.amount));
+}
+
+/**
  * Whether shares (signed like balances) fit on a transaction: each the
  * opposite sign of the transaction, together no more than its amount.
  */

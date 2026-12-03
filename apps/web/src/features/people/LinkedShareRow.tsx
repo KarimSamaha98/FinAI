@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react'
 import { CategoryIconKeySchema, type Category, type CategoryIconKey, type LinkedShareItem } from 'shared-types'
-import { LinkIcon, MoreIcon, PeopleIcon } from '../../components/icons'
+import { LinkIcon, MoreIcon } from '../../components/icons'
 import { CategoryIcon } from '../../components/categoryIcons'
 import { Modal } from '../../components/Modal'
 import { categoryColor } from '../../lib/categoryColor'
@@ -49,10 +49,6 @@ export function LinkedShareRow({ item, name, categories, onClick }: LinkedShareR
         <span className="txn-main">
           <span className="txn-title">
             <span className="txn-description">{description}</span>
-            <span className="txn-kind">
-              <PeopleIcon />
-              Shared
-            </span>
           </span>
           <span className="txn-meta">
             <span className={`txn-meta-category${category ? '' : ' is-empty'}`}>{category?.label ?? 'Uncategorized'}</span>

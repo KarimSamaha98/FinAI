@@ -179,7 +179,19 @@ Shape changes (`packages/shared-types`):
 - **The migration was rewritten in place** (it's unmerged). Anyone who
   applied the first version locally needs `supabase db reset`.
 
-## 7. Demo data and branch previews
+## 7. What counts as your spending (real view and Insights)
+
+The real view, which Transactions' real mode and Insights both use, counts
+your part of each shared transaction (`userPart`):
+- **A cost you split:** your own portion stays spending; what others owe
+  comes off.
+- **A reimbursement you make** ("You paid someone back"): all of it is
+  your spending, since it's your share of something they paid for. It stays
+  in Transactions in both views and counts in Insights.
+- **A reimbursement you receive** ("Someone paid you back"): none of it is
+  yours. It shows in the nominal list only, never in Insights.
+
+## 8. Demo data and branch previews
 
 `pnpm seed:demo` creates both demo friends: Riley connected, and Morgan's
 request waiting in the demo user's Inbox. A branch preview's database is a
@@ -191,7 +203,7 @@ main database, so `riley@` and `morgan@` must exist there before the preview
 copy is made; the script creates them if needed and tells you to rebuild the
 preview if they were missing from it.
 
-## 8. Risks and follow-ups
+## 9. Risks and follow-ups
 
 - **Old settle-ups that paid someone** were stored as plain shares. Money out
   can't be told apart from a cost paid wholly for them, so the backfill marks

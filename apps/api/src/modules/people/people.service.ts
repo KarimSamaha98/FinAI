@@ -3,7 +3,7 @@ import { and, desc, eq, gt, inArray, isNull, lt, lte, notInArray, sql } from 'dr
 import { format } from 'date-fns'
 import {
   sharesProblem,
-  splitNet,
+  userPart,
   type AcceptConnectionInput,
   type Contact,
   type ContactLink,
@@ -487,7 +487,7 @@ export class PeopleService {
         accountId: transaction.accountId,
         categoryId: transaction.categoryId,
       },
-      myShare: splitNet(amount, shares.map((s) => s.amount)),
+      myShare: userPart(amount, shares),
       shares,
     }
   }

@@ -158,6 +158,7 @@ export function PersonDetail({ contactId, onBack }: PersonDetailProps) {
                       showAccount={accounts.length > 1}
                       showDate={false}
                       note={inSync(entry.key) ? { label: 'In sync', tone: 'sync' } : undefined}
+                      hideKind
                       onClick={() => setViewingShared(entry.key)}
                     />
                   ) : (

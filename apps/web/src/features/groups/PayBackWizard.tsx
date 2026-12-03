@@ -122,7 +122,7 @@ export function PayBackWizard({ transaction, currentContactId, onClose }: PayBac
             {contactId && (
               <p className="wizard-hint">
                 All {formatCurrency(Math.abs(transaction.amount), currency)} comes off what {incoming ? `${name} owes` : `you owe ${name}`}: after this, {name} {balanceText(after, currency)}.
-                {' '}It stays in your own books.
+                {incoming ? ' It stays in your own books.' : ' It still counts as your spending, and stays in your own books.'}
               </p>
             )}
           </section>

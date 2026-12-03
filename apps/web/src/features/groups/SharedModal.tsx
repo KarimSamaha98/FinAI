@@ -107,9 +107,14 @@ export function SharedModal({ transactionId, accounts, onClose }: SharedModalPro
             How it’s split
           </h3>
           <div className="select-table">
-            {personRow('me', 'You', payback ? (incoming ? 'None of it is yours' : 'It settles what you owe') : 'Your part', Math.abs(split.myShare))}
-            {split.shares.map((share) =>
-              personRow(share.shareId, share.contactName, payback ? (incoming ? 'All of it is theirs' : 'All of it went to them') : 'Their part', Math.abs(share.amount), share.contactId),
+            {payback && !incoming && from ? (
+              // Paying someone back is all the user's own spending: it settles what they owed.
+              personRow('me', 'You', `Your spending: it settles what you owe ${from.contactName}`, Math.abs(split.myShare))
+            ) : (
+              <>
+                {personRow('me', 'You', payback ? 'None of it is yours' : 'Your part', Math.abs(split.myShare))}
+                {split.shares.map((share) => personRow(share.shareId, share.contactName, payback ? 'All of it is theirs' : 'Their part', Math.abs(share.amount), share.contactId))}
+              </>
             )}
           </div>
         </section>
