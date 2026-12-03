@@ -7,8 +7,7 @@ sync**: they appear on the other person's People page as soon as they're
 saved, with no messages involved. **Payments** (settling up, "paid you back")
 stay in **each person's own books**.
 
-This builds on the People feature (contacts, shares, settle up) from the
-`agent/t-2-people-groups-shared-with-people-and-tra` branch. A share is still
+This builds on the People feature (contacts, shares, settle up; #49). A share is still
 one person's part of one transaction, signed like a balance, and a balance is
 still the sum of shares.
 
