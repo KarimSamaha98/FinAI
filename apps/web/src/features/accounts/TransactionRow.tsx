@@ -27,6 +27,11 @@ interface TransactionRowProps {
   note?: { label: string; tone: 'sync' | 'local' }
   /** Leave out the kind pill (Shared, Payment, …), e.g. on a person's page where every row is shared. */
   hideKind?: boolean
+  /**
+   * The amount as a plain size: no sign, no income colour. A person's page
+   * reads as a history; which way the money went is in the view a card opens.
+   */
+  neutralAmount?: boolean
 }
 
 /** 1-based index of a portion's month within its split, e.g. Sep within Sep–Aug = 1. */
@@ -75,7 +80,7 @@ function shortDate(iso: string): string {
  * and which month stay in the accessible label). A flagged row shows a flag
  * ("needs attention"). Income is teal, expenses use the text colour.
  */
-export function TransactionRow({ row, categories, accounts, splitByTransactionId, showAccount = false, showDate = true, onClick, note, hideKind = false }: TransactionRowProps) {
+export function TransactionRow({ row, categories, accounts, splitByTransactionId, showAccount = false, showDate = true, onClick, note, hideKind = false, neutralAmount = false }: TransactionRowProps) {
   const isSplitPortion = row.kind === 'month_split_portion'
   const isGroup = row.kind === 'reconciliation_net'
   const split = isSplitPortion ? splitByTransactionId?.get(row.sourceTransactionIds[0]) : undefined
@@ -105,7 +110,7 @@ export function TransactionRow({ row, categories, accounts, splitByTransactionId
           ? { label: 'Linked', icon: <LinkIcon /> }
           : null
   const kindLabel = kind?.label ?? null
-  const amount = formatCurrency(row.amount, row.currencyCode)
+  const amount = formatCurrency(neutralAmount ? Math.abs(row.amount) : row.amount, row.currencyCode)
   const ariaLabel = [row.flagged ? 'Needs attention' : null, formatDate(row.date), description, amount, categoryLabel, showAccount ? account?.name : null, kindLabel, splitMeta, peopleText, transferText, note?.label]
     .filter(Boolean)
     .join(', ')
@@ -156,7 +161,7 @@ export function TransactionRow({ row, categories, accounts, splitByTransactionId
           </span>
         </span>
 
-        <span className={`txn-amount${row.amount > 0 ? ' is-income' : ''}${row.amount === 0 ? ' is-zero' : ''}`}>{amount}</span>
+        <span className={`txn-amount${row.amount > 0 && !neutralAmount ? ' is-income' : ''}${row.amount === 0 ? ' is-zero' : ''}`}>{amount}</span>
         {onClick && (
           <span className="txn-more" aria-hidden="true">
             <MoreIcon />

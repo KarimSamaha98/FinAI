@@ -39,7 +39,8 @@ interface LinkedShareRowProps {
 export function LinkedShareRow({ item, name, categories, onClick }: LinkedShareRowProps) {
   const description = item.description || 'No description'
   // The full amount of the transaction, like every card on a person's page (your part is in the view it opens).
-  const total = formatCurrency(item.transactionAmount, item.currencyCode)
+  // No sign and no income colour, like every card on a person's page: a history; the direction is in the view it opens.
+  const total = formatCurrency(Math.abs(item.transactionAmount), item.currencyCode)
   const paid = `${name} paid ${formatCurrency(Math.abs(item.transactionAmount), item.currencyCode)}`
   const yours = formatCurrency(Math.abs(item.amount), item.currencyCode)
   const category = categoryFor(item, categories)
@@ -61,7 +62,7 @@ export function LinkedShareRow({ item, name, categories, onClick }: LinkedShareR
             </span>
           </span>
         </span>
-        <span className={`txn-amount${item.transactionAmount > 0 ? ' is-income' : ''}`}>{total}</span>
+        <span className="txn-amount">{total}</span>
         <span className="txn-more" aria-hidden="true">
           <MoreIcon />
         </span>
