@@ -25,7 +25,7 @@ import {
 import { DB } from '../../db/db.module.js'
 import type { Db } from '../../db/client.js'
 import { runInTenantContext } from '../../db/tenant-context.js'
-import { accounts, connectionRequests, contacts, monthSplits, transactionGroupMembers, transactionShares, transactions } from '../../db/schema.js'
+import { accounts, categories, connectionRequests, contacts, monthSplits, transactionGroupMembers, transactionShares, transactions } from '../../db/schema.js'
 import { loadHomeCurrency } from '../../common/profile.js'
 import { mapPostgresError } from '../../common/postgres-error.js'
 import { ExchangeRatesService } from '../exchange-rates/exchange-rates.service.js'
@@ -515,6 +515,11 @@ export class PeopleService {
     const { homeCurrencyCode, account, direction } = await runInTenantContext(this.db, userId, async (tx) => {
       const [account] = await tx.select().from(accounts).where(eq(accounts.id, input.accountId))
       if (!account || account.isArchived) throw new NotFoundException('Account not found')
+      // RLS scopes this to the user's own categories (a foreign key check alone wouldn't).
+      if (input.categoryId) {
+        const [category] = await tx.select({ id: categories.id }).from(categories).where(eq(categories.id, input.categoryId))
+        if (!category) throw new NotFoundException('Category not found')
+      }
       return { homeCurrencyCode: await loadHomeCurrency(tx, userId), account, direction: await this.settleDirection(tx, userId, contactId) }
     })
     const amount = (direction * cents(input.amount)) / 100
@@ -529,7 +534,7 @@ export class PeopleService {
           amount: String(amount),
           currencyCode: account.currencyCode,
           description: input.description,
-          categoryId: null,
+          categoryId: input.categoryId ?? null,
           accountId: account.id,
           sourceType: 'manual',
           ...conversionColumns(conversion),

@@ -275,6 +275,8 @@ export const SettleUpInputSchema = z.discriminatedUnion("method", [
     amount: z.number().positive(),
     date: z.string().date(),
     description: z.string().trim().min(1).max(200),
+    /** One of the user's categories; null or absent: uncategorized. */
+    categoryId: z.string().uuid().nullable().optional(),
   }),
 ]);
 export type SettleUpInput = z.infer<typeof SettleUpInputSchema>;
