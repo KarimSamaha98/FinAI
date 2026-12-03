@@ -130,7 +130,7 @@ export function AccountsScreen() {
   const [viewingShared, setViewingShared] = useState<string | null>(null)
   const [sharing, setSharing] = useState<{ transactionId: string } | null>(null)
   const [transferring, setTransferring] = useState<Transaction | null>(null)
-  // Money in matched to what someone owes ("Someone paid you back").
+  // A reimbursement: money in from someone ("Someone paid you back") or out to them ("You paid someone back").
   const [payingBack, setPayingBack] = useState<Transaction | null>(null)
   const [actionRow, setActionRow] = useState<{ row: DisplayRow; anchor: HTMLElement } | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
@@ -311,12 +311,15 @@ export function AccountsScreen() {
 
     const actions: MenuItem[] = [{ label: 'Edit', icon: <PencilIcon />, onSelect: () => setEditingId(anchorTransaction.id) }, flagAction]
     if (anchorTransaction.amount !== 0) {
-      // In People, money out is split with people; money in can only be someone paying you back.
-      actions.push(
-        anchorTransaction.amount < 0
-          ? { label: 'Split with people', icon: <PeopleIcon />, onSelect: () => setSharing({ transactionId: anchorTransaction.id }) }
-          : { label: 'Someone paid you back', icon: <PeopleIcon />, onSelect: () => setPayingBack(anchorTransaction) },
-      )
+      // In People, money out is split with people or pays someone back; money in can only be someone paying you back.
+      if (anchorTransaction.amount < 0) {
+        actions.push(
+          { label: 'Split with people', icon: <PeopleIcon />, onSelect: () => setSharing({ transactionId: anchorTransaction.id }) },
+          { label: 'You paid someone back', icon: <PeopleIcon />, onSelect: () => setPayingBack(anchorTransaction) },
+        )
+      } else {
+        actions.push({ label: 'Someone paid you back', icon: <PeopleIcon />, onSelect: () => setPayingBack(anchorTransaction) })
+      }
       if (anchorTransaction.accountId && accounts.length > 1) {
         actions.push({ label: 'Match transfer', icon: <TransferIcon />, onSelect: () => setTransferring(anchorTransaction) })
       }

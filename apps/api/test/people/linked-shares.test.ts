@@ -25,6 +25,10 @@ function incoming(viewer: 'alice' | 'bob', s: Share, n: number): IncomingSplit {
     date: '2026-11-20',
     description: '',
     transactionAmount: -s.amount * 2,
+    categoryName: null,
+    categoryIcon: null,
+    payerPart: -s.amount,
+    othersPart: 0,
   }
 }
 

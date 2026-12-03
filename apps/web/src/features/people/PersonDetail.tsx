@@ -1,4 +1,5 @@
 import { Fragment, useState } from 'react'
+import type { LinkedShareItem } from 'shared-types'
 import { ChevronLeftIcon, InfoIcon, LinkIcon, PencilIcon, PeopleIcon, TrashIcon } from '../../components/icons'
 import { Badge } from '../../components/Badge'
 import { Card } from '../../components/Card'
@@ -20,7 +21,7 @@ import { PersonInitials } from './PersonInitials'
 import { SettleUpWizard } from './SettleUpWizard'
 import { RenameSheet } from './RenameSheet'
 import { LinkPersonSheet } from './AddPersonSheet'
-import { LinkedShares } from './LinkedShares'
+import { LinkedShareModal, LinkedShareRow } from './LinkedShareRow'
 import { balancesDetail, linkStatusText, personStatus } from './peopleText'
 
 interface PersonDetailProps {
@@ -45,6 +46,8 @@ export function PersonDetail({ contactId, onBack }: PersonDetailProps) {
   const [settling, setSettling] = useState(false)
   // A transaction with them, open as a group (who paid, how it's split).
   const [viewingShared, setViewingShared] = useState<string | null>(null)
+  // A cost they split with you, open read-only (who paid, how it's split).
+  const [viewingTheirs, setViewingTheirs] = useState<LinkedShareItem | null>(null)
   const [editMenu, setEditMenu] = useState<HTMLElement | null>(null)
   const [renaming, setRenaming] = useState(false)
   const [deleting, setDeleting] = useState(false)
@@ -59,12 +62,14 @@ export function PersonDetail({ contactId, onBack }: PersonDetailProps) {
   const linkText = link ? linkStatusText(link, name) : null
   // Which of the user's own transactions with them sync (splits, once connected).
   const kindByTransaction = new Map((person?.shares ?? []).map((s) => [s.transactionId, s.kind]))
-  const noteFor = (transactionId: string) => {
-    if (!link) return undefined
-    const kind = kindByTransaction.get(transactionId)
-    if (kind === 'payment') return { label: 'Only in your books', tone: 'local' as const }
-    return link.status === 'connected' ? { label: 'In sync', tone: 'sync' as const } : { label: 'Not in sync', tone: 'local' as const }
-  }
+  // Only splits sync, and only while connected; a reimbursement is in your own books.
+  const inSync = (transactionId: string) => link?.status === 'connected' && kindByTransaction.get(transactionId) === 'split'
+  // One list, newest first, under day headers: your transactions with them and (connected) the costs they split with you.
+  type Entry = { date: string; key: string } & ({ own: (typeof rows)[number] } | { theirs: (typeof linkedShares)[number] })
+  const entries: Entry[] = [
+    ...rows.map((row) => ({ date: row.date, key: row.sourceTransactionIds[0], own: row })),
+    ...linkedShares.map((item) => ({ date: item.date, key: `theirs-${item.shareId}`, theirs: item })),
+  ].sort((a, b) => b.date.localeCompare(a.date))
 
   const back = (
     <button type="button" className="text-button person-detail-back" onClick={onBack}>
@@ -128,9 +133,7 @@ export function PersonDetail({ contactId, onBack }: PersonDetailProps) {
 
           {linkText && <p className="person-link-note">{linkText.note}</p>}
 
-          {link && <LinkedShares name={name} items={linkedShares} />}
-
-          {rows.length === 0 && linkedShares.length === 0 ? (
+          {entries.length === 0 ? (
             <Card>
               <EmptyState
                 icon={<PeopleIcon />}
@@ -142,20 +145,24 @@ export function PersonDetail({ contactId, onBack }: PersonDetailProps) {
                 }
               />
             </Card>
-          ) : rows.length === 0 ? null : (
+          ) : (
             <ul className="txn-list" aria-label={`Transactions with ${name}`}>
-              {rows.map((row, index) => (
-                <Fragment key={row.sourceTransactionIds[0]}>
-                  {(index === 0 || rows[index - 1].date !== row.date) && <TransactionDayHeader date={row.date} />}
-                  <TransactionRow
-                    row={row}
-                    categories={categories}
-                    accounts={accounts}
-                    showAccount={accounts.length > 1}
-                    showDate={false}
-                    note={noteFor(row.sourceTransactionIds[0])}
-                    onClick={() => setViewingShared(row.sourceTransactionIds[0])}
-                  />
+              {entries.map((entry, index) => (
+                <Fragment key={entry.key}>
+                  {(index === 0 || entries[index - 1].date !== entry.date) && <TransactionDayHeader date={entry.date} />}
+                  {'own' in entry ? (
+                    <TransactionRow
+                      row={entry.own}
+                      categories={categories}
+                      accounts={accounts}
+                      showAccount={accounts.length > 1}
+                      showDate={false}
+                      note={inSync(entry.key) ? { label: 'In sync', tone: 'sync' } : undefined}
+                      onClick={() => setViewingShared(entry.key)}
+                    />
+                  ) : (
+                    <LinkedShareRow item={entry.theirs} name={name} categories={categories} onClick={() => setViewingTheirs(entry.theirs)} />
+                  )}
                 </Fragment>
               ))}
             </ul>
@@ -208,6 +215,7 @@ export function PersonDetail({ contactId, onBack }: PersonDetailProps) {
       {linking && <LinkPersonSheet contactId={contactId} name={name} onClose={() => setLinking(false)} />}
       {renaming && <RenameSheet contactId={contactId} name={name} onClose={() => setRenaming(false)} />}
       {settling && summary && <SettleUpWizard summary={summary} onClose={() => setSettling(false)} />}
+      {viewingTheirs && <LinkedShareModal item={viewingTheirs} name={name} onClose={() => setViewingTheirs(null)} />}
       {viewingShared && (
         <SharedModal transactionId={viewingShared} accounts={accounts} onClose={() => setViewingShared(null)} />
       )}

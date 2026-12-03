@@ -134,7 +134,9 @@ export const linkedSam: Contact = { ...sam, link: { status: 'connected', usernam
 export const linkedSamDetail: PersonDetail = {
   ...samDetail,
   summary: { ...samSummary, contact: linkedSam, net: 2, balances: [{ currencyCode: 'USD', amount: 2 }] },
-  linkedShares: [{ shareId: id(701), date: '2026-11-26', description: 'Uber to the airport', currencyCode: 'USD', transactionAmount: -60, amount: -30 }],
+  linkedShares: [
+    { shareId: id(701), date: '2026-11-26', description: 'Uber to the airport', currencyCode: 'USD', transactionAmount: -60, amount: -30, categoryName: 'Transport', categoryIcon: 'car', payerPart: 30, othersPart: 0 },
+  ],
 }
 
 /** Sam with the user's request still waiting: usable, nothing in sync yet. */
@@ -153,8 +155,8 @@ export const dinnerSplit: SplitGroup = {
   transaction: { id: id(311), date: dinner.date, description: dinner.description, amount: -90, currencyCode: 'USD', accountId: accounts[1].id, categoryId: categories[1].id },
   myShare: -30,
   shares: [
-    { shareId: id(602), contactId: sam.id, contactName: sam.displayName, amount: 30 },
-    { shareId: id(604), contactId: priya.id, contactName: priya.displayName, amount: 30 },
+    { shareId: id(602), contactId: sam.id, contactName: sam.displayName, amount: 30, kind: 'split' },
+    { shareId: id(604), contactId: priya.id, contactName: priya.displayName, amount: 30, kind: 'split' },
   ],
 }
 
@@ -162,7 +164,7 @@ export const dinnerSplit: SplitGroup = {
 export const samPaymentSplit: SplitGroup = {
   transaction: { id: id(312), date: samPayment.date, description: samPayment.description, amount: 75, currencyCode: 'USD', accountId: accounts[0].id, categoryId: null },
   myShare: 0,
-  shares: [{ shareId: id(605), contactId: sam.id, contactName: sam.displayName, amount: -75 }],
+  shares: [{ shareId: id(605), contactId: sam.id, contactName: sam.displayName, amount: -75, kind: 'payment' }],
 }
 
 export const paymentCandidates: SettleUpCandidate[] = [

@@ -405,6 +405,10 @@ export class PeopleService {
         currencyCode: i.currencyCode,
         transactionAmount: i.transactionAmount,
         amount: -Math.round(i.amount * 100) / 100,
+        categoryName: i.categoryName,
+        categoryIcon: i.categoryIcon,
+        payerPart: Math.abs(Math.round(i.payerPart * 100) / 100),
+        othersPart: Math.abs(Math.round(i.othersPart * 100) / 100),
       }))
       .sort(byNewest)
     return { shares, linkedShares }

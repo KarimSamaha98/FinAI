@@ -72,10 +72,11 @@ export const NothingYet: Story = {
 }
 
 /**
- * Sam is a connected Frugal user: "Connected" badge and @username; the
- * user's splits with Sam say "In sync", the e-transfer from Sam (a payment)
- * "Only in your books"; "Split by Sam Lee" lists the costs Sam split with
- * the user, from Sam's side.
+ * Sam is a connected Frugal user: "Connected" badge and @username, and one
+ * list like Transactions. The user's splits with Sam and the cab Sam split
+ * with the user (Sam's transaction, with Sam's initials) say "In sync"; the
+ * e-transfer from Sam is a reimbursement, in the user's own books only, so
+ * it has no label.
  */
 export const ConnectedPerson: Story = {
   decorators: [withApiData({ ...base, '/contacts': [linkedSam, ...contacts.slice(1)], [`/people/${sam.id}`]: linkedSamDetail })],

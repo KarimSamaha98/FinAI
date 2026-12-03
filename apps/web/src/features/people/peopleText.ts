@@ -30,10 +30,10 @@ export function linkStatusText(link: ContactLink, name: string): { badge: string
     case 'connected':
       return {
         badge: 'Connected',
-        note: `Costs either of you split with the other are in sync. Payments are each person’s own record, so your balance and ${name}’s can differ until you both record them.`,
+        note: `Costs either of you split with the other show for both of you, marked In sync. Reimbursements are each person’s own: mark the ones you send or receive yourself.`,
       }
     case 'pending':
-      return { badge: 'Request sent', note: `Waiting for ${name} to accept. Until then, nothing here is in sync; you can still split costs with them.` }
+      return { badge: 'Request sent', note: `Waiting for ${name} to accept. You can split costs with them meanwhile; they’ll be in sync once ${name} accepts.` }
     case 'declined':
       return { badge: 'Declined', note: `${name} declined your request. Nothing here is in sync.` }
     case 'disconnected':

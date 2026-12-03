@@ -39,9 +39,9 @@ function names(people: string[]): string {
   return `${people.slice(0, 2).join(', ')} +${people.length - 2}`
 }
 
-/** The meta for money out shared with people ("With Sam and Priya") or money in from someone ("From Sam"). */
-function peopleMeta(people: DisplayRowPeople): string {
-  return `${people.role === 'payment' ? 'From' : 'With'} ${names(people.names)}`
+/** The meta for money out shared with people ("With Sam and Priya"), money in from someone ("From Sam") or out paying them back ("To Sam"). */
+function peopleMeta(people: DisplayRowPeople, amount: number): string {
+  return `${people.role === 'payment' ? (amount < 0 ? 'To' : 'From') : 'With'} ${names(people.names)}`
 }
 
 /** The meta for a transfer between the user's accounts: "Chequing → Visa", with both amounts across currencies. */
@@ -89,7 +89,7 @@ export function TransactionRow({ row, categories, accounts, splitByTransactionId
       : 'Split across months'
     : null
 
-  const peopleText = row.people ? peopleMeta(row.people) : null
+  const peopleText = row.people ? peopleMeta(row.people, row.amount) : null
   const transferText = row.transfer ? transferMeta(row.transfer, accounts) : null
 
   const description = row.description || 'No description'

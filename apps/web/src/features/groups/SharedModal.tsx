@@ -46,7 +46,9 @@ export function SharedModal({ transactionId, accounts, onClose }: SharedModalPro
   const { transaction } = split
   const currency = transaction.currencyCode
   const description = transaction.description || 'Untitled'
-  const payback = transaction.amount > 0
+  // A reimbursement either way: money in from them, or money out paying them back.
+  const payback = transaction.amount > 0 || split.shares.some((s) => s.kind === 'payment')
+  const incoming = transaction.amount > 0
   const accountName = accounts.find((a) => a.id === transaction.accountId)?.name ?? null
   const from = split.shares[0]
 
@@ -83,7 +85,7 @@ export function SharedModal({ transactionId, accounts, onClose }: SharedModalPro
         open={!stopping}
         onClose={onClose}
         title={description}
-        description={[formatDate(transaction.date), accountName, payback ? `From ${names(split.shares.map((s) => s.contactName))}` : `Shared with ${names(split.shares.map((s) => s.contactName))}`]
+        description={[formatDate(transaction.date), accountName, payback ? `${incoming ? 'From' : 'To'} ${names(split.shares.map((s) => s.contactName))}` : `Shared with ${names(split.shares.map((s) => s.contactName))}`]
           .filter(Boolean)
           .join(' · ')}
       >
@@ -92,9 +94,11 @@ export function SharedModal({ transactionId, accounts, onClose }: SharedModalPro
             Who paid
           </h3>
           <div className="select-table">
-            {payback && from
+            {payback && incoming && from
               ? personRow('paid', from.contactName, 'Paid you back', Math.abs(transaction.amount), from.contactId)
-              : personRow('paid', 'You', accountName ?? 'You paid it all', Math.abs(transaction.amount))}
+              : payback && from
+                ? personRow('paid', 'You', `Paid ${from.contactName} back`, Math.abs(transaction.amount))
+                : personRow('paid', 'You', accountName ?? 'You paid it all', Math.abs(transaction.amount))}
           </div>
         </section>
 
@@ -103,8 +107,10 @@ export function SharedModal({ transactionId, accounts, onClose }: SharedModalPro
             How it’s split
           </h3>
           <div className="select-table">
-            {personRow('me', 'You', payback ? 'None of it is yours' : 'Your part', Math.abs(split.myShare))}
-            {split.shares.map((share) => personRow(share.shareId, share.contactName, payback ? 'All of it is theirs' : 'Their part', Math.abs(share.amount), share.contactId))}
+            {personRow('me', 'You', payback ? (incoming ? 'None of it is yours' : 'It settles what you owe') : 'Your part', Math.abs(split.myShare))}
+            {split.shares.map((share) =>
+              personRow(share.shareId, share.contactName, payback ? (incoming ? 'All of it is theirs' : 'All of it went to them') : 'Their part', Math.abs(share.amount), share.contactId),
+            )}
           </div>
         </section>
 
@@ -113,7 +119,7 @@ export function SharedModal({ transactionId, accounts, onClose }: SharedModalPro
             {payback ? 'Not a payback' : 'Stop sharing'}
           </Button>
           <Button variant="primary" onClick={() => setEditing(true)}>
-            {payback ? 'Change who paid' : 'Edit split'}
+            {payback ? (incoming ? 'Change who paid' : 'Change who you paid') : 'Edit split'}
           </Button>
         </div>
       </Modal>
@@ -129,7 +135,9 @@ export function SharedModal({ transactionId, accounts, onClose }: SharedModalPro
       >
         <p>
           {payback
-            ? `“${description}” stops counting as ${from?.contactName ?? 'their'} paying you back, so it no longer comes off what they owe. It stays in your transactions as your money.`
+            ? incoming
+              ? `“${description}” stops counting as ${from?.contactName ?? 'them'} paying you back, so it no longer comes off what they owe. It stays in your transactions as your money.`
+              : `“${description}” stops counting as you paying ${from?.contactName ?? 'them'} back, so it no longer comes off what you owe. It stays in your transactions as your spending.`
             : `The people come off “${description}”, so the full amount counts as yours and comes off what they owe you.`}
         </p>
       </ConfirmDialog>

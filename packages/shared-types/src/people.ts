@@ -222,8 +222,9 @@ export type PersonShareItem = z.infer<typeof PersonShareItemSchema>;
 
 /**
  * A split a connected person made with the user, from their side: their
- * transaction (only its date, description, currency and total), and the
- * share signed like the user's balance with them. Only splits sync.
+ * transaction (its date, description, currency, total and category), the
+ * share signed like the user's balance with them, and how the rest is split
+ * (their own part, and anyone else's as one unnamed sum). Only splits sync.
  */
 export const LinkedShareItemSchema = z.object({
   shareId: z.string().uuid(),
@@ -234,6 +235,13 @@ export const LinkedShareItemSchema = z.object({
   transactionAmount: z.number(),
   /** Signed like the user's balance: − the user owes them for it. */
   amount: z.number(),
+  /** Their category for it (by name and icon; categories are per user). */
+  categoryName: z.string().nullable(),
+  categoryIcon: z.string().nullable(),
+  /** The payer's own part, as a magnitude. */
+  payerPart: z.number(),
+  /** What other people on it owe, together, as a magnitude (0: just the two of you). */
+  othersPart: z.number(),
 });
 export type LinkedShareItem = z.infer<typeof LinkedShareItemSchema>;
 

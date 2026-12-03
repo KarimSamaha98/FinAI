@@ -109,6 +109,10 @@ interface IncomingSplitRow extends Record<string, unknown> {
   currency_code: string
   description: string
   transaction_amount: string
+  category_name: string | null
+  category_icon: string | null
+  payer_part: string
+  others_part: string
 }
 
 /** Splits connected users made with the user (their side, signed like their balance). */
@@ -122,6 +126,10 @@ export async function loadIncomingSplits(tx: Db): Promise<IncomingSplit[]> {
     date: String(r.transaction_date),
     description: r.description,
     transactionAmount: Number(r.transaction_amount),
+    categoryName: r.category_name,
+    categoryIcon: r.category_icon,
+    payerPart: Number(r.payer_part),
+    othersPart: Number(r.others_part),
   }))
 }
 

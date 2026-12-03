@@ -236,9 +236,11 @@ create or replace function linked_contact_status()
   $$;
 
 -- Splits connected users made with the caller (their side). Connected links
--- only; splits only (payments stay in their own books); only the share and
--- the transaction's date, description, currency and total — never its
--- account, category or anything else.
+-- only; splits only (payments stay in their own books). Only what the
+-- caller's card and "how it's split" view need: the share; the transaction's
+-- date, description, currency, total and category (name and icon); the
+-- payer's own part; and what anyone else on it owes, as one unnamed sum —
+-- never its account, notes, or who else it's shared with.
 create or replace function linked_incoming_shares()
   returns table (
     share_id uuid,
@@ -247,16 +249,27 @@ create or replace function linked_incoming_shares()
     transaction_date date,
     currency_code text,
     description text,
-    transaction_amount numeric
+    transaction_amount numeric,
+    category_name text,
+    category_icon text,
+    -- The payer's own part (signed like the transaction: amount + Σ every share).
+    payer_part numeric,
+    -- Σ the other people's shares on it (not the caller's), unnamed.
+    others_part numeric
   )
   language sql stable security definer
   set search_path = public, pg_temp
   as $$
-    select s.id, mine.id, s.amount, t.date, t.currency_code, t.description, t.amount
+    select
+      s.id, mine.id, s.amount, t.date, t.currency_code, t.description, t.amount,
+      c.name, c.icon,
+      t.amount + (select coalesce(sum(a.amount), 0) from transaction_shares a where a.transaction_id = t.id),
+      (select coalesce(sum(o.amount), 0) from transaction_shares o where o.transaction_id = t.id and o.id <> s.id)
     from contacts theirs
     join contacts mine on mine.user_id = current_app_user_id() and mine.linked_user_id = theirs.user_id
     join transaction_shares s on s.contact_id = theirs.id and s.user_id = theirs.user_id and s.kind = 'split'
     join transactions t on t.id = s.transaction_id and t.user_id = s.user_id
+    left join categories c on c.id = t.category_id
     where current_app_user_id() is not null
       and theirs.linked_user_id = current_app_user_id()
   $$;

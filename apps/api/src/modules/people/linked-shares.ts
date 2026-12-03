@@ -26,6 +26,12 @@ export interface IncomingSplit {
   date: string
   description: string
   transactionAmount: number
+  categoryName: string | null
+  categoryIcon: string | null
+  /** The payer's own part, signed like the transaction. */
+  payerPart: number
+  /** Σ the other people's shares, signed like balances. */
+  othersPart: number
 }
 
 /** Their splits as events on the user's balances: negated (what they're owed, the user owes). */

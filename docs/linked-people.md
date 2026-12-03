@@ -19,6 +19,16 @@ still the sum of shares.
 > - syncs **splits only**.
 >
 > The matching layer is gone.
+>
+> **Revision, 2026-12-03 (preview feedback).**
+> - The person page is **one list**, like Transactions. Rows that sync say
+>   **In sync**; everything else has no label.
+> - The costs the other person split with you are rows in that list too,
+>   with a category tile. Clicking one shows *Who paid* and *How it's split*
+>   (read-only).
+> - Expenses get **"You paid someone back"**.
+> - `pnpm seed:demo:friends` tops up the demo connections in any database,
+>   a branch preview's included.
 
 ## 1. What the user sees
 
@@ -26,7 +36,8 @@ still the sum of shares.
 | --- | --- |
 | **Settings → Profile** | **Username** (`@…`): 3–20 lowercase letters, numbers, `_` or `.`, unique. Every account has one; existing accounts got one generated from their email. |
 | **People → Add person** | **On Frugal**: type an email or username. Matches drop down as you type, showing name and `@username` (never an email). You must pick one before **Send request** is enabled. **Just a name** works as before. |
-| **Person page** | A connection badge: **Connected**, **Request sent**, **Declined** or **Not connected**, plus `@username` and a one-line explanation. **Edit** gets **Connect on Frugal**, or **Unlink** / **Cancel request**. Each of your transactions with them is labeled **In sync** (a split, while connected), **Not in sync** (a split, while not connected) or **Only in your books** (a payment). A **Split by {name}** card lists the costs they split with you, from their side. |
+| **Person page** | A connection badge: **Connected**, **Request sent**, **Declined** or **Not connected**, plus `@username` and a one-line explanation. **Edit** gets **Connect on Frugal**, or **Unlink** / **Cancel request**. Below that is **one list, like Transactions** (day headers, the same cards), mixing two kinds of row. Your own transactions with them open the shared view, where you can edit. Costs they paid and split with you show with their category, "{name} paid $X", and your part as the amount; clicking one opens *Who paid* / *How it's split* read-only, since only they can change it. Rows that sync are labeled **In sync**: your splits while connected, and all of theirs. Reimbursements are each person's own and carry no label. |
+| **Transactions → an expense** | **Split with people**, and now **You paid someone back**: the whole expense was you paying a person back. It comes off what you owe them, and like "Someone paid you back" on money in, it stays in your own books. |
 | **Inbox** (sidebar, with a count) | Requests to answer: **Accept** (as a new person, or as someone already in your People) or **Decline**. Answers to your requests: **Dismiss**. The People page also shows a banner when requests are waiting. |
 | **Balances** | The balance with a connected person (People page, Home card, settle up, net worth now and over time) includes the costs they split with you. |
 
@@ -35,14 +46,15 @@ still the sum of shares.
 1. Alice searches `bob` and picks **Bob · @bob**, then sends the request.
    Bob is in Alice's People right away, marked **Request sent**.
 2. Alice splits a $100 dinner with Bob for $25. Alice sees "Bob owes you $25";
-   the dinner is **Not in sync** yet.
+   the dinner isn't in sync yet, so it has no label.
 3. Bob opens his Inbox and accepts. He chooses "Already in my People →
    Alice", attaching the request to the plain "Alice" he already had. They're
    **Connected**, and the dinner is now **In sync**: Bob sees "You owe
-   Alice $25", with the dinner under *Split by Alice*.
-4. Bob e-transfers $25 and records it with **Settle up**. That's a payment,
-   in Bob's books only, so Bob sees "Settled up" while Alice still sees
-   "Bob owes you $25".
+   Alice $25", with Alice's dinner in his list (Alice paid $100, his part
+   $25). Clicking it shows who paid and how it's split.
+4. Bob e-transfers $25 and marks it **You paid someone back → Alice** (or
+   uses **Settle up**). That's a payment, in Bob's books only, so Bob sees
+   "Settled up" while Alice still sees "Bob owes you $25".
 5. Alice marks the incoming $25 as paid back by Bob, in her books. Now both
    see "Settled up".
 
@@ -55,7 +67,7 @@ mirror is in `apps/api/src/db/schema.ts`.
 | --- | --- |
 | `profiles.username` | Not null and unique; `^[a-z0-9_.]{3,20}$`. Existing users are backfilled from their email's local part (`free_username` adds `2`, `3`… on a clash). New users get one from the `profiles_assign_username` before-insert trigger, which leaves `handle_new_user` untouched. Editable via `PATCH /users/me`; a taken name returns 409. |
 | `contacts.linked_user_id` | The Frugal user this person is. `null` means just a name. Unique per owner, and can't be yourself. **Connected** = both users' contacts link each other. |
-| `transaction_shares.kind` | `split` (their part of money you paid out; syncs) or `payment` (settle up or paid back; your books only). Money in is always a payment. Settle up writes payments; Split with people writes splits. |
+| `transaction_shares.kind` | `split` (their part of money you paid out; syncs) or `payment` (a reimbursement; your books only). Money in is always a payment. Money out is a split unless saved with `kind: 'payment'`: "You paid someone back" (one person, the whole amount) or Settle up. |
 | `connection_requests` | `from_user_id`, `to_user_id`, `status` (`pending` / `accepted` / `declined` / `cancelled`), `responded_at`, `sender_dismissed_at`. At most one pending request per direction. |
 
 **Each user only writes their own rows.** Sending a request links *your*
@@ -94,7 +106,7 @@ expose them. **None of them writes.**
 | `search_frugal_users(q)` | Up to 8 `(user_id, username, display_name)` | An exact, case-insensitive **email**, or a **username prefix** (2+ characters; `@bob` works). Never the caller. Never returns emails, and partial emails don't match. |
 | `frugal_public_profile(user)` | `(user_id, username, display_name)` | Only for someone you have a request with, either direction, or a link with, either way. |
 | `linked_contact_status()` | For each of your linked contacts: whether they link back, plus their username and name | Your contacts only. |
-| `linked_incoming_shares()` | Their **split** shares on their contact for you | **Connected links only, splits only.** Only the share and the transaction's date, description, currency and total. Never the account, category, notes, or their payments. |
+| `linked_incoming_shares()` | Their **split** shares on their contact for you | **Connected links only, splits only.** Only what your card and the split view need: the share; the transaction's date, description, currency, total and **category (name and icon)**; the payer's own part; and **one unnamed sum** for anyone else on it. Never the account, notes, who else it's shared with, or their payments. |
 
 The API returns usernames and names, never user ids or emails.
 
@@ -167,7 +179,19 @@ Shape changes (`packages/shared-types`):
 - **The migration was rewritten in place** (it's unmerged). Anyone who
   applied the first version locally needs `supabase db reset`.
 
-## 7. Risks and follow-ups
+## 7. Demo data and branch previews
+
+`pnpm seed:demo` creates both demo friends: Riley connected, and Morgan's
+request waiting in the demo user's Inbox. A branch preview's database is a
+copy of the main one plus the branch's migrations, so it has no connections.
+Run `pnpm seed:demo:friends -- --database preview_t6` (any preview's name) to
+add whatever is missing. It's idempotent. `--reset-requests` gives Morgan a
+fresh pending request after you've answered it. Logins are shared with the
+main database, so `riley@` and `morgan@` must exist there before the preview
+copy is made; the script creates them if needed and tells you to rebuild the
+preview if they were missing from it.
+
+## 8. Risks and follow-ups
 
 - **Old settle-ups that paid someone** were stored as plain shares. Money out
   can't be told apart from a cost paid wholly for them, so the backfill marks
@@ -181,5 +205,8 @@ Shape changes (`packages/shared-types`):
 - **No push or email notifications.** Only the Inbox count and the People
   page banner. The Inbox refreshes when pages reload or after an action,
   not live.
+- **Their category is shown by name.** Categories are per user. If you have
+  a category of the same name, its icon and colour are used; otherwise
+  theirs shows in grey. You can't recategorize their transaction.
 - **Not done:** merging duplicate contacts, groups shared across users,
   showing the other user's avatar.

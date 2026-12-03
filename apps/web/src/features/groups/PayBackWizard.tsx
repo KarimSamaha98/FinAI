@@ -10,7 +10,7 @@ import { apiErrorMessage, peopleApi, useContacts, usePeople } from '../../hooks/
 import { PersonInitials } from '../people/PersonInitials'
 import { balanceText } from '../people/peopleText'
 
-/** The money that came in (an e-transfer, cash deposited). */
+/** The money that moved: in (they paid you back) or out (you paid them back). */
 export interface PayBackTransaction {
   id: string
   description: string
@@ -28,19 +28,25 @@ interface PayBackWizardProps {
 const toCents = (value: number) => Math.round(value * 100)
 
 /**
- * "Someone paid you back": money coming in is theirs, all of it, so it comes
- * off what they owe. It isn't matched to any expense; the balance with them
- * is simply the sum. Lists the people who owe something in the money's
- * currency (and whoever it's from now, when changing it).
+ * A reimbursement, either way, all of the money and one person:
+ * - money in, "Someone paid you back": it comes off what they owe;
+ * - money out, "You paid someone back": it comes off what you owe them.
+ * It isn't matched to any expense; the balance with them is simply the sum.
+ * A reimbursement stays in your own books: someone you're connected with on
+ * Frugal records their side themselves. Lists the people the balance runs
+ * the right way with, in the money's currency (and whoever it is now, when
+ * changing it).
  */
 export function PayBackWizard({ transaction, currentContactId, onClose }: PayBackWizardProps) {
   const { people, loading } = usePeople()
   const { contacts } = useContacts()
+  const incoming = transaction.amount > 0
   const owedIn = (contactId: string) =>
     people?.people.find((p) => p.contact.id === contactId)?.balances.find((b) => b.currencyCode === transaction.currencyCode)?.amount ?? 0
   // Changing who it was from: their balance already counts this payment.
   const before = (contactId: string) => owedIn(contactId) + (contactId === currentContactId ? transaction.amount : 0)
-  const choices = contacts.filter((c) => c.id === currentContactId || owedIn(c.id) > 0)
+  // Money in: people who owe you. Money out: people you owe.
+  const choices = contacts.filter((c) => c.id === currentContactId || (incoming ? owedIn(c.id) > 0 : owedIn(c.id) < 0))
   const [chosen, setChosen] = useState<string | null>(currentContactId ?? null)
   const contactId = chosen ?? (choices.length === 1 ? choices[0].id : null)
   const [saving, setSaving] = useState(false)
@@ -54,7 +60,7 @@ export function PayBackWizard({ transaction, currentContactId, onClose }: PayBac
     setSaving(true)
     setError(null)
     try {
-      await peopleApi.saveSplit(transaction.id, { shares: [{ contactId, amount: Math.abs(transaction.amount) }] })
+      await peopleApi.saveSplit(transaction.id, { shares: [{ contactId, amount: Math.abs(transaction.amount) }], kind: 'payment' })
       onClose()
     } catch (err) {
       setError(apiErrorMessage(err, 'We couldn’t save. Try again.'))
@@ -66,7 +72,7 @@ export function PayBackWizard({ transaction, currentContactId, onClose }: PayBac
     <WizardModal
       open
       size="sm"
-      title={currentContactId ? 'Who paid you back?' : 'Someone paid you back'}
+      title={incoming ? (currentContactId ? 'Who paid you back?' : 'Someone paid you back') : currentContactId ? 'Who did you pay back?' : 'You paid someone back'}
       subtitle={`${transaction.description || 'Untitled'} · ${formatCurrency(transaction.amount, currency)}`}
       steps={[{ key: 'payback', label: 'Pay back' }]}
       currentStep="payback"
@@ -79,13 +85,17 @@ export function PayBackWizard({ transaction, currentContactId, onClose }: PayBac
         ) : choices.length === 0 ? (
           <EmptyState
             icon={<PeopleIcon />}
-            title={`No one owes you anything in ${currency}`}
-            description="Split an expense with people first; then money they send you can come off what they owe."
+            title={incoming ? `No one owes you anything in ${currency}` : `You don’t owe anyone anything in ${currency}`}
+            description={
+              incoming
+                ? 'Split an expense with people first; then money they send you can come off what they owe.'
+                : 'When someone splits a cost with you, money you send them can come off what you owe.'
+            }
           />
         ) : (
           <section className="wizard-question">
-            <h2>Who paid you back?</h2>
-            <div className="option-list" role="radiogroup" aria-label="Who paid you back">
+            <h2>{incoming ? 'Who paid you back?' : 'Who did you pay back?'}</h2>
+            <div className="option-list" role="radiogroup" aria-label={incoming ? 'Who paid you back' : 'Who did you pay back'}>
               {choices.map((c) => {
                 const checked = contactId === c.id
                 const owed = before(c.id)
@@ -101,7 +111,9 @@ export function PayBackWizard({ transaction, currentContactId, onClose }: PayBac
                     <PersonInitials name={c.displayName} />
                     <span className="option-card-text">
                       <span className="option-card-title">{c.displayName}</span>
-                      <span className="option-card-detail">{owed > 0 ? `Owes you ${formatCurrency(owed, currency)}` : 'Doesn’t owe you anything'}</span>
+                      <span className="option-card-detail">
+                        {owed > 0 ? `Owes you ${formatCurrency(owed, currency)}` : owed < 0 ? `You owe ${formatCurrency(-owed, currency)}` : 'Settled up'}
+                      </span>
                     </span>
                   </button>
                 )
@@ -109,7 +121,8 @@ export function PayBackWizard({ transaction, currentContactId, onClose }: PayBac
             </div>
             {contactId && (
               <p className="wizard-hint">
-                All {formatCurrency(transaction.amount, currency)} comes off what {name} owes: after this, {name} {balanceText(after, currency)}.
+                All {formatCurrency(Math.abs(transaction.amount), currency)} comes off what {incoming ? `${name} owes` : `you owe ${name}`}: after this, {name} {balanceText(after, currency)}.
+                {' '}It stays in your own books.
               </p>
             )}
           </section>
