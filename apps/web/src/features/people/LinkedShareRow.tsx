@@ -32,17 +32,20 @@ interface LinkedShareRowProps {
 /**
  * A cost a connected person paid and split with you, in your list of
  * transactions with them, laid out like your own cards there: the category
- * tile, their description, the category, In sync, and your part as the
- * amount. Who paid what is in the view it opens (who paid, how it's split).
+ * tile, their description, the category, In sync, and the transaction's
+ * full amount (like your own cards). Your part, and who paid what, are in
+ * the view it opens (who paid, how it's split).
  */
 export function LinkedShareRow({ item, name, categories, onClick }: LinkedShareRowProps) {
   const description = item.description || 'No description'
-  const yours = formatCurrency(item.amount, item.currencyCode)
+  // The full amount of the transaction, like every card on a person's page (your part is in the view it opens).
+  const total = formatCurrency(item.transactionAmount, item.currencyCode)
   const paid = `${name} paid ${formatCurrency(Math.abs(item.transactionAmount), item.currencyCode)}`
+  const yours = formatCurrency(Math.abs(item.amount), item.currencyCode)
   const category = categoryFor(item, categories)
   return (
     <li className="txn-item">
-      <button type="button" className="txn-row" aria-haspopup="dialog" aria-label={`${description}, ${paid}, your part ${yours}, ${category?.label ?? 'Uncategorized'}, in sync`} onClick={onClick}>
+      <button type="button" className="txn-row" aria-haspopup="dialog" aria-label={`${description}, ${total}, ${paid}, your part ${yours}, ${category?.label ?? 'Uncategorized'}, in sync`} onClick={onClick}>
         <span className={`txn-category${category ? '' : ' is-empty'}`} style={category?.tint ? ({ '--category-color': category.tint } as CSSProperties) : undefined} aria-hidden="true">
           <CategoryIcon name={category?.icon ?? null} size={16} />
         </span>
@@ -58,7 +61,7 @@ export function LinkedShareRow({ item, name, categories, onClick }: LinkedShareR
             </span>
           </span>
         </span>
-        <span className={`txn-amount${item.amount > 0 ? ' is-income' : ''}`}>{yours}</span>
+        <span className={`txn-amount${item.transactionAmount > 0 ? ' is-income' : ''}`}>{total}</span>
         <span className="txn-more" aria-hidden="true">
           <MoreIcon />
         </span>
