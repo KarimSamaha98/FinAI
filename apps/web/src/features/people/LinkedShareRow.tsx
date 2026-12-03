@@ -31,9 +31,9 @@ interface LinkedShareRowProps {
 
 /**
  * A cost a connected person paid and split with you, in your list of
- * transactions with them, on the same card as your own transactions: the
- * category tile, their description, the category and what they paid, and
- * your part as the amount. Always In sync. Opens who paid and how it's split.
+ * transactions with them, laid out like your own cards there: the category
+ * tile, their description, the category, In sync, and your part as the
+ * amount. Who paid what is in the view it opens (who paid, how it's split).
  */
 export function LinkedShareRow({ item, name, categories, onClick }: LinkedShareRowProps) {
   const description = item.description || 'No description'
@@ -52,7 +52,6 @@ export function LinkedShareRow({ item, name, categories, onClick }: LinkedShareR
           </span>
           <span className="txn-meta">
             <span className={`txn-meta-category${category ? '' : ' is-empty'}`}>{category?.label ?? 'Uncategorized'}</span>
-            <span>{paid}</span>
             <span className="txn-meta-note is-sync">
               <LinkIcon />
               In sync

@@ -155,7 +155,7 @@ export function PersonDetail({ contactId, onBack }: PersonDetailProps) {
                       row={entry.own}
                       categories={categories}
                       accounts={accounts}
-                      showAccount={accounts.length > 1}
+                      showAccount={false}
                       showDate={false}
                       note={inSync(entry.key) ? { label: 'In sync', tone: 'sync' } : undefined}
                       hideKind

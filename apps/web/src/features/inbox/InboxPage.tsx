@@ -17,7 +17,7 @@ import { AcceptRequestSheet } from '../people/AddPersonSheet'
 /**
  * The Inbox: what's waiting on the user. For now, connection requests from
  * other Frugal users (accept or decline), and answers to the user's own
- * requests (dismiss). Kept generic (InboxItem.kind) so other notices can
+ * requests (acknowledge). Kept generic (InboxItem.kind) so other notices can
  * join later.
  */
 export function InboxPage() {
@@ -108,7 +108,7 @@ function InboxRow({ item, onAccept }: { item: InboxItem; onAccept: (from: Frugal
               </Button>
             )}
             <Button variant="secondary" disabled={busy} onClick={() => void run(() => peopleApi.dismissAnswer(item.requestId))}>
-              Dismiss
+              Acknowledge
             </Button>
           </>
         )}
