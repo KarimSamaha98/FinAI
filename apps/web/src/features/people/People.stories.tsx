@@ -97,7 +97,7 @@ export const RequestPending: Story = {
   ),
 }
 
-/** Add a person: someone on Frugal (search by email or username, pick from the list, send a request) or just a name. */
+/** Add a person: search Frugal by email or username, pick from the list, send a request. Not on Frugal yet is the search's last option (see Patterns/Inviting people). */
 export const AddPerson: Story = {
   decorators: [withApiData({ ...base, '/connections/search?q=sam': matches })],
   render: () => <AddPersonSheet onClose={() => {}} />,
@@ -128,7 +128,7 @@ export const AcceptRequest: Story = {
   render: () => <AcceptRequestSheet requestId={inboxItems[0].requestId} from={{ username: 'morgan', displayName: 'Morgan Lee' }} onClose={() => {}} />,
 }
 
-/** The Inbox: a request to answer, and an answer to one of yours. */
+/** The Inbox: a request to answer, an answer to one of yours, and someone who joined from your invite. */
 export const Inbox: Story = {
   decorators: [withApiData({ ...base, '/inbox': inboxItems })],
   render: () => <InboxPage />,

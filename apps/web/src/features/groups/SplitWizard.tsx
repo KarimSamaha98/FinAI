@@ -9,7 +9,7 @@ import { formatCurrency } from '../../lib/formatCurrency'
 import { apiErrorMessage, peopleApi, useContacts, useSplitGroup } from '../../hooks/usePeople'
 import { ContactPicker } from '../people/ContactPicker'
 import { PersonCard } from './PersonCard'
-import { InviteLinkPanel } from '../invite/InviteLinkPanel'
+import { SplitInvites } from '../invite/SplitInvites'
 
 interface SplitMainTransaction {
   id: string
@@ -247,23 +247,7 @@ function SplitFlow({ main, split, onClose }: SplitFlowProps) {
 
       {step === 'invite' && (
         <WizardStep onSubmit={onClose} footer={{ back: null, primary: { label: 'Done' } }}>
-          <section className="wizard-question">
-            <h2>{invited.length === 1 ? `${invited[0].name} isn’t on Frugal yet` : 'They aren’t on Frugal yet'}</h2>
-            <p className="wizard-hint">
-              Saved. Send {invited.length === 1 ? 'them' : 'each of them'} a link: they’ll see their share of {main.description || 'this'} and can join in a minute. Once they do, what you split stays in sync for
-              both of you.
-            </p>
-            <ul className="split-invites">
-              {invited.map((p) => (
-                <li key={p.contactId} className="split-invite">
-                  <span className="split-invite-name">
-                    {p.name} <span className="split-invite-part">· their part {formatCurrency(p.part, currency)}</span>
-                  </span>
-                  <InviteLinkPanel contactId={p.contactId} name={p.name} cost={{ description: main.description || 'a cost', part: formatCurrency(p.part, currency) }} />
-                </li>
-              ))}
-            </ul>
-          </section>
+          <SplitInvites invited={invited} description={main.description} currencyCode={currency} />
         </WizardStep>
       )}
     </WizardModal>
