@@ -377,3 +377,31 @@ export function InboxIcon() {
     </Icon>
   )
 }
+
+/** Share a link (the system share sheet, or copy). */
+export function ShareIcon() {
+  return (
+    <Icon>
+      <path d="M12 4v11M7.5 8.5 12 4l4.5 4.5M6 12.5v6A1.5 1.5 0 0 0 7.5 20h9a1.5 1.5 0 0 0 1.5-1.5v-6" />
+    </Icon>
+  )
+}
+
+export function CopyIcon() {
+  return (
+    <Icon>
+      <rect x="8.5" y="8.5" width="11" height="11" rx="2" />
+      <path d="M15.5 8.5V6A1.5 1.5 0 0 0 14 4.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5" />
+    </Icon>
+  )
+}
+
+/** An invitation (an envelope). */
+export function InviteIcon() {
+  return (
+    <Icon>
+      <rect x="3.5" y="5.5" width="17" height="13" rx="2" />
+      <path d="m4 7 8 6 8-6" />
+    </Icon>
+  )
+}

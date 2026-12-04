@@ -11,9 +11,12 @@ import { InsightTransactionsPage } from '../features/charts/InsightTransactionsP
 import { SettingsPage } from '../features/settings/SettingsPage'
 import { PeoplePage, PersonRedirect } from '../features/people/PeoplePage'
 import { InboxPage } from '../features/inbox/InboxPage'
+import { InvitePage } from '../features/invite/InvitePage'
 
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
+  // Public: someone invited through a shared cost lands here, signs up and is connected.
+  { path: '/invite/:token', element: <InvitePage /> },
   {
     path: '/',
     element: <ProtectedRoute />,

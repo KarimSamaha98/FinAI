@@ -5792,3 +5792,186 @@ dialog::backdrop {
   width: 100%;
   padding-left: 1.6rem;
 }
+
+/* ── Invite page (/invite/:token) ─────────────────────────────────────── */
+/* The auth shell, with who invited them, a well of what was split with
+   them, two promises, then sign-up (or one button when signed in). */
+
+.invite-panel {
+  max-width: 480px;
+}
+
+.invite-from {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.invite-shared {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+}
+
+.invite-shared-title,
+.invite-join-title {
+  margin: 0;
+  font: var(--type-headline);
+}
+
+.invite-shared-title {
+  font: var(--type-footnote);
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.invite-shared-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.invite-shared-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+}
+
+.invite-shared-row + .invite-shared-row {
+  border-top: 1px solid var(--separator);
+}
+
+.invite-shared-text,
+.invite-shared-part {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.invite-shared-part {
+  align-items: flex-end;
+  flex-shrink: 0;
+}
+
+.invite-shared-name {
+  font: var(--type-body);
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.invite-shared-meta,
+.invite-shared-label,
+.invite-shared-more {
+  font: var(--type-footnote);
+  color: var(--text-muted);
+}
+
+.invite-shared-more {
+  margin: 0;
+}
+
+.invite-shared-total {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--separator);
+  font: var(--type-headline);
+}
+
+.invite-promises {
+  margin: 0;
+  padding-left: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font: var(--type-subhead);
+  color: var(--text-muted);
+}
+
+.invite-join,
+.invite-signed-in {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--separator);
+}
+
+.invite-signed-in .field-hint {
+  margin: 0;
+  text-align: center;
+}
+
+.invite-redeeming {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-4) 0;
+  font: var(--type-callout);
+  color: var(--text-muted);
+}
+
+/* Welcome card: shown once to someone who joined from an invite. */
+.welcome-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+}
+
+.welcome-steps li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+}
+
+.welcome-steps li + li {
+  border-top: 1px solid var(--separator);
+}
+
+.welcome-step-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-md);
+  background: var(--bg);
+  color: var(--text-muted);
+}
+
+.welcome-step-text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  font: var(--type-callout);
+}
+
+.welcome-step-text span {
+  font: var(--type-footnote);
+  color: var(--text-muted);
+}
+
+@media (max-width: 560px) {
+  .welcome-steps li {
+    flex-wrap: wrap;
+  }
+  .welcome-steps .btn {
+    margin-left: calc(36px + var(--space-3));
+  }
+}

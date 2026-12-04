@@ -118,7 +118,13 @@ export function PeoplePage() {
             </ul>
           </Card>
           {selected ? (
-            <PersonDetail key={selected} contactId={selected} onBack={() => updateParams({ selected: null })} />
+            <PersonDetail
+              key={selected}
+              contactId={selected}
+              onBack={() => updateParams({ selected: null, welcome: null })}
+              welcome={params.get('welcome') === 'invite'}
+              onDismissWelcome={() => updateParams({ welcome: null })}
+            />
           ) : (
             <Card className="people-page-placeholder">
               <EmptyState icon={<PeopleIcon />} title="Pick someone" description="See your balance and everything you share with them." />

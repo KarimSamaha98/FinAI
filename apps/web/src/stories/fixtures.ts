@@ -1,5 +1,5 @@
 /** Deterministic sample data for stories (shapes from shared-types). */
-import type { Account, AccountSummary, Category, CategoryIconKey, Contact, DisplayRow, InboxItem, PeopleSummary, PersonDetail, PersonShareItem, PersonSummary, SettleUpCandidate, SplitGroup } from 'shared-types'
+import type { Account, AccountSummary, Category, CategoryIconKey, Contact, ContactInvite, DisplayRow, InboxItem, InvitePreview, PeopleSummary, PersonDetail, PersonShareItem, PersonSummary, SettleUpCandidate, SplitGroup } from 'shared-types'
 
 const NOW = '2026-11-28T12:00:00.000Z'
 const USER = '00000000-0000-4000-8000-000000000001'
@@ -93,7 +93,7 @@ export const rows: DisplayRow[] = [
 // ── People ────────────────────────────────────────────────────────────────
 
 function contact(n: number, displayName: string): Contact {
-  return { id: id(500 + n), displayName, link: null, createdAt: NOW }
+  return { id: id(500 + n), displayName, link: null, invite: null, createdAt: NOW }
 }
 
 export const contacts: Contact[] = [contact(1, 'Sam Lee'), contact(2, 'Priya Patel'), contact(3, 'Alex Martin')]
@@ -146,8 +146,27 @@ export const pendingSamDetail: PersonDetail = { ...samDetail, summary: { ...samS
 /** The Inbox: a request to answer, and an answer to one of the user's. */
 export const inboxItems: InboxItem[] = [
   { kind: 'connection_request', requestId: id(801), from: { username: 'morgan', displayName: 'Morgan Lee' }, createdAt: '2026-11-27T10:00:00.000Z' },
-  { kind: 'connection_answer', requestId: id(802), to: { username: 'samlee', displayName: 'Sam Lee' }, accepted: true, answeredAt: '2026-11-26T09:00:00.000Z' },
+  { kind: 'connection_answer', requestId: id(802), to: { username: 'samlee', displayName: 'Sam Lee' }, accepted: true, viaInvite: false, answeredAt: '2026-11-26T09:00:00.000Z' },
+  { kind: 'connection_answer', requestId: id(803), to: { username: 'priya.p', displayName: 'Priya Patel' }, accepted: true, viaInvite: true, answeredAt: '2026-11-25T18:00:00.000Z' },
 ]
+
+/** Sam isn't on Frugal yet: the user's open invite link for them. */
+export const samInvite: ContactInvite = { token: 'q3V9xTn2bLpA7cKe1RfGh8sWmZ0yD4uJ', createdAt: NOW }
+export const invitedSam: Contact = { ...sam, invite: samInvite }
+
+/** What Sam sees opening the link: the user (Demo User) split three costs with them. */
+export const samInvitePreview: InvitePreview = {
+  status: 'open',
+  inviterName: 'Demo User',
+  inviterUsername: 'demo',
+  contactName: 'Sam Lee',
+  items: [
+    { date: '2026-11-25', description: 'Costco run', currencyCode: 'USD', total: 64, yourPart: 32 },
+    { date: '2026-11-22', description: 'Dinner at Lucia', currencyCode: 'USD', total: 90, yourPart: 30 },
+    { date: '2026-11-18', description: 'Concert tickets', currencyCode: 'USD', total: 90, yourPart: 45 },
+  ],
+  yourShare: [{ currencyCode: 'USD', amount: 107 }],
+}
 
 export const peopleSummary: PeopleSummary = { homeCurrencyCode: 'USD', people: [samSummary, priyaSummary] }
 

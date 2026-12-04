@@ -1,4 +1,4 @@
-import type { AcceptConnectionInput, Contact, FrugalUserMatch, InboxItem, PeopleSummary, PersonDetail, SaveSplitInput, SettleUpCandidate, SettleUpInput, SplitGroup } from 'shared-types'
+import type { AcceptConnectionInput, AcceptInviteInput, AcceptInviteResult, Contact, ContactInvite, FrugalUserMatch, InboxItem, PeopleSummary, PersonDetail, SaveSplitInput, SettleUpCandidate, SettleUpInput, SplitGroup } from 'shared-types'
 import { apiClient } from '../lib/apiClient'
 import { invalidateApi } from '../lib/queryClient'
 import { useApiQuery } from './useApiQuery'
@@ -86,6 +86,12 @@ export const peopleApi = {
   declineRequest: (requestId: string) => mutate(apiClient.post<void>(`/connections/requests/${requestId}/decline`, {})),
   /** Clears an answer to one of your requests from the inbox. */
   dismissAnswer: (requestId: string) => mutate(apiClient.post<void>(`/connections/requests/${requestId}/dismiss`, {})),
+  /** The person's invite link to Frugal (made the first time; the same link after that). */
+  invite: (contactId: string) => mutate(apiClient.post<ContactInvite>(`/contacts/${contactId}/invite`)),
+  /** A new invite link for the person; the old one stops working. */
+  renewInvite: (contactId: string) => mutate(apiClient.post<ContactInvite>(`/contacts/${contactId}/invite/renew`)),
+  /** Redeems an invite as the signed-in user: connects them with whoever sent it. */
+  acceptInvite: (token: string, input: AcceptInviteInput = {}) => mutate(apiClient.post<AcceptInviteResult>(`/invites/${token}/accept`, input)),
   settleUp: (contactId: string, input: SettleUpInput) => mutate(apiClient.post<void>(`/people/${contactId}/settle-up`, input)),
   /** Replaces who a transaction is shared with (no shares: not shared). Money in shared wholly with one person: they paid you back. */
   saveSplit: (transactionId: string, input: SaveSplitInput) => mutate(apiClient.put<SplitGroup>(`/shares/${transactionId}`, input)),

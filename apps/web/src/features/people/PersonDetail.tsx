@@ -22,12 +22,16 @@ import { SettleUpWizard } from './SettleUpWizard'
 import { RenameSheet } from './RenameSheet'
 import { LinkPersonSheet } from './AddPersonSheet'
 import { LinkedShareModal, LinkedShareRow } from './LinkedShareRow'
+import { WelcomeCard } from '../invite/WelcomeCard'
 import { balancesDetail, linkStatusText, personStatus } from './peopleText'
 
 interface PersonDetailProps {
   contactId: string
   /** Back to the list of people (phone widths, where the list and the person don't fit side by side). */
   onBack: () => void
+  /** Just joined from this person's invite: show the welcome card. */
+  welcome?: boolean
+  onDismissWelcome?: () => void
 }
 
 /**
@@ -37,7 +41,7 @@ interface PersonDetailProps {
  * opens the transaction as a group (who paid, how it's split). The People
  * page's right-hand panel.
  */
-export function PersonDetail({ contactId, onBack }: PersonDetailProps) {
+export function PersonDetail({ contactId, onBack, welcome = false, onDismissWelcome }: PersonDetailProps) {
   const { person, loading, error } = usePerson(contactId)
   const { accounts } = useAccounts()
   const { categories } = useCategories()
@@ -103,6 +107,7 @@ export function PersonDetail({ contactId, onBack }: PersonDetailProps) {
 
       {summary && person && status && (
         <>
+          {welcome && <WelcomeCard inviterName={name} onDismiss={() => onDismissWelcome?.()} />}
           <Card className="person-hero">
             <PersonInitials name={name} size="lg" />
             <div className="person-hero-text">

@@ -9,6 +9,7 @@ import { useInbox } from '../hooks/usePeople'
 import { useProfile } from '../hooks/useProfile'
 import { DrawerProvider } from '../context/DrawerContext'
 import { PrivacyProvider } from '../context/PrivacyContext'
+import { pendingInviteToken } from '../features/invite/pendingInvite'
 
 const NAV_LINKS = [
   { to: '/', label: 'Home', icon: HomeIcon },
@@ -42,6 +43,13 @@ export function AppLayout() {
   const [menuOpen, setMenuOpen] = useState(false)
   const menuButtonRef = useRef<HTMLButtonElement>(null)
   const railRef = useRef<HTMLElement>(null)
+
+  // Signed up from an invite but landed here (e.g. after confirming their
+  // email): back to the invite, which connects them.
+  useEffect(() => {
+    const invite = pendingInviteToken()
+    if (invite) navigate(`/invite/${invite}`, { replace: true })
+  }, [navigate])
 
   // Navigating closes the drawer.
   useEffect(() => {
