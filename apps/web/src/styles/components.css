@@ -5975,3 +5975,55 @@ dialog::backdrop {
     margin-left: calc(36px + var(--space-3));
   }
 }
+
+/* Invite link: the link, Copy link and (where there's a share sheet) Share… */
+.invite-link {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.invite-link-row {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.invite-link-url {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+@media (max-width: 480px) {
+  .invite-link-row {
+    flex-wrap: wrap;
+  }
+  .invite-link-url {
+    flex-basis: 100%;
+  }
+}
+
+/* "Not on Frugal yet": the search's last, quieter option. */
+.frugal-user-option.is-fallback {
+  border-top: 1px solid var(--separator);
+}
+
+.frugal-user-option.is-fallback .frugal-user-name {
+  color: var(--accent-text);
+}
+
+.add-person-fallback {
+  align-self: flex-start;
+}
+
+.add-person-not-on {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.add-person-not-on-title {
+  font: var(--type-headline);
+}
