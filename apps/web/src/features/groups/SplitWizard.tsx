@@ -85,7 +85,8 @@ interface SplitFlowProps {
 function SplitFlow({ main, split, onClose }: SplitFlowProps) {
   const { contacts } = useContacts()
   const currency = main.currencyCode
-  const editing = split.shares.length > 0
+  // Fixed when the wizard opens: saving refetches the split, but the title shouldn't change under the invite step.
+  const [editing] = useState(() => split.shares.length > 0)
   const initial = useMemo(() => initialMode(split), [split])
 
   const [step, setStep] = useState<Step>('with')

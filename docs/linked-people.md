@@ -222,3 +222,90 @@ preview if they were missing from it.
   theirs shows in grey. You can't recategorize their transaction.
 - **Not done:** merging duplicate contacts, groups shared across users,
   showing the other user's avatar.
+
+## 10. Inviting people who aren't on Frugal yet
+
+Splitting a cost with someone who isn't on Frugal is how Frugal users bring
+their friends in. Finding someone on Frugal comes first; **"Not on Frugal
+yet"** is the fallback, the last option of the search.
+
+### The flow
+
+| Who | Where | What happens |
+| --- | --- | --- |
+| Inviter | **People → Add person** | One search field (email or username). The dropdown ends with **Not on Frugal yet: add "…" by name and invite them** (or "They're not on Frugal yet" under the field). Adding by name ends on the person's **invite link**: **Copy link**, and **Share…** where the device has a share sheet. |
+| Inviter | **Split with people** (`ContactPicker`) | Typing lists your People, then **On Frugal** matches (picking one adds them and sends a request), then **Add "…" (not on Frugal yet)**. Saving a split that includes people not on Frugal ends on an **Invite** step: a link for each, with a share message naming the cost and their part. |
+| Inviter | **Person page** (a plain-name person) | An **Invite *name* to Frugal** card: **Get invite link**, then the link with **New link** (the old one stops working). |
+| Invitee | **`/invite/<token>`** (public) | "*Alice* invited you to Frugal", what Alice split with them (up to four costs: date, description, total, their part; then "and N more" and their share), two promises (you'll be connected; your own accounts stay private), then **sign-up** with the name Alice gave them filled in and country/currency guessed from the browser (falling back to the shared costs' currency). **Already on Frugal? Log in** does the same. Signed in already: **Connect with Alice**. |
+| Invitee | after sign-up or log in | The invite is redeemed at once: they land on **Alice's person page** (`/people?selected=…&welcome=invite`), connected, with Alice's costs **In sync**, under a one-time **Welcome to Frugal** card (Add an account, Open Home, See Insights). |
+| Inviter | **Inbox** | "Jamie Chen @jamie **joined Frugal from your invite**". Jamie's person is now **Connected**, and what they split syncs both ways. |
+
+If email confirmation is on, sign-up can't redeem straight away. The token
+is kept in `localStorage` (`frugal.pendingInvite`), the confirmation email
+returns to the invite, and wherever they sign in next (the login page, or
+any app page) sends them back to `/invite/<token>` to finish.
+
+A used link says so ("If that was you, Alice is in your People already"); a
+replaced one asks for the new link.
+
+### Data and security
+
+Migration `supabase/migrations/20261204120000_contact_invites.sql`; drizzle
+`contactInvites` plus `connectionRequests.viaInvite`.
+
+| Column / table | Meaning |
+| --- | --- |
+| `contact_invites` | `user_id` (the inviter), `contact_id`, `token` (32 url-safe characters, made by the API), `accepted_by`/`accepted_at`, `revoked_at`. At most one open invite per person. RLS: owner only. |
+| `connection_requests.via_invite` | The accepted request recorded when someone joins from an invite (the Inbox notice). |
+
+- **The token is the capability.** It's single-use and revocable, and only its owner can read it.
+- **`contact_invite_preview(token)`** (read-only, SECURITY DEFINER, `app_service` only) backs the **unauthenticated** `GET /api/invites/:token`. It never reads `current_app_user_id()`. It returns the inviter's name and username, the name they gave the person, the status, and (while open) at most 20 of the inviter's **split** shares on that person. Never payments, accounts, notes or anyone else on a cost.
+- **`redeem_contact_invite(token, name)`** (SECURITY DEFINER, `app_service` only, called inside `runInTenantContext`) is **the one place where one user's action writes another user's row**. Both consented: the inviter by making the link, the caller by redeeming it. Its writes are exactly these:
+  - link the invited contact to the caller;
+  - create (or reuse) the caller's contact for the inviter, linked back;
+  - mark the invite accepted;
+  - accept the inviter's waiting request (or insert an accepted `via_invite` one) and cancel the caller's.
+
+  It refuses your own invite, a used or revoked one, and an inviter who already has another person linked to you. Redeeming your own used invite again returns the same contact.
+- Linking a plain-name person through the search (or accepting a request onto them) revokes their open invite.
+
+### API
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| `POST` | `/api/contacts/:id/invite` | The open link, made if there isn't one (idempotent). 409 if the person is linked. |
+| `POST` | `/api/contacts/:id/invite/renew` | Revokes the open link and makes a new one. |
+| `GET` | `/api/invites/:token` | **Public.** `InvitePreview`. 404 for an unknown token. |
+| `POST` | `/api/invites/:token/accept` | `{ displayName? }` → `{ contactId }`. 404 / 409 with a sentence (`inviteErrorMessage`). |
+
+Shape changes: `Contact.invite` (the open link, `GET /contacts` only),
+`InboxItem.connection_answer.viaInvite`, `ContactInvite`, `InvitePreview`,
+`AcceptInviteInput`, `AcceptInviteResult`.
+
+### Design decisions
+
+- **Links, not emails.** Frugal doesn't send email yet, and people split
+  costs over chat anyway. The share message names the cost and the person's
+  part, which is what gets the link opened.
+- **Show before asking.** The invite page shows what was shared before
+  asking for an account; the account is what keeps it in sync.
+- **Joining is consent, so there's no second request.** Redeeming connects
+  both sides at once, instead of sending the new user a request to accept.
+- **No expiry.** Links are single-use and replaceable instead; an expiry
+  would mostly break links sitting in chats.
+- **The welcome card points at the rest of Frugal** (accounts, Home,
+  Insights) from the page where the new user already has something to look
+  at.
+
+### Risks and follow-ups
+
+- **Anyone holding an open link sees those splits** (descriptions, dates,
+  amounts). That's what makes the page work, but a link pasted in a group
+  chat can be opened by anyone in it, and the first person to join takes
+  it. "New link" is the fix. There's no rate limiting on the public preview
+  (32-character tokens make guessing impractical).
+- **Main-database previews**: auth is shared with the main database, so on
+  a branch preview the invitee's account must exist in the preview DB too
+  (the same caveat as `seed:demo:friends`).
+- **Not done:** sending the invite by email or SMS from Frugal; inviting
+  from the person list in bulk; showing pending invites in a list.

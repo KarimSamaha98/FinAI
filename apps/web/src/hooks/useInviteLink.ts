@@ -8,7 +8,16 @@ import { apiErrorMessage } from './usePeople'
 export function useInviteLink(contactId: string) {
   const key = [API_KEY, `/contacts/${contactId}/invite`]
   const client = useQueryClient()
-  const query = useQuery({ queryKey: key, queryFn: () => apiClient.post<ContactInvite>(`/contacts/${contactId}/invite`), staleTime: Infinity })
+  const query = useQuery({
+    queryKey: key,
+    queryFn: async () => {
+      const invite = await apiClient.post<ContactInvite>(`/contacts/${contactId}/invite`)
+      // The People list carries each person's open link (the person page's invite card reads it).
+      void client.invalidateQueries({ queryKey: [API_KEY, '/contacts'] })
+      return invite
+    },
+    staleTime: Infinity,
+  })
   async function renew() {
     const invite = await apiClient.post<ContactInvite>(`/contacts/${contactId}/invite/renew`)
     client.setQueryData(key, invite)
