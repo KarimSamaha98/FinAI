@@ -1,5 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import type { PersonSummary } from 'shared-types'
+import { CategorySelect } from '../../components/CategorySelect'
+import { useCategories } from '../../hooks/useCategories'
 import { WizardModal, type WizardStepDef } from '../../components/WizardModal'
 import { WizardStep } from '../../components/WizardFooter'
 import { ChoiceCard } from '../../components/ChoiceCard'
@@ -179,9 +181,10 @@ function NewStep({
   onSave,
 }: DetailStepProps & {
   summary: PersonSummary
-  onSave: (input: { accountId: string; amount: number; date: string; description: string }) => void
+  onSave: (input: { accountId: string; amount: number; date: string; description: string; categoryId: string | null }) => void
 }) {
   const { accounts } = useAccounts()
+  const { categories } = useCategories()
   const open = accounts.filter((a) => !a.isArchived)
   const name = summary.contact.displayName
   const theyOwe = summary.net > 0
@@ -189,6 +192,7 @@ function NewStep({
   const [amount, setAmount] = useState<string | null>(null)
   const [date, setDate] = useState(todayISO())
   const [description, setDescription] = useState(theyOwe ? `From ${name}` : `To ${name}`)
+  const [categoryId, setCategoryId] = useState<string | null>(null)
 
   const account = open.find((a) => a.id === accountId) ?? null
   /** Starts from what's owed in the account's currency. */
@@ -204,7 +208,7 @@ function NewStep({
 
   return (
     <WizardStep
-      onSubmit={() => valid && onSave({ accountId: account.id, amount: value, date, description: description.trim() })}
+      onSubmit={() => valid && onSave({ accountId: account.id, amount: value, date, description: description.trim(), categoryId })}
       footer={{ back, primary: { label: 'Save', disabled: !valid, loading: saving } }}
     >
       <section className="wizard-question">
@@ -227,6 +231,10 @@ function NewStep({
           <label>
             Description
             <input type="text" maxLength={200} value={description} onChange={(e) => setDescription(e.target.value)} />
+          </label>
+          <label>
+            Category
+            <CategorySelect categories={categories} value={categoryId} onChange={setCategoryId} aria-label="Category" />
           </label>
         </div>
         {account && value > 0 && (

@@ -1,4 +1,4 @@
-import { BadRequestException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common'
+import { BadRequestException, ConflictException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common'
 import { randomUUID } from 'node:crypto'
 import { eq } from 'drizzle-orm'
 import type { Profile, UpdateProfileInput } from 'shared-types'
@@ -37,6 +37,7 @@ export class UsersService {
     return {
       id: row.id,
       displayName: row.displayName,
+      username: row.username,
       homeCurrencyCode: row.homeCurrencyCode,
       countryCode: row.countryCode,
       avatarUrl: row.avatarPath ? await this.storage.avatarUrl(row.avatarPath) : null,
@@ -58,7 +59,15 @@ export class UsersService {
   async updateProfile(userId: string, input: UpdateProfileInput): Promise<Profile> {
     const { row, homeCurrencyChanged } = await runInTenantContext(this.db, userId, async (tx) => {
       const [before] = await tx.select().from(profiles).where(eq(profiles.id, userId))
-      const [updated] = await tx.update(profiles).set(input).where(eq(profiles.id, userId)).returning()
+      const [updated] = await tx
+        .update(profiles)
+        .set(input)
+        .where(eq(profiles.id, userId))
+        .returning()
+        .catch((error: unknown) => {
+          if ((error as { code?: string; constraint_name?: string }).code === '23505') throw new ConflictException('That username is taken')
+          throw error
+        })
       return {
         row: updated,
         homeCurrencyChanged: !!before && !!updated && before.homeCurrencyCode !== updated.homeCurrencyCode,

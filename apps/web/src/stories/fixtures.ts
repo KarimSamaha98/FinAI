@@ -1,5 +1,5 @@
 /** Deterministic sample data for stories (shapes from shared-types). */
-import type { Account, AccountSummary, Category, CategoryIconKey, Contact, DisplayRow, PeopleSummary, PersonDetail, PersonShareItem, PersonSummary, SettleUpCandidate, SplitGroup } from 'shared-types'
+import type { Account, AccountSummary, Category, CategoryIconKey, Contact, DisplayRow, InboxItem, PeopleSummary, PersonDetail, PersonShareItem, PersonSummary, SettleUpCandidate, SplitGroup } from 'shared-types'
 
 const NOW = '2026-11-28T12:00:00.000Z'
 const USER = '00000000-0000-4000-8000-000000000001'
@@ -93,7 +93,7 @@ export const rows: DisplayRow[] = [
 // ── People ────────────────────────────────────────────────────────────────
 
 function contact(n: number, displayName: string): Contact {
-  return { id: id(500 + n), displayName, createdAt: NOW }
+  return { id: id(500 + n), displayName, link: null, createdAt: NOW }
 }
 
 export const contacts: Contact[] = [contact(1, 'Sam Lee'), contact(2, 'Priya Patel'), contact(3, 'Alex Martin')]
@@ -110,7 +110,7 @@ export const tickets = row(13, '2026-11-18', 'Concert tickets', -90, null, 1, { 
 export const groceries = row(14, '2026-11-25', 'Costco run', -64, 0, 0, { people: split(sam) })
 
 function shareItem(n: number, r: DisplayRow, amount: number): PersonShareItem {
-  return { shareId: id(600 + n), transactionId: r.sourceTransactionIds[0], date: r.date, description: r.description, currencyCode: 'USD', amount }
+  return { shareId: id(600 + n), transactionId: r.sourceTransactionIds[0], date: r.date, description: r.description, currencyCode: 'USD', amount, kind: amount < 0 ? 'payment' : 'split' }
 }
 
 /** Sam: 32 (Costco) + 30 (dinner) + 45 (tickets) − 75 (e-transfer) = 32. */
@@ -120,8 +120,34 @@ export const priyaSummary: PersonSummary = { contact: priya, homeCurrencyCode: '
 export const samDetail: PersonDetail = {
   summary: samSummary,
   shares: [shareItem(1, groceries, 32), shareItem(4, samPayment, -75), shareItem(2, dinner, 30), shareItem(3, tickets, 45)],
+  linkedShares: [],
   transactions: [samPayment, groceries, dinner, tickets],
 }
+
+/**
+ * Sam as a connected Frugal user: on top of the user's own shares, Sam split
+ * a $60 cab with the user (−$30: the user owes Sam for it), in sync. The
+ * user's record of Sam's $75 e-transfer is a payment: only in the user's
+ * books. 32 − 30 = 2.
+ */
+export const linkedSam: Contact = { ...sam, link: { status: 'connected', username: 'samlee', frugalName: 'Sam Lee' } }
+export const linkedSamDetail: PersonDetail = {
+  ...samDetail,
+  summary: { ...samSummary, contact: linkedSam, net: 2, balances: [{ currencyCode: 'USD', amount: 2 }] },
+  linkedShares: [
+    { shareId: id(701), date: '2026-11-26', description: 'Uber to the airport', currencyCode: 'USD', transactionAmount: -60, amount: -30, categoryName: 'Transport', categoryIcon: 'car', payerPart: 30, othersPart: 0 },
+  ],
+}
+
+/** Sam with the user's request still waiting: usable, nothing in sync yet. */
+export const pendingSam: Contact = { ...sam, link: { status: 'pending', username: 'samlee', frugalName: 'Sam Lee' } }
+export const pendingSamDetail: PersonDetail = { ...samDetail, summary: { ...samSummary, contact: pendingSam } }
+
+/** The Inbox: a request to answer, and an answer to one of the user's. */
+export const inboxItems: InboxItem[] = [
+  { kind: 'connection_request', requestId: id(801), from: { username: 'morgan', displayName: 'Morgan Lee' }, createdAt: '2026-11-27T10:00:00.000Z' },
+  { kind: 'connection_answer', requestId: id(802), to: { username: 'samlee', displayName: 'Sam Lee' }, accepted: true, answeredAt: '2026-11-26T09:00:00.000Z' },
+]
 
 export const peopleSummary: PeopleSummary = { homeCurrencyCode: 'USD', people: [samSummary, priyaSummary] }
 
@@ -129,8 +155,8 @@ export const dinnerSplit: SplitGroup = {
   transaction: { id: id(311), date: dinner.date, description: dinner.description, amount: -90, currencyCode: 'USD', accountId: accounts[1].id, categoryId: categories[1].id },
   myShare: -30,
   shares: [
-    { shareId: id(602), contactId: sam.id, contactName: sam.displayName, amount: 30 },
-    { shareId: id(604), contactId: priya.id, contactName: priya.displayName, amount: 30 },
+    { shareId: id(602), contactId: sam.id, contactName: sam.displayName, amount: 30, kind: 'split' },
+    { shareId: id(604), contactId: priya.id, contactName: priya.displayName, amount: 30, kind: 'split' },
   ],
 }
 
@@ -138,7 +164,7 @@ export const dinnerSplit: SplitGroup = {
 export const samPaymentSplit: SplitGroup = {
   transaction: { id: id(312), date: samPayment.date, description: samPayment.description, amount: 75, currencyCode: 'USD', accountId: accounts[0].id, categoryId: null },
   myShare: 0,
-  shares: [{ shareId: id(605), contactId: sam.id, contactName: sam.displayName, amount: -75 }],
+  shares: [{ shareId: id(605), contactId: sam.id, contactName: sam.displayName, amount: -75, kind: 'payment' }],
 }
 
 export const paymentCandidates: SettleUpCandidate[] = [

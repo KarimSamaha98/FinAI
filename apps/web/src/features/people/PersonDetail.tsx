@@ -1,5 +1,7 @@
 import { Fragment, useState } from 'react'
-import { ChevronLeftIcon, InfoIcon, PencilIcon, PeopleIcon, TrashIcon } from '../../components/icons'
+import type { LinkedShareItem } from 'shared-types'
+import { ChevronLeftIcon, InfoIcon, LinkIcon, PencilIcon, PeopleIcon, TrashIcon } from '../../components/icons'
+import { Badge } from '../../components/Badge'
 import { Card } from '../../components/Card'
 import { Alert } from '../../components/Alert'
 import { Button } from '../../components/Button'
@@ -18,7 +20,9 @@ import { SharedModal } from '../groups/SharedModal'
 import { PersonInitials } from './PersonInitials'
 import { SettleUpWizard } from './SettleUpWizard'
 import { RenameSheet } from './RenameSheet'
-import { balancesDetail, personStatus } from './peopleText'
+import { LinkPersonSheet } from './AddPersonSheet'
+import { LinkedShareModal, LinkedShareRow } from './LinkedShareRow'
+import { balancesDetail, linkStatusText, personStatus } from './peopleText'
 
 interface PersonDetailProps {
   contactId: string
@@ -42,13 +46,30 @@ export function PersonDetail({ contactId, onBack }: PersonDetailProps) {
   const [settling, setSettling] = useState(false)
   // A transaction with them, open as a group (who paid, how it's split).
   const [viewingShared, setViewingShared] = useState<string | null>(null)
+  // A cost they split with you, open read-only (who paid, how it's split).
+  const [viewingTheirs, setViewingTheirs] = useState<LinkedShareItem | null>(null)
   const [editMenu, setEditMenu] = useState<HTMLElement | null>(null)
   const [renaming, setRenaming] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [linking, setLinking] = useState(false)
+  const [unlinking, setUnlinking] = useState(false)
 
   const summary = person?.summary
   const name = summary?.contact.displayName ?? ''
   const rows = person?.transactions ?? []
+  const link = summary?.contact.link ?? null
+  const linkedShares = person?.linkedShares ?? []
+  const linkText = link ? linkStatusText(link, name) : null
+  // Which of the user's own transactions with them sync (splits, once connected).
+  const kindByTransaction = new Map((person?.shares ?? []).map((s) => [s.transactionId, s.kind]))
+  // Only splits sync, and only while connected; a reimbursement is in your own books.
+  const inSync = (transactionId: string) => link?.status === 'connected' && kindByTransaction.get(transactionId) === 'split'
+  // One list, newest first, under day headers: your transactions with them and (connected) the costs they split with you.
+  type Entry = { date: string; key: string } & ({ own: (typeof rows)[number] } | { theirs: (typeof linkedShares)[number] })
+  const entries: Entry[] = [
+    ...rows.map((row) => ({ date: row.date, key: row.sourceTransactionIds[0], own: row })),
+    ...linkedShares.map((item) => ({ date: item.date, key: `theirs-${item.shareId}`, theirs: item })),
+  ].sort((a, b) => b.date.localeCompare(a.date))
 
   const back = (
     <button type="button" className="text-button person-detail-back" onClick={onBack}>
@@ -85,7 +106,15 @@ export function PersonDetail({ contactId, onBack }: PersonDetailProps) {
           <Card className="person-hero">
             <PersonInitials name={name} size="lg" />
             <div className="person-hero-text">
-              <h2 className="person-hero-name">{name}</h2>
+              <h2 className="person-hero-name">
+                {name}
+                {link && linkText && (
+                  <Badge variant={link.status === 'connected' ? 'accent' : 'neutral'} className="person-link-badge" title={`@${link.username} on Frugal`}>
+                    <LinkIcon /> {linkText.badge}
+                  </Badge>
+                )}
+              </h2>
+              {link && <span className="person-hero-handle">@{link.username}</span>}
               <span className={`person-status is-${status.tone}`}>{status.label}</span>
               {summary.net !== 0 && <PrivateAmount className="mono person-hero-amount" amount={Math.abs(summary.net)} currencyCode={summary.homeCurrencyCode} />}
               {detail && <span className="person-hero-detail">{detail}</span>}
@@ -102,20 +131,40 @@ export function PersonDetail({ contactId, onBack }: PersonDetailProps) {
             </div>
           </Card>
 
-          {rows.length === 0 ? (
+          {linkText && <p className="person-link-note">{linkText.note}</p>}
+
+          {entries.length === 0 ? (
             <Card>
               <EmptyState
                 icon={<PeopleIcon />}
                 title={`Nothing with ${name} yet`}
-                description="Open a transaction in Transactions and choose “Split with people” to share it with them."
+                description={
+                  link
+                    ? `Open a transaction in Transactions and choose “Split with people” to share it with them. What ${name} splits with you shows up here too once you’re connected.`
+                    : 'Open a transaction in Transactions and choose “Split with people” to share it with them.'
+                }
               />
             </Card>
           ) : (
             <ul className="txn-list" aria-label={`Transactions with ${name}`}>
-              {rows.map((row, index) => (
-                <Fragment key={row.sourceTransactionIds[0]}>
-                  {(index === 0 || rows[index - 1].date !== row.date) && <TransactionDayHeader date={row.date} />}
-                  <TransactionRow row={row} categories={categories} accounts={accounts} showAccount={accounts.length > 1} showDate={false} onClick={() => setViewingShared(row.sourceTransactionIds[0])} />
+              {entries.map((entry, index) => (
+                <Fragment key={entry.key}>
+                  {(index === 0 || entries[index - 1].date !== entry.date) && <TransactionDayHeader date={entry.date} />}
+                  {'own' in entry ? (
+                    <TransactionRow
+                      row={entry.own}
+                      categories={categories}
+                      accounts={accounts}
+                      showAccount={false}
+                      showDate={false}
+                      note={inSync(entry.key) ? { label: 'In sync', tone: 'sync' } : undefined}
+                      hideKind
+                      neutralAmount
+                      onClick={() => setViewingShared(entry.key)}
+                    />
+                  ) : (
+                    <LinkedShareRow item={entry.theirs} name={name} categories={categories} onClick={() => setViewingTheirs(entry.theirs)} />
+                  )}
                 </Fragment>
               ))}
             </ul>
@@ -130,6 +179,9 @@ export function PersonDetail({ contactId, onBack }: PersonDetailProps) {
         aria-label={`Edit ${name}`}
         items={[
           { label: 'Rename', icon: <PencilIcon />, onSelect: () => setRenaming(true) },
+          link
+            ? { label: link.status === 'pending' ? 'Cancel request' : 'Unlink from Frugal', icon: <LinkIcon />, onSelect: () => setUnlinking(true) }
+            : { label: 'Connect on Frugal', icon: <LinkIcon />, onSelect: () => setLinking(true) },
           { label: 'Delete', icon: <TrashIcon />, danger: true, onSelect: () => setDeleting(true) },
         ]}
       />
@@ -149,8 +201,23 @@ export function PersonDetail({ contactId, onBack }: PersonDetailProps) {
             : `${name} will be removed from your people.`}
         </p>
       </ConfirmDialog>
+      <ConfirmDialog
+        open={unlinking}
+        onClose={() => setUnlinking(false)}
+        title={link?.status === 'pending' ? `Cancel your request to ${name}?` : `Unlink ${name}?`}
+        confirmLabel={link?.status === 'pending' ? 'Cancel request' : 'Unlink'}
+        onConfirm={async () => {
+          await peopleApi.unlinkContact(contactId)
+        }}
+      >
+        <p>
+          {name} stays in your People as a plain name, with everything you recorded. You’ll stop seeing the costs they split with you, and they’ll stop seeing yours.
+        </p>
+      </ConfirmDialog>
+      {linking && <LinkPersonSheet contactId={contactId} name={name} onClose={() => setLinking(false)} />}
       {renaming && <RenameSheet contactId={contactId} name={name} onClose={() => setRenaming(false)} />}
       {settling && summary && <SettleUpWizard summary={summary} onClose={() => setSettling(false)} />}
+      {viewingTheirs && <LinkedShareModal item={viewingTheirs} name={name} onClose={() => setViewingTheirs(null)} />}
       {viewingShared && (
         <SharedModal transactionId={viewingShared} accounts={accounts} onClose={() => setViewingShared(null)} />
       )}

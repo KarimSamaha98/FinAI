@@ -4,7 +4,8 @@ import { supabase } from '../lib/supabaseClient'
 import { IconButton } from '../components/IconButton'
 import { BrandLockup } from '../components/BrandMark'
 import { Avatar } from '../components/Avatar'
-import { CloseIcon, HomeIcon, InsightsIcon, LogoutIcon, MenuIcon, PeopleIcon, SettingsIcon, TransactionIcon } from '../components/icons'
+import { CloseIcon, HomeIcon, InboxIcon, InsightsIcon, LogoutIcon, MenuIcon, PeopleIcon, SettingsIcon, TransactionIcon } from '../components/icons'
+import { useInbox } from '../hooks/usePeople'
 import { useProfile } from '../hooks/useProfile'
 import { DrawerProvider } from '../context/DrawerContext'
 import { PrivacyProvider } from '../context/PrivacyContext'
@@ -14,6 +15,7 @@ const NAV_LINKS = [
   { to: '/accounts', label: 'Transactions', icon: TransactionIcon },
   { to: '/insights', label: 'Insights', icon: InsightsIcon },
   { to: '/people', label: 'People', icon: PeopleIcon },
+  { to: '/inbox', label: 'Inbox', icon: InboxIcon },
   { to: '/settings', label: 'Settings', icon: SettingsIcon },
 ]
 
@@ -35,6 +37,8 @@ export function AppLayout() {
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const { profile } = useProfile()
+  // Waiting in the Inbox: shown as a count on its rail link.
+  const { items: inboxItems } = useInbox()
   const [menuOpen, setMenuOpen] = useState(false)
   const menuButtonRef = useRef<HTMLButtonElement>(null)
   const railRef = useRef<HTMLElement>(null)
@@ -89,18 +93,26 @@ export function AppLayout() {
           <IconButton className="app-menu-close" variant="plain" label="Close menu" icon={<CloseIcon />} onClick={closeMenu} />
         </div>
         <nav className="app-rail-nav" aria-label="Primary">
-          {NAV_LINKS.map(({ to, label, icon: Icon }) => (
-            <NavLink
-              key={to}
-              to={to}
-              end={to === '/'}
-              aria-label={label}
-              className={({ isActive }) => `app-rail-link${isActive ? ' active' : ''}`}
-            >
-              <Icon />
-              <span className="app-rail-label">{label}</span>
-            </NavLink>
-          ))}
+          {NAV_LINKS.map(({ to, label, icon: Icon }) => {
+            const count = to === '/inbox' ? inboxItems.length : 0
+            return (
+              <NavLink
+                key={to}
+                to={to}
+                end={to === '/'}
+                aria-label={count ? `${label}, ${count} waiting` : label}
+                className={({ isActive }) => `app-rail-link${isActive ? ' active' : ''}`}
+              >
+                <Icon />
+                <span className="app-rail-label">{label}</span>
+                {count > 0 && (
+                  <span className="app-rail-count" aria-hidden="true">
+                    {count}
+                  </span>
+                )}
+              </NavLink>
+            )
+          })}
         </nav>
         <div className="app-rail-user">
           <Avatar url={profile?.avatarUrl ?? null} name={profile?.displayName ?? null} size={30} />

@@ -5559,3 +5559,236 @@ dialog::backdrop {
     transition: none;
   }
 }
+
+/* ── Connected people (another Frugal user as a person) ──────────────────── */
+
+.people-list-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.people-list-linked {
+  display: inline-flex;
+  flex: none;
+  color: var(--accent-text);
+}
+
+.people-list-linked.is-off {
+  color: var(--text-muted);
+}
+
+.people-list-linked svg {
+  width: 0.85rem;
+  height: 0.85rem;
+}
+
+.person-hero-name {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.person-hero-handle {
+  font: var(--type-footnote);
+  color: var(--text-muted);
+}
+
+.person-link-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.person-link-badge svg {
+  width: 0.8rem;
+  height: 0.8rem;
+}
+
+.person-link-note {
+  margin: calc(-1 * var(--space-2)) var(--space-1) 0;
+  font: var(--type-footnote);
+  color: var(--text-muted);
+}
+
+/* "In sync" / "Only in your books" at the end of a transaction's meta line. */
+.txn-meta-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  font-weight: 500;
+}
+
+.txn-meta-note svg {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+
+.txn-meta-note.is-sync {
+  color: var(--accent-text);
+}
+
+.txn-meta-note.is-local {
+  color: var(--text-muted);
+}
+
+.add-person-hint {
+  margin: 0;
+  font: var(--type-footnote);
+  color: var(--text-muted);
+}
+
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  min-width: 0;
+}
+
+.form-field-label {
+  font: var(--type-subhead);
+  font-weight: 500;
+  color: var(--text);
+}
+
+/* Search for a Frugal user: the match list and the picked person. */
+.frugal-user-option {
+  gap: var(--space-3);
+}
+
+.frugal-user-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  text-align: left;
+}
+
+.frugal-user-name {
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.frugal-user-handle {
+  font: var(--type-footnote);
+  color: var(--text-muted);
+}
+
+.frugal-user-empty {
+  padding: var(--space-3);
+  font: var(--type-footnote);
+  color: var(--text-muted);
+}
+
+.frugal-user-picked {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--separator-opaque);
+  border-radius: var(--radius-md);
+}
+
+.frugal-user-picked .frugal-user-text {
+  flex: 1 1 auto;
+}
+
+/* A connected person's split in the list of transactions with them: their initials in the tile. */
+.txn-category--person {
+  background: none;
+}
+
+.txn-category--person .person-initials {
+  width: 36px;
+  height: 36px;
+}
+
+/* ── Inbox ─────────────────────────────────────────────────────────────── */
+
+.app-rail-count {
+  margin-left: auto;
+  min-width: 1.25rem;
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-contrast);
+  font: var(--type-caption-1);
+  font-weight: 600;
+  line-height: 1.25rem;
+  text-align: center;
+}
+
+.inbox-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.inbox-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+}
+
+.inbox-item + .inbox-item {
+  border-top: 1px solid var(--separator);
+}
+
+.inbox-item-text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.inbox-item-handle {
+  color: var(--text-muted);
+}
+
+.inbox-item-meta {
+  font: var(--type-footnote);
+  color: var(--text-muted);
+}
+
+.inbox-item-actions {
+  display: flex;
+  flex: none;
+  gap: var(--space-2);
+}
+
+@media (max-width: 767px) {
+  .inbox-item {
+    flex-wrap: wrap;
+  }
+
+  .inbox-item-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}
+
+/* Settings: the username field, with a leading @. */
+.username-field {
+  position: relative;
+  display: block;
+}
+
+.username-field-at {
+  position: absolute;
+  top: 50%;
+  left: 0.75rem;
+  transform: translateY(-50%);
+  color: var(--text-muted);
+  font-weight: 400;
+  pointer-events: none;
+}
+
+.username-field input {
+  width: 100%;
+  padding-left: 1.6rem;
+}

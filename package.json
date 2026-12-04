@@ -15,6 +15,7 @@
     "test": "pnpm -r run test",
     "seed:demo": "pnpm --filter api run seed:demo",
     "seed:demo:reset": "pnpm --filter api run seed:demo:reset",
+    "seed:demo:friends": "pnpm --filter api run seed:demo:friends",
     "generate:csv": "pnpm --filter api run generate:csv --",
     "sync:currencies": "pnpm --filter api run sync:currencies",
     "reset:demo": "pnpm exec supabase db reset && pnpm seed:demo:reset",

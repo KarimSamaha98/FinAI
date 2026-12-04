@@ -18,6 +18,11 @@ interface ModalProps {
  */
 export function Modal({ open, onClose, title, description, size = 'md', children }: ModalProps) {
   const ref = useRef<HTMLDialogElement>(null)
+  // Set while the app closes the dialog (open went false): the browser's
+  // close event then isn't the user closing it, so onClose must not run.
+  // Without this, hiding a sheet to show a confirmation over it (open={!confirming})
+  // reported a close, and the parent unmounted both.
+  const closingFromProp = useRef(false)
 
   useEffect(() => {
     const dialog = ref.current
@@ -30,11 +35,25 @@ export function Modal({ open, onClose, title, description, size = 'md', children
       field?.focus()
       if (field instanceof HTMLInputElement) field.select()
     }
-    if (!open && dialog.open) dialog.close()
+    if (!open && dialog.open) {
+      closingFromProp.current = true
+      dialog.close()
+    }
   }, [open])
 
   return (
-    <dialog ref={ref} onClose={onClose} onCancel={onClose} className={`sheet sheet--${size}`}>
+    <dialog
+      ref={ref}
+      onClose={() => {
+        if (closingFromProp.current) {
+          closingFromProp.current = false
+          return
+        }
+        onClose()
+      }}
+      onCancel={onClose}
+      className={`sheet sheet--${size}`}
+    >
       <div className="sheet-body">
         <div className="sheet-header">
           <div className="sheet-heading">

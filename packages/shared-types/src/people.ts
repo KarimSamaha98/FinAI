@@ -24,9 +24,33 @@ export type SplitMode = z.infer<typeof SplitModeSchema>;
 
 // ── Contacts ───────────────────────────────────────────────────────────────
 
+/**
+ * A person can be another Frugal user (a linked contact). Linking sends them
+ * a connection request; once they accept (linking one of their people back
+ * to you) you're connected, and each sees the other's splits with them.
+ * Payments stay in each user's own books. See docs/linked-people.md.
+ *
+ * - connected: both sides link each other; splits sync.
+ * - pending: your request is waiting for them.
+ * - declined: they declined your request.
+ * - disconnected: they unlinked you, or the request was withdrawn.
+ */
+export const ContactLinkStatusSchema = z.enum(["connected", "pending", "declined", "disconnected"]);
+export type ContactLinkStatus = z.infer<typeof ContactLinkStatusSchema>;
+
+export const ContactLinkSchema = z.object({
+  status: ContactLinkStatusSchema,
+  username: z.string(),
+  /** Their name on Frugal (their profile's display name, or username). */
+  frugalName: z.string(),
+});
+export type ContactLink = z.infer<typeof ContactLinkSchema>;
+
 export const ContactSchema = z.object({
   id: z.string().uuid(),
   displayName: z.string(),
+  /** null: just a name. */
+  link: ContactLinkSchema.nullable(),
   createdAt: z.string().datetime(),
 });
 export type Contact = z.infer<typeof ContactSchema>;
@@ -39,7 +63,71 @@ export type CreateContactInput = z.infer<typeof CreateContactInputSchema>;
 export const UpdateContactInputSchema = CreateContactInputSchema;
 export type UpdateContactInput = z.infer<typeof UpdateContactInputSchema>;
 
+/**
+ * Add a Frugal user as a person (POST /contacts/link), or link an existing
+ * person to one (POST /contacts/:id/link), by their username (picked from
+ * a search, GET /connections/search). Sends them a connection request.
+ * displayName is optional when adding (defaults to their Frugal name).
+ */
+export const LinkContactInputSchema = z.object({
+  username: z.string().trim().toLowerCase().min(1).max(40),
+  displayName: z.string().trim().min(1).max(80).optional(),
+});
+export type LinkContactInput = z.infer<typeof LinkContactInputSchema>;
+
+/** A Frugal user found by search: by exact email, or username prefix. Never their email. */
+export const FrugalUserMatchSchema = z.object({
+  username: z.string(),
+  displayName: z.string(),
+});
+export type FrugalUserMatch = z.infer<typeof FrugalUserMatchSchema>;
+
+// ── Inbox ──────────────────────────────────────────────────────────────────
+
+/**
+ * What's waiting for the user:
+ * - connection_request: someone wants to connect (accept or decline);
+ * - connection_answer: someone answered the user's request (dismiss).
+ */
+export const InboxItemSchema = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("connection_request"),
+    requestId: z.string().uuid(),
+    from: FrugalUserMatchSchema,
+    createdAt: z.string().datetime(),
+  }),
+  z.object({
+    kind: z.literal("connection_answer"),
+    requestId: z.string().uuid(),
+    to: FrugalUserMatchSchema,
+    accepted: z.boolean(),
+    answeredAt: z.string().datetime(),
+  }),
+]);
+export type InboxItem = z.infer<typeof InboxItemSchema>;
+
+/**
+ * Accept a connection request: link one of the user's people to the sender
+ * (contactId: someone already in their list, not linked to anyone), or add
+ * them as a new person (displayName optional, defaults to their Frugal name).
+ */
+export const AcceptConnectionInputSchema = z.object({
+  contactId: z.string().uuid().optional(),
+  displayName: z.string().trim().min(1).max(80).optional(),
+});
+export type AcceptConnectionInput = z.infer<typeof AcceptConnectionInputSchema>;
+
 // ── Shares and payments ────────────────────────────────────────────────────
+
+
+/**
+ * split: their part of money the user paid out — syncs to a connected user.
+ * payment: a reimbursement — they paid the user back (money in), or the user
+ * paid them back (money out, "You paid someone back"); stays in the user's
+ * own books.
+ */
+export const ShareKindSchema = z.enum(["split", "payment"]);
+export type ShareKind = z.infer<typeof ShareKindSchema>;
 
 /** One person's share of a transaction. */
 export const PersonShareSchema = z.object({
@@ -48,6 +136,7 @@ export const PersonShareSchema = z.object({
   contactName: z.string(),
   /** Signed like a balance: + they owe the user, − they paid the user back. */
   amount: z.number(),
+  kind: ShareKindSchema,
 });
 export type PersonShare = z.infer<typeof PersonShareSchema>;
 
@@ -82,6 +171,12 @@ export const SaveSplitInputSchema = z.object({
       }),
     )
     .max(30),
+  /**
+   * Only for money out: "payment" records it as the user paying someone back
+   * (one person, the whole amount). Money in is always a payment; money out
+   * is a split unless this says otherwise.
+   */
+  kind: ShareKindSchema.optional(),
 });
 export type SaveSplitInput = z.input<typeof SaveSplitInputSchema>;
 export type SaveSplitData = z.output<typeof SaveSplitInputSchema>;
@@ -121,13 +216,41 @@ export const PersonShareItemSchema = z.object({
   currencyCode: CurrencyCodeSchema,
   /** Signed like a balance (+ they owe the user, − they paid the user back). */
   amount: z.number(),
+  kind: ShareKindSchema,
 });
 export type PersonShareItem = z.infer<typeof PersonShareItemSchema>;
+
+/**
+ * A split a connected person made with the user, from their side: their
+ * transaction (its date, description, currency, total and category), the
+ * share signed like the user's balance with them, and how the rest is split
+ * (their own part, and anyone else's as one unnamed sum). Only splits sync.
+ */
+export const LinkedShareItemSchema = z.object({
+  shareId: z.string().uuid(),
+  date: z.string().date(),
+  description: z.string(),
+  currencyCode: CurrencyCodeSchema,
+  /** Their transaction's amount, signed from their side (− they paid out, + they received). */
+  transactionAmount: z.number(),
+  /** Signed like the user's balance: − the user owes them for it. */
+  amount: z.number(),
+  /** Their category for it (by name and icon; categories are per user). */
+  categoryName: z.string().nullable(),
+  categoryIcon: z.string().nullable(),
+  /** The payer's own part, as a magnitude. */
+  payerPart: z.number(),
+  /** What other people on it owe, together, as a magnitude (0: just the two of you). */
+  othersPart: z.number(),
+});
+export type LinkedShareItem = z.infer<typeof LinkedShareItemSchema>;
 
 export const PersonDetailSchema = z.object({
   summary: PersonSummarySchema,
   /** Newest first. */
   shares: z.array(PersonShareItemSchema),
+  /** A connected person's splits with the user (from their side), newest first; empty unless connected. */
+  linkedShares: z.array(LinkedShareItemSchema),
   /**
    * Every transaction with them, in full and newest first: each expense
    * shared with them and each time they paid the user back.
@@ -152,6 +275,8 @@ export const SettleUpInputSchema = z.discriminatedUnion("method", [
     amount: z.number().positive(),
     date: z.string().date(),
     description: z.string().trim().min(1).max(200),
+    /** One of the user's categories; null or absent: uncategorized. */
+    categoryId: z.string().uuid().nullable().optional(),
   }),
 ]);
 export type SettleUpInput = z.infer<typeof SettleUpInputSchema>;
@@ -176,6 +301,23 @@ const fromCents = (cents: number) => cents / 100;
 /** A shared transaction in the real view: its amount plus what people owe for it (the user's part). */
 export function splitNet(transactionAmount: number, shares: number[]): number {
   return fromCents(toCents(transactionAmount) + shares.reduce((sum, s) => sum + toCents(s), 0));
+}
+
+/**
+ * The user's part of a transaction shared with people — what the real view
+ * (Transactions' real mode, Insights) counts as theirs:
+ * - money out split with people: the amount less what they owe (the user's
+ *   own portion stays spending);
+ * - money out paying someone back: all of it (repaying someone is the
+ *   user's own spending: their share of what that person paid);
+ * - money in from someone paying the user back: nothing (it's theirs; it
+ *   stays in the nominal list only).
+ * Splits and payback-out don't mix on one transaction, so on money out only
+ * the split shares come off.
+ */
+export function userPart(transactionAmount: number, shares: { amount: number; kind: "split" | "payment" }[]): number {
+  if (transactionAmount > 0) return splitNet(transactionAmount, shares.map((s) => s.amount));
+  return splitNet(transactionAmount, shares.filter((s) => s.kind === "split").map((s) => s.amount));
 }
 
 /**

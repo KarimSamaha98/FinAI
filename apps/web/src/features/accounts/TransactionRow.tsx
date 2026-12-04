@@ -19,6 +19,19 @@ interface TransactionRowProps {
   showDate?: boolean
   /** Opens the row's actions, anchored to the row. Omit for a display-only row (e.g. the CSV wizard's preview). */
   onClick?: (anchor: HTMLElement) => void
+  /**
+   * A short note at the end of the meta line, e.g. on a person's page
+   * whether the row is in sync with them ("sync") or only in the user's
+   * books ("local").
+   */
+  note?: { label: string; tone: 'sync' | 'local' }
+  /** Leave out the kind pill (Shared, Payment, …), e.g. on a person's page where every row is shared. */
+  hideKind?: boolean
+  /**
+   * The amount as a plain size: no sign, no income colour. A person's page
+   * reads as a history; which way the money went is in the view a card opens.
+   */
+  neutralAmount?: boolean
 }
 
 /** 1-based index of a portion's month within its split, e.g. Sep within Sep–Aug = 1. */
@@ -33,9 +46,9 @@ function names(people: string[]): string {
   return `${people.slice(0, 2).join(', ')} +${people.length - 2}`
 }
 
-/** The meta for money out shared with people ("With Sam and Priya") or money in from someone ("From Sam"). */
-function peopleMeta(people: DisplayRowPeople): string {
-  return `${people.role === 'payment' ? 'From' : 'With'} ${names(people.names)}`
+/** The meta for money out shared with people ("With Sam and Priya"), money in from someone ("From Sam") or out paying them back ("To Sam"). */
+function peopleMeta(people: DisplayRowPeople, amount: number): string {
+  return `${people.role === 'payment' ? (amount < 0 ? 'To' : 'From') : 'With'} ${names(people.names)}`
 }
 
 /** The meta for a transfer between the user's accounts: "Chequing → Visa", with both amounts across currencies. */
@@ -67,7 +80,7 @@ function shortDate(iso: string): string {
  * and which month stay in the accessible label). A flagged row shows a flag
  * ("needs attention"). Income is teal, expenses use the text colour.
  */
-export function TransactionRow({ row, categories, accounts, splitByTransactionId, showAccount = false, showDate = true, onClick }: TransactionRowProps) {
+export function TransactionRow({ row, categories, accounts, splitByTransactionId, showAccount = false, showDate = true, onClick, note, hideKind = false, neutralAmount = false }: TransactionRowProps) {
   const isSplitPortion = row.kind === 'month_split_portion'
   const isGroup = row.kind === 'reconciliation_net'
   const split = isSplitPortion ? splitByTransactionId?.get(row.sourceTransactionIds[0]) : undefined
@@ -83,7 +96,7 @@ export function TransactionRow({ row, categories, accounts, splitByTransactionId
       : 'Split across months'
     : null
 
-  const peopleText = row.people ? peopleMeta(row.people) : null
+  const peopleText = row.people ? peopleMeta(row.people, row.amount) : null
   const transferText = row.transfer ? transferMeta(row.transfer, accounts) : null
 
   const description = row.description || 'No description'
@@ -97,8 +110,8 @@ export function TransactionRow({ row, categories, accounts, splitByTransactionId
           ? { label: 'Linked', icon: <LinkIcon /> }
           : null
   const kindLabel = kind?.label ?? null
-  const amount = formatCurrency(row.amount, row.currencyCode)
-  const ariaLabel = [row.flagged ? 'Needs attention' : null, formatDate(row.date), description, amount, categoryLabel, showAccount ? account?.name : null, kindLabel, splitMeta, peopleText, transferText]
+  const amount = formatCurrency(neutralAmount ? Math.abs(row.amount) : row.amount, row.currencyCode)
+  const ariaLabel = [row.flagged ? 'Needs attention' : null, formatDate(row.date), description, amount, categoryLabel, showAccount ? account?.name : null, kindLabel, splitMeta, peopleText, transferText, note?.label]
     .filter(Boolean)
     .join(', ')
 
@@ -123,7 +136,7 @@ export function TransactionRow({ row, categories, accounts, splitByTransactionId
               </span>
             )}
             <span className="txn-description">{description}</span>
-            {kind && (
+            {kind && !hideKind && (
               <span className="txn-kind">
                 {kind.icon}
                 {kind.label}
@@ -139,10 +152,16 @@ export function TransactionRow({ row, categories, accounts, splitByTransactionId
               </span>
             )}
             {showDate && <span className="txn-meta-date">{shortDate(row.date)}</span>}
+            {note && (
+              <span className={`txn-meta-note is-${note.tone}`}>
+                {note.tone === 'sync' && <LinkIcon />}
+                {note.label}
+              </span>
+            )}
           </span>
         </span>
 
-        <span className={`txn-amount${row.amount > 0 ? ' is-income' : ''}${row.amount === 0 ? ' is-zero' : ''}`}>{amount}</span>
+        <span className={`txn-amount${row.amount > 0 && !neutralAmount ? ' is-income' : ''}${row.amount === 0 ? ' is-zero' : ''}`}>{amount}</span>
         {onClick && (
           <span className="txn-more" aria-hidden="true">
             <MoreIcon />

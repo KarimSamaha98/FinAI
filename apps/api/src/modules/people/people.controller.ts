@@ -1,5 +1,5 @@
-import { Body, Controller, Delete, Get, Inject, Param, Patch, Post, Put, UseGuards } from '@nestjs/common'
-import { CreateContactInputSchema, SaveSplitInputSchema, SettleUpInputSchema, UpdateContactInputSchema } from 'shared-types'
+import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, Put, Query, UseGuards } from '@nestjs/common'
+import { AcceptConnectionInputSchema, CreateContactInputSchema, LinkContactInputSchema, SaveSplitInputSchema, SettleUpInputSchema, UpdateContactInputSchema } from 'shared-types'
 import { SupabaseAuthGuard } from '../auth/supabase-auth.guard.js'
 import { CurrentUserId } from '../auth/current-user-id.decorator.js'
 import { PeopleService } from './people.service.js'
@@ -17,6 +17,24 @@ export class ContactsController {
   @Post()
   create(@CurrentUserId() userId: string, @Body() body: unknown) {
     return this.people.createContact(userId, CreateContactInputSchema.parse(body))
+  }
+
+  /** Add a Frugal user (by username, picked from search) as a person, and ask them to connect. */
+  @Post('link')
+  addLinked(@CurrentUserId() userId: string, @Body() body: unknown) {
+    return this.people.addLinkedContact(userId, LinkContactInputSchema.parse(body))
+  }
+
+  /** Link an existing person to a Frugal user (by username), and ask them to connect. */
+  @Post(':id/link')
+  link(@CurrentUserId() userId: string, @Param('id') id: string, @Body() body: unknown) {
+    return this.people.linkContact(userId, id, LinkContactInputSchema.parse(body))
+  }
+
+  /** Unlink on the user's side (withdraws a waiting request). */
+  @Delete(':id/link')
+  unlink(@CurrentUserId() userId: string, @Param('id') id: string) {
+    return this.people.unlinkContact(userId, id)
   }
 
   @Patch(':id')
@@ -73,5 +91,47 @@ export class SharesController {
   @Put(':transactionId')
   save(@CurrentUserId() userId: string, @Param('transactionId') transactionId: string, @Body() body: unknown) {
     return this.people.saveSplit(userId, transactionId, SaveSplitInputSchema.parse(body))
+  }
+}
+
+/** Connecting with other Frugal users: search, and answering requests. */
+@Controller('connections')
+@UseGuards(SupabaseAuthGuard)
+export class ConnectionsController {
+  constructor(@Inject(PeopleService) private readonly people: PeopleService) {}
+
+  /** By exact email or username prefix (?q=). */
+  @Get('search')
+  search(@CurrentUserId() userId: string, @Query('q') q: string | undefined) {
+    return this.people.searchUsers(userId, String(q ?? '').slice(0, 320))
+  }
+
+  @Post('requests/:id/accept')
+  accept(@CurrentUserId() userId: string, @Param('id') id: string, @Body() body: unknown) {
+    return this.people.acceptRequest(userId, id, AcceptConnectionInputSchema.parse(body ?? {}))
+  }
+
+  @Post('requests/:id/decline')
+  @HttpCode(204)
+  decline(@CurrentUserId() userId: string, @Param('id') id: string) {
+    return this.people.declineRequest(userId, id)
+  }
+
+  @Post('requests/:id/dismiss')
+  @HttpCode(204)
+  dismiss(@CurrentUserId() userId: string, @Param('id') id: string) {
+    return this.people.dismissAnswer(userId, id)
+  }
+}
+
+/** What's waiting for the user (connection requests, and answers to theirs). */
+@Controller('inbox')
+@UseGuards(SupabaseAuthGuard)
+export class InboxController {
+  constructor(@Inject(PeopleService) private readonly people: PeopleService) {}
+
+  @Get()
+  list(@CurrentUserId() userId: string) {
+    return this.people.inbox(userId)
   }
 }

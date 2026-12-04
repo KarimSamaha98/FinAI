@@ -26,6 +26,7 @@ import { ExchangeRatesService } from '../modules/exchange-rates/exchange-rates.s
 import { FrankfurterProvider } from '../modules/exchange-rates/frankfurter.provider.js'
 import { TransactionsService } from '../modules/transactions/transactions.service.js'
 import { buildDemoDataset, REQUIRED_PRESET_CATEGORIES, type DemoTransaction } from './demo-data.js'
+import { DEFAULT_FRIEND_EMAIL, DEFAULT_REQUESTER_EMAIL, FRIEND_NAME, REQUESTER_NAME, seedDemoFriends } from './demo-friend.js'
 
 const RESET = process.argv.includes('--reset')
 const DEFAULT_EMAIL = 'demo@finai.test'
@@ -112,6 +113,16 @@ async function main(): Promise<void> {
     if (error) throw new Error(`Failed to delete demo user: ${error.message}`)
   }
 
+  // The demo user's Frugal friends (see demo-friend.ts) are recreated with them.
+  const friendEmail = process.env.DEMO_FRIEND_EMAIL ?? DEFAULT_FRIEND_EMAIL
+  const requesterEmail = process.env.DEMO_REQUESTER_EMAIL ?? DEFAULT_REQUESTER_EMAIL
+  for (const email of [friendEmail, requesterEmail]) {
+    const existing = await findUserByEmail(supabase, email)
+    if (!existing) continue
+    const { error } = await supabase.auth.admin.deleteUser(existing)
+    if (error) throw new Error(`Failed to delete ${email}: ${error.message}`)
+  }
+
   console.log(`Creating demo user ${demoEmail}…`)
   const { data: created, error: createError } = await supabase.auth.admin.createUser({
     email: demoEmail,
@@ -120,6 +131,15 @@ async function main(): Promise<void> {
   })
   if (createError) throw new Error(`Failed to create demo user: ${createError.message}`)
   const userId = created.user!.id
+
+  const createFriend = async (email: string): Promise<string> => {
+    console.log(`Creating ${email} (another Frugal user)…`)
+    const { data, error } = await supabase.auth.admin.createUser({ email, password: demoPassword, email_confirm: true })
+    if (error) throw new Error(`Failed to create ${email}: ${error.message}`)
+    return data.user!.id
+  }
+  const friendUserId = await createFriend(friendEmail)
+  const requesterUserId = await createFriend(requesterEmail)
 
   const dataset = buildDemoDataset()
   console.log(`Inserting demo dataset (${dataset.accounts.length} accounts, ${dataset.transactions.length} transactions)…`)
@@ -194,10 +214,15 @@ async function main(): Promise<void> {
       }
     })
 
+    const demoChecking = dataset.accounts.find((a) => a.name === 'Everyday Checking') ?? dataset.accounts[0]
+    await seedDemoFriends({ db, demoUserId: userId, demoName: dataset.displayName, demoAccountId: demoChecking.id, friendUserId, requesterUserId })
+
     // Materialize each transaction's home-currency value from the automatic
     // rates (fetches from the provider; needs network).
     const exchangeRates = new ExchangeRatesService(new FrankfurterProvider())
-    const materialized = await new TransactionsService(db, exchangeRates).recomputeForUser(userId)
+    const transactionsService = new TransactionsService(db, exchangeRates)
+    await transactionsService.recomputeForUser(friendUserId)
+    const materialized = await transactionsService.recomputeForUser(userId)
     console.log(`Materialized home-currency values for ${materialized} transactions.`)
   } finally {
     await client.end()
@@ -208,6 +233,8 @@ async function main(): Promise<void> {
   console.log(`  password:  ${demoPassword}`)
   console.log(`  accounts:  ${dataset.accounts.length} — ${dataset.accounts.map((a) => `${a.name} (${a.type}, ${a.currencyCode})`).join('; ')}`)
   console.log(`  tx count:  ${dataset.transactions.length}`)
+  console.log(`  friends:   ${friendEmail} / ${demoPassword} — ${FRIEND_NAME}, connected (demo owes Riley 45)`)
+  console.log(`             ${requesterEmail} / ${demoPassword} — ${REQUESTER_NAME}, waiting in the demo user's Inbox`)
   console.log(`  groups:    ${dataset.groups.length}, shared with people: ${new Set(dataset.shares.map((s) => s.transactionId)).size}, month splits: ${dataset.monthSplits.length}`)
   console.log('  note:      foreign balances convert to home automatically via Frankfurter; per-transaction rates can be overridden in the form.')
 }

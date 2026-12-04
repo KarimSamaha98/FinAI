@@ -32,6 +32,8 @@ export const profiles = pgTable('profiles', {
     .references(() => currencies.code),
   countryCode: text('country_code'),
   avatarPath: text('avatar_path'),
+  // Unique handle others find the user by ([a-z0-9_.]{3,20}; see *_linked_people.sql).
+  username: text('username').notNull(),
   // Whether balances with people (owed to me / I owe) count in net worth.
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 })
@@ -195,6 +197,9 @@ export const contacts = pgTable('contacts', {
   id: uuid('id').primaryKey().defaultRandom(),
   userId: uuid('user_id').notNull(),
   displayName: text('display_name').notNull(),
+  // The Frugal user this person is (see *_linked_people.sql); null = just a name.
+  // Connected while that user's contact links back.
+  linkedUserId: uuid('linked_user_id'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 })
 
@@ -212,5 +217,19 @@ export const transactionShares = pgTable('transaction_shares', {
     .notNull()
     .references(() => contacts.id),
   amount: numeric('amount', { precision: 14, scale: 2 }).notNull(),
+  // split: their part of money the user paid out (syncs to a connected user);
+  // payment: settle up / paid back (stays in the user's own books).
+  kind: text('kind', { enum: ['split', 'payment'] }).notNull().default('split'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+})
+
+/** A request to connect two users' People (the Inbox). Visible to both; see *_linked_people.sql. */
+export const connectionRequests = pgTable('connection_requests', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  fromUserId: uuid('from_user_id').notNull(),
+  toUserId: uuid('to_user_id').notNull(),
+  status: text('status', { enum: ['pending', 'accepted', 'declined', 'cancelled'] }).notNull().default('pending'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  respondedAt: timestamp('responded_at', { withTimezone: true }),
+  senderDismissedAt: timestamp('sender_dismissed_at', { withTimezone: true }),
 })

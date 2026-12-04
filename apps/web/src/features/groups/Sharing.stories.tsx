@@ -7,10 +7,11 @@ import { withApiData } from '../../stories/apiData'
 import { accounts, accountSummaries, categories, contacts, dinnerSplit, paymentCandidates, peopleSummary, priyaSummary, samPaymentSplit } from '../../stories/fixtures'
 
 /**
- * Sharing money you paid out with people, and getting paid back. Money out
- * is split ("Split with people"); money in only ever means someone paying
- * you back ("Someone paid you back"): it's all theirs. Nothing links a
- * payment to an expense; the balance with a person is the sum.
+ * Sharing money you paid out with people, and reimbursements. Money out is
+ * split ("Split with people") or pays someone back ("You paid someone
+ * back"); money in only ever means someone paying you back ("Someone paid
+ * you back"): it's all theirs. Nothing links a payment to an expense; the
+ * balance with a person is the sum.
  */
 const meta = {
   title: 'Patterns/Sharing with people',
@@ -54,6 +55,17 @@ export const SplitWithPeople: Story = {
 export const SomeonePaidYouBack: Story = {
   decorators: [data],
   render: () => <PayBackWizard transaction={{ id: paymentCandidates[0].id, description: 'E-transfer from Priya Patel', amount: 30, currencyCode: 'USD' }} onClose={() => {}} />,
+}
+
+/** Money out paying someone back: lists the people you owe (Sam is owed $30 here). */
+export const YouPaidSomeoneBack: Story = {
+  decorators: [
+    withApiData({
+      '/contacts': contacts,
+      '/people': { homeCurrencyCode: 'USD', people: [{ ...priyaSummary, contact: contacts[0], net: -30, balances: [{ currencyCode: 'USD', amount: -30 }] }] },
+    }),
+  ],
+  render: () => <PayBackWizard transaction={{ id: paymentCandidates[0].id, description: 'E-transfer to Sam Lee', amount: -30, currencyCode: 'USD' }} onClose={() => {}} />,
 }
 
 /** No one owes anything in the payment's currency. */
