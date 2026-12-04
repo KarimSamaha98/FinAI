@@ -232,4 +232,24 @@ export const connectionRequests = pgTable('connection_requests', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   respondedAt: timestamp('responded_at', { withTimezone: true }),
   senderDismissedAt: timestamp('sender_dismissed_at', { withTimezone: true }),
+  // Made when someone joined from the sender's invite link (see *_contact_invites.sql).
+  viaInvite: boolean('via_invite').notNull().default(false),
+})
+
+/**
+ * An invite link for a person who isn't on Frugal yet (/invite/<token>).
+ * Owner-only; single use. Previewed and redeemed through the SECURITY DEFINER
+ * functions in supabase/migrations/*_contact_invites.sql.
+ */
+export const contactInvites = pgTable('contact_invites', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull(),
+  contactId: uuid('contact_id')
+    .notNull()
+    .references(() => contacts.id),
+  token: text('token').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  acceptedBy: uuid('accepted_by'),
+  acceptedAt: timestamp('accepted_at', { withTimezone: true }),
+  revokedAt: timestamp('revoked_at', { withTimezone: true }),
 })
