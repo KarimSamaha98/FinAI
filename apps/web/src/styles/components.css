@@ -6027,3 +6027,60 @@ dialog::backdrop {
 .add-person-not-on-title {
   font: var(--type-headline);
 }
+
+/* ContactPicker: Frugal matches under your People, then "Add … (not on Frugal yet)". */
+.contact-picker-section {
+  padding: var(--space-2) 0.5rem var(--space-1);
+  font: var(--type-footnote);
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.contact-picker-two-line {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.contact-picker-sub {
+  font: var(--type-footnote);
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.contact-picker-linked {
+  display: inline-flex;
+  margin-left: var(--space-1);
+  color: var(--text-muted);
+  vertical-align: middle;
+}
+
+.contact-picker-linked svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* Split wizard's last step: an invite link per person not on Frugal yet. */
+.split-invites {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.split-invite {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.split-invite-name {
+  font: var(--type-headline);
+}
+
+.split-invite-part {
+  font: var(--type-callout);
+  color: var(--text-muted);
+}

@@ -1,27 +1,10 @@
 import { useState } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
-import type { ContactInvite } from 'shared-types'
-import { apiClient } from '../../lib/apiClient'
-import { API_KEY } from '../../lib/queryClient'
-import { apiErrorMessage } from '../../hooks/usePeople'
+import { useInviteLink } from '../../hooks/useInviteLink'
 import { Button } from '../../components/Button'
 import { Alert } from '../../components/Alert'
 import { Skeleton } from '../../components/Skeleton'
 import { CheckIcon, CopyIcon, ShareIcon } from '../../components/icons'
 import { inviteMessage, inviteUrl } from './pendingInvite'
-
-/** A person's invite link: the open one, made on first ask (the endpoint is idempotent, so it reads like a GET). */
-export function useInviteLink(contactId: string) {
-  const key = [API_KEY, `/contacts/${contactId}/invite`]
-  const client = useQueryClient()
-  const query = useQuery({ queryKey: key, queryFn: () => apiClient.post<ContactInvite>(`/contacts/${contactId}/invite`), staleTime: Infinity })
-  async function renew() {
-    const invite = await apiClient.post<ContactInvite>(`/contacts/${contactId}/invite/renew`)
-    client.setQueryData(key, invite)
-    await client.invalidateQueries({ queryKey: [API_KEY, '/contacts'] })
-  }
-  return { invite: query.data ?? null, loading: query.isPending, error: query.error ? apiErrorMessage(query.error, 'We couldn’t make an invite link. Try again.') : null, renew }
-}
 
 interface InviteLinkPanelProps {
   contactId: string
@@ -76,11 +59,11 @@ export function InviteLinkPanel({ contactId, name, cost }: InviteLinkPanelProps)
       ) : (
         <div className="invite-link-row">
           <input className="invite-link-url mono" type="text" readOnly value={url} aria-label={`Invite link for ${name}`} onFocus={(e) => e.currentTarget.select()} />
-          <Button variant={canShare() ? 'secondary' : 'primary'} onClick={() => void copy()}>
+          <Button variant="secondary" onClick={() => void copy()}>
             {copied ? <CheckIcon /> : <CopyIcon />} {copied ? 'Copied' : 'Copy link'}
           </Button>
           {canShare() && (
-            <Button variant="primary" onClick={() => void share()}>
+            <Button variant="secondary" onClick={() => void share()}>
               <ShareIcon /> Share…
             </Button>
           )}

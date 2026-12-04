@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useRef, useState, type KeyboardEvent } from 'react'
+import { useDebounced } from '../../hooks/useDebounced'
+import { nameHint } from './peopleText'
 import type { FrugalUserMatch } from 'shared-types'
 import { useDropdown } from '../../hooks/useDropdown'
 import { useFloatingPanel } from '../../hooks/useFloatingPanel'
@@ -16,23 +18,6 @@ interface FrugalUserSearchProps {
    * name is the fallback.
    */
   onNotOnFrugal?: (query: string) => void
-}
-
-/** The typed value, once typing pauses. */
-function useDebounced(value: string, delay = 250): string {
-  const [debounced, setDebounced] = useState(value)
-  useEffect(() => {
-    const id = window.setTimeout(() => setDebounced(value), delay)
-    return () => window.clearTimeout(id)
-  }, [value, delay])
-  return debounced
-}
-
-/** A name to suggest from what was typed: not an email or a @username. */
-export function nameHint(query: string): string {
-  const q = query.trim()
-  if (q.startsWith('@') || q.includes('@')) return ''
-  return q
 }
 
 /**

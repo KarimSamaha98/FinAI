@@ -40,3 +40,9 @@ export function linkStatusText(link: ContactLink, name: string): { badge: string
       return { badge: 'Not connected', note: `${name} isn’t connected with you anymore. Nothing here is in sync.` }
   }
 }
+
+/** A name to suggest from what was typed in the Frugal user search: not an email or a @username. */
+export function nameHint(query: string): string {
+  const q = query.trim()
+  return q.includes('@') ? '' : q
+}

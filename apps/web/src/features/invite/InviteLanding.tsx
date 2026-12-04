@@ -9,8 +9,8 @@ import { Spinner } from '../../components/Spinner'
 import { InfoIcon } from '../../components/icons'
 import { formatCurrency } from '../../lib/formatCurrency'
 import { formatDate } from '../../lib/formatDate'
-import { defaultCurrencyFor } from '../../lib/countries'
-import { AuthForm, browserCountry, type AuthMode } from '../auth/AuthForm'
+import { browserCountry, defaultCurrencyFor } from '../../lib/countries'
+import { AuthForm, type AuthMode } from '../auth/AuthForm'
 import { PersonInitials } from '../people/PersonInitials'
 
 /** How many shared costs the page lists before "and N more". */

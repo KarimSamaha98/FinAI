@@ -12,7 +12,7 @@ import { EmptyState } from '../../components/EmptyState'
 import { PrivateAmount } from '../../components/PrivateAmount'
 import { usePrivacy } from '../../context/PrivacyContext'
 import { isFxUnavailable } from '../../lib/apiClient'
-import { peopleApi, usePerson } from '../../hooks/usePeople'
+import { peopleApi, useContacts, usePerson } from '../../hooks/usePeople'
 import { useAccounts } from '../../hooks/useAccounts'
 import { useCategories } from '../../hooks/useCategories'
 import { TransactionDayHeader, TransactionRow } from '../accounts/TransactionRow'
@@ -23,6 +23,7 @@ import { RenameSheet } from './RenameSheet'
 import { LinkPersonSheet } from './AddPersonSheet'
 import { LinkedShareModal, LinkedShareRow } from './LinkedShareRow'
 import { WelcomeCard } from '../invite/WelcomeCard'
+import { InviteCard } from '../invite/InviteCard'
 import { balancesDetail, linkStatusText, personStatus } from './peopleText'
 
 interface PersonDetailProps {
@@ -43,6 +44,8 @@ interface PersonDetailProps {
  */
 export function PersonDetail({ contactId, onBack, welcome = false, onDismissWelcome }: PersonDetailProps) {
   const { person, loading, error } = usePerson(contactId)
+  // The list carries each person's open invite link (the person read doesn't).
+  const listed = useContacts().contacts.find((c) => c.id === contactId)
   const { accounts } = useAccounts()
   const { categories } = useCategories()
   // Privacy mode hides balances (this one too), never transaction amounts.
@@ -137,6 +140,7 @@ export function PersonDetail({ contactId, onBack, welcome = false, onDismissWelc
           </Card>
 
           {linkText && <p className="person-link-note">{linkText.note}</p>}
+          {!link && listed && <InviteCard key={listed.invite?.token ?? 'none'} contact={listed} />}
 
           {entries.length === 0 ? (
             <Card>

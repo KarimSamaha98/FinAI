@@ -46,12 +46,6 @@ function ProfilePhotoField({ file, name, onChange }: { file: File | null; name: 
   )
 }
 
-/** The country in the browser's locale ("en-CA" → "CA"), when it's one we list. */
-export function browserCountry(): string {
-  const region = (navigator.languages?.[0] ?? navigator.language ?? '').split('-')[1]?.toUpperCase() ?? ''
-  return listCountries().some((c) => c.code === region) ? region : ''
-}
-
 interface AuthFormProps {
   mode: AuthMode
   /** Sign-up starting values (an invite knows the name and the currency people share in). */
