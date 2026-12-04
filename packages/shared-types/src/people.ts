@@ -46,11 +46,25 @@ export const ContactLinkSchema = z.object({
 });
 export type ContactLink = z.infer<typeof ContactLinkSchema>;
 
+/**
+ * An invite link for a person who isn't on Frugal yet: /invite/<token>.
+ * Whoever opens it sees what the user split with that person, and joining
+ * (or logging in) from it connects the two straight away. Single use;
+ * revocable. See docs/linked-people.md (Inviting people).
+ */
+export const ContactInviteSchema = z.object({
+  token: z.string(),
+  createdAt: z.string().datetime(),
+});
+export type ContactInvite = z.infer<typeof ContactInviteSchema>;
+
 export const ContactSchema = z.object({
   id: z.string().uuid(),
   displayName: z.string(),
   /** null: just a name. */
   link: ContactLinkSchema.nullable(),
+  /** The open invite link for a person who isn't on Frugal yet (GET /contacts only; null otherwise). */
+  invite: ContactInviteSchema.nullable(),
   createdAt: z.string().datetime(),
 });
 export type Contact = z.infer<typeof ContactSchema>;
@@ -101,6 +115,8 @@ export const InboxItemSchema = z.discriminatedUnion("kind", [
     requestId: z.string().uuid(),
     to: FrugalUserMatchSchema,
     accepted: z.boolean(),
+    /** They joined (or connected) from the user's invite link, rather than answering a request. */
+    viaInvite: z.boolean(),
     answeredAt: z.string().datetime(),
   }),
 ]);
@@ -116,6 +132,52 @@ export const AcceptConnectionInputSchema = z.object({
   displayName: z.string().trim().min(1).max(80).optional(),
 });
 export type AcceptConnectionInput = z.infer<typeof AcceptConnectionInputSchema>;
+
+// ── Invites (people who aren't on Frugal yet) ──────────────────────────────
+
+/** open: can be used. used: someone joined from it (or the person got linked another way). revoked: replaced by a new link. */
+export const InviteStatusSchema = z.enum(["open", "used", "revoked"]);
+export type InviteStatus = z.infer<typeof InviteStatusSchema>;
+
+/** One cost the inviter split with the invited person, as the public invite page shows it. */
+export const InvitePreviewItemSchema = z.object({
+  date: z.string(),
+  description: z.string(),
+  currencyCode: CurrencyCodeSchema,
+  /** The whole cost (positive). */
+  total: z.number(),
+  /** The invited person's part of it, signed like their debt: + they owe the inviter. */
+  yourPart: z.number(),
+});
+export type InvitePreviewItem = z.infer<typeof InvitePreviewItemSchema>;
+
+/**
+ * What the public invite page shows (GET /invites/:token, no sign-in): who
+ * invited them, what the inviter calls them, and (while the link is open) the
+ * costs split with them, newest first, plus their part per currency. Only
+ * splits; never accounts, notes, payments, or anyone else on a cost.
+ */
+export const InvitePreviewSchema = z.object({
+  status: InviteStatusSchema,
+  inviterName: z.string(),
+  inviterUsername: z.string(),
+  /** The name the inviter gave them (to prefill sign-up). */
+  contactName: z.string(),
+  items: z.array(InvitePreviewItemSchema),
+  /** Σ yourPart per currency, largest first (empty when nothing is shared or the link isn't open). */
+  yourShare: z.array(z.object({ currencyCode: CurrencyCodeSchema, amount: z.number() })),
+});
+export type InvitePreview = z.infer<typeof InvitePreviewSchema>;
+
+/** Redeem an invite (POST /invites/:token/accept). displayName: what to call the inviter (defaults to their Frugal name). */
+export const AcceptInviteInputSchema = z.object({
+  displayName: z.string().trim().min(1).max(80).optional(),
+});
+export type AcceptInviteInput = z.infer<typeof AcceptInviteInputSchema>;
+
+/** The user's person for the inviter, now connected. */
+export const AcceptInviteResultSchema = z.object({ contactId: z.string().uuid() });
+export type AcceptInviteResult = z.infer<typeof AcceptInviteResultSchema>;
 
 // ── Shares and payments ────────────────────────────────────────────────────
 

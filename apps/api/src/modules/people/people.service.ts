@@ -6,6 +6,7 @@ import {
   userPart,
   type AcceptConnectionInput,
   type Contact,
+  type ContactInvite,
   type ContactLink,
   type CreateContactInput,
   type FrugalUserMatch,
@@ -45,6 +46,7 @@ import {
   type TransactionRow,
 } from './people-store.js'
 import { shareKindFor } from './linked-shares.js'
+import { openInvites, revokeOpenInvite } from './invites.service.js'
 
 type ContactRow = typeof contacts.$inferSelect
 
@@ -63,8 +65,9 @@ function todayISO(): string {
 
 type Links = Map<string, ContactLink>
 
-function toContact(row: ContactRow, links: Links): Contact {
-  return { id: row.id, displayName: row.displayName, link: links.get(row.id) ?? null, createdAt: row.createdAt.toISOString() }
+function toContact(row: ContactRow, links: Links, invites: Map<string, ContactInvite> = new Map()): Contact {
+  const link = links.get(row.id) ?? null
+  return { id: row.id, displayName: row.displayName, link, invite: link ? null : (invites.get(row.id) ?? null), createdAt: row.createdAt.toISOString() }
 }
 
 /** Plain link info (without the linked user id, which the API never returns). */
@@ -92,8 +95,8 @@ export class PeopleService {
 
   async listContacts(userId: string): Promise<Contact[]> {
     return runInTenantContext(this.db, userId, async (tx) => {
-      const [rows, links] = await Promise.all([tx.select().from(contacts).orderBy(contacts.displayName), contactLinks(tx)])
-      return rows.map((row) => toContact(row, publicLinks(links)))
+      const [rows, links, invites] = await Promise.all([tx.select().from(contacts).orderBy(contacts.displayName), contactLinks(tx), openInvites(tx)])
+      return rows.map((row) => toContact(row, publicLinks(links), invites))
     })
   }
 
@@ -177,6 +180,8 @@ export class PeopleService {
       const other = await this.requireUser(tx, input.username)
       await this.requireNotLinkedYet(tx, other.user_id)
       const [row] = await tx.update(contacts).set({ linkedUserId: other.user_id }).where(eq(contacts.id, contactId)).returning()
+      // They're found on Frugal: the invite link for this person is no longer needed.
+      await revokeOpenInvite(tx, contactId)
       await this.askToConnect(tx, userId, contactId, other.user_id)
       return toContact(row, publicLinks(await contactLinks(tx)))
     })
@@ -216,7 +221,7 @@ export class PeopleService {
       for (const r of answered) {
         const to = await this.profileOf(tx, r.toUserId)
         const answeredAt = (r.respondedAt ?? r.createdAt).toISOString()
-        if (to) items.push({ kind: 'connection_answer', requestId: r.id, to, accepted: r.status === 'accepted', answeredAt, at: answeredAt })
+        if (to) items.push({ kind: 'connection_answer', requestId: r.id, to, accepted: r.status === 'accepted', viaInvite: r.viaInvite, answeredAt, at: answeredAt })
       }
       return items.sort((a, b) => b.at.localeCompare(a.at)).map(({ at: _at, ...item }) => item)
     })
@@ -236,6 +241,7 @@ export class PeopleService {
         const contact = await this.requireContact(tx, input.contactId)
         if (contact.linkedUserId) throw new ConflictException('That person is already linked to a Frugal account')
         ;[row] = await tx.update(contacts).set({ linkedUserId: other }).where(eq(contacts.id, contact.id)).returning()
+        await revokeOpenInvite(tx, contact.id)
       }
       if (!row) {
         const profile = await this.profileOf(tx, other)

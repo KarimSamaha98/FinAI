@@ -3,11 +3,15 @@ import { AcceptConnectionInputSchema, CreateContactInputSchema, LinkContactInput
 import { SupabaseAuthGuard } from '../auth/supabase-auth.guard.js'
 import { CurrentUserId } from '../auth/current-user-id.decorator.js'
 import { PeopleService } from './people.service.js'
+import { InvitesService } from './invites.service.js'
 
 @Controller('contacts')
 @UseGuards(SupabaseAuthGuard)
 export class ContactsController {
-  constructor(@Inject(PeopleService) private readonly people: PeopleService) {}
+  constructor(
+    @Inject(PeopleService) private readonly people: PeopleService,
+    @Inject(InvitesService) private readonly invites: InvitesService,
+  ) {}
 
   @Get()
   list(@CurrentUserId() userId: string) {
@@ -35,6 +39,18 @@ export class ContactsController {
   @Delete(':id/link')
   unlink(@CurrentUserId() userId: string, @Param('id') id: string) {
     return this.people.unlinkContact(userId, id)
+  }
+
+  /** The person's invite link to Frugal (made if there isn't one yet). Only for people who aren't on Frugal. */
+  @Post(':id/invite')
+  invite(@CurrentUserId() userId: string, @Param('id') id: string) {
+    return this.invites.getOrCreate(userId, id)
+  }
+
+  /** A new invite link for the person; the old one stops working. */
+  @Post(':id/invite/renew')
+  renewInvite(@CurrentUserId() userId: string, @Param('id') id: string) {
+    return this.invites.renew(userId, id)
   }
 
   @Patch(':id')
