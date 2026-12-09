@@ -25,13 +25,21 @@ interface TransactionPickerProps {
   selectedId?: string | null
   onPick: (item: PickableTransaction) => void
   emptyText: string
+  /**
+   * Search on the server instead: the field is controlled, and `items` are
+   * taken as already matching it (no filtering here). Omitted: `items` are
+   * filtered by description as the user types.
+   */
+  search?: { query: string; onChange: (query: string) => void }
 }
 
 /** Search the user's transactions and pick one. A transaction partly in another group shows what's left of it. */
-export function TransactionPicker({ items, loading, selectedId = null, onPick, emptyText }: TransactionPickerProps) {
-  const [query, setQuery] = useState('')
+export function TransactionPicker({ items, loading, selectedId = null, onPick, emptyText, search }: TransactionPickerProps) {
+  const [localQuery, setLocalQuery] = useState('')
+  const query = search ? search.query : localQuery
+  const setQuery = search ? search.onChange : setLocalQuery
   const term = query.trim().toLowerCase()
-  const visible = term ? items.filter((c) => c.description.toLowerCase().includes(term)) : items
+  const visible = !search && term ? items.filter((c) => c.description.toLowerCase().includes(term)) : items
 
   return (
     <>
