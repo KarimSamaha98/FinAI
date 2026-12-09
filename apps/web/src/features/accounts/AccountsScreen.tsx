@@ -581,8 +581,6 @@ export function AccountsScreen() {
           onClose={() => setReconcileAnchor(null)}
           anchor={reconcileAnchor}
           existingGroup={groups.find((g) => g.kind === 'link' && g.members.some((m) => m.transactionId === reconcileAnchor.id)) ?? null}
-          allGroups={groups}
-          transactions={transactions}
           categories={categories}
           accounts={accounts}
           onCreateGroup={handleCreateGroup}
