@@ -1292,6 +1292,11 @@ dialog::backdrop {
   font: var(--type-footnote);
 }
 
+.home-hero-breakdown {
+  color: var(--text-muted);
+  font: var(--type-footnote);
+}
+
 .home-hero-chart {
   min-height: 260px;
 }
