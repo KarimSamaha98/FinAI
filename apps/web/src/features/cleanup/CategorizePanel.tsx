@@ -226,11 +226,9 @@ export function CategorizePanel({ uncategorized, categorized, categories, loadin
             </div>
           )}
 
-          {/* Always present (disabled until something is ticked), so ticking a box doesn't resize the modal. */}
-          <div className={`cleanup-bulk${selected.size > 0 ? '' : ' is-idle'}`} role="region" aria-label="Selected merchants">
-            <span className="cleanup-bulk-count">
-              {selected.size > 0 ? `${count(selectedIds.length, 'transaction', 'transactions')} selected` : 'Tick merchants to categorize them together'}
-            </span>
+          {/* Always laid out but hidden until something is ticked, so ticking a box doesn't resize the modal. */}
+          <div className={`cleanup-bulk${selected.size > 0 ? '' : ' is-idle'}`} role="region" aria-label="Selected merchants" aria-hidden={selected.size === 0}>
+            <span className="cleanup-bulk-count">{count(selectedIds.length, 'transaction', 'transactions')} selected</span>
             <CategorySelect categories={categories} value={bulkCategory} onChange={setBulkCategory} aria-label="Category for the selected merchants" />
             <Button size="sm" variant="ghost" disabled={selected.size === 0} onClick={() => setSelected(new Set())}>
               Clear

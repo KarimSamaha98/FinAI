@@ -5923,9 +5923,9 @@ label.cleanup-check {
   font-weight: 500;
 }
 
-.cleanup-bulk.is-idle .cleanup-bulk-count {
-  font-weight: 400;
-  color: var(--text-muted);
+/* Nothing ticked: the bar keeps its space (no jump when it appears) but shows nothing. */
+.cleanup-bulk.is-idle {
+  visibility: hidden;
 }
 
 /* The modal scrolls; the progress stays pinned at its top. */
