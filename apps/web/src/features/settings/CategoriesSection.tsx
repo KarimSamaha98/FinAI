@@ -12,6 +12,16 @@ import { CategoryIcon } from '../../components/categoryIcons'
 import { CATEGORY_ICON_KEYS, DEFAULT_CATEGORY_ICON } from '../../lib/categoryIconKeys'
 import { useCategories } from '../../hooks/useCategories'
 
+/** Icon → names of the active categories using it, leaving out `exceptId` (the one being renamed). */
+function iconUsage(categories: Category[], exceptId?: string): Map<CategoryIconKey, string[]> {
+  const usage = new Map<CategoryIconKey, string[]>()
+  for (const c of categories) {
+    if (!c.icon || c.id === exceptId) continue
+    usage.set(c.icon, [...(usage.get(c.icon) ?? []), c.name])
+  }
+  return usage
+}
+
 /** Name + icon prompt shared by Add and Rename. */
 function CategoryNameModal({
   title,
@@ -26,8 +36,8 @@ function CategoryNameModal({
   submitLabel: string
   initialName: string
   initialIcon: CategoryIconKey | null
-  /** Icons other categories already use; they're shown but can't be picked, so every icon stays unique. */
-  takenIcons: Set<CategoryIconKey>
+  /** Icons other categories already use, with those categories' names. They can still be picked. */
+  takenIcons: Map<CategoryIconKey, string[]>
   onSubmit: (name: string, icon: CategoryIconKey) => Promise<void>
   onClose: () => void
 }) {
@@ -40,6 +50,9 @@ function CategoryNameModal({
   const [error, setError] = useState<string | null>(null)
   const trimmed = name.trim()
   const unchanged = trimmed === initialName.trim() && icon === (initialIcon ?? DEFAULT_CATEGORY_ICON)
+  const available = CATEGORY_ICON_KEYS.filter((option) => !takenIcons.has(option.key))
+  const used = CATEGORY_ICON_KEYS.filter((option) => takenIcons.has(option.key))
+  const sharedWith = takenIcons.get(icon)
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
@@ -64,26 +77,44 @@ function CategoryNameModal({
         </label>
         <div className="field-group">
           <span className="field-label">Icon</span>
-          <div className="icon-picker" role="radiogroup" aria-label="Category icon">
-            {CATEGORY_ICON_KEYS.map((option) => {
-              const taken = takenIcons.has(option.key)
-              return (
-              <button
-                key={option.key}
-                type="button"
-                role="radio"
-                aria-checked={icon === option.key}
-                aria-label={taken ? `${option.label} (used by another category)` : option.label}
-                title={taken ? `${option.label} — used by another category` : option.label}
-                className={`icon-picker-option${icon === option.key ? ' is-selected' : ''}`}
-                disabled={taken}
-                onClick={() => setIcon(option.key)}
-              >
-                <CategoryIcon name={option.key} size={18} />
-              </button>
-              )
-            })}
+          {/* Available first; icons other categories use can still be picked (the two then look alike). */}
+          <div className="icon-picker-groups" role="radiogroup" aria-label="Category icon">
+            {[
+              { label: 'Available', options: available },
+              { label: 'Already used', options: used },
+            ]
+              .filter((group) => group.options.length > 0)
+              .map((group) => (
+                <div key={group.label} className="icon-picker-group">
+                  <span className="icon-picker-heading">{group.label}</span>
+                  <div className="icon-picker">
+                    {group.options.map((option) => {
+                      const usedBy = takenIcons.get(option.key)
+                      const name = usedBy ? `${option.label}, used by ${usedBy.join(', ')}` : option.label
+                      return (
+                        <button
+                          key={option.key}
+                          type="button"
+                          role="radio"
+                          aria-checked={icon === option.key}
+                          aria-label={name}
+                          title={name}
+                          className={`icon-picker-option${usedBy ? ' is-used' : ''}${icon === option.key ? ' is-selected' : ''}`}
+                          onClick={() => setIcon(option.key)}
+                        >
+                          <CategoryIcon name={option.key} size={18} />
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+              ))}
           </div>
+          {sharedWith && (
+            <p className="field-hint">
+              {sharedWith.join(', ')} {sharedWith.length === 1 ? 'already uses' : 'already use'} this icon, so they’ll look the same in your transactions.
+            </p>
+          )}
         </div>
         {error && <Alert variant="error">{error}</Alert>}
         <div className="sheet-actions">
@@ -344,7 +375,7 @@ export function CategoriesSection() {
           submitLabel="Add"
           initialName=""
           initialIcon={null}
-          takenIcons={new Set(activeCategories.flatMap((c) => (c.icon ? [c.icon] : [])))}
+          takenIcons={iconUsage(activeCategories)}
           onSubmit={async (name, icon) => {
             await createCategory({ name, icon })
           }}
@@ -357,7 +388,7 @@ export function CategoriesSection() {
           submitLabel="Save"
           initialName={dialog.category.name}
           initialIcon={dialog.category.icon}
-          takenIcons={new Set(activeCategories.flatMap((c) => (c.icon && c.id !== dialog.category.id ? [c.icon] : [])))}
+          takenIcons={iconUsage(activeCategories, dialog.category.id)}
           onSubmit={async (name, icon) => {
             await renameCategory(dialog.category.id, name, icon)
           }}

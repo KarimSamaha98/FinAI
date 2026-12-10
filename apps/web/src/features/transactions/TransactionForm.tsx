@@ -83,11 +83,16 @@ export function TransactionForm({
   )
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // Until the user picks a currency, it follows the chosen account (its own currency,
+  // or the home currency for a mixed-currency account), including when the profile
+  // or the accounts finish loading after the form opens. Editing keeps the saved one.
+  const [currencyChosen, setCurrencyChosen] = useState(!!initialValues)
+  const currencyCode = currencyChosen ? values.currencyCode : getDefaultCurrencyForAccount(values.accountId, accounts, homeCurrency ?? 'USD')
 
-  const foreign = !!homeCurrency && values.currencyCode !== homeCurrency
+  const foreign = !!homeCurrency && currencyCode !== homeCurrency
   const showFx = allowFxOverride && foreign
   const { rate: autoRate, loading: rateLoading } = useFxRate(
-    showFx ? values.currencyCode : null,
+    showFx ? currencyCode : null,
     showFx ? homeCurrency : null,
     showFx ? values.date : null,
   )
@@ -98,14 +103,10 @@ export function TransactionForm({
     setValues({ ...values, fxMode: mode, fxRateOverride: seed })
   }
 
+  /** A new account brings its currency back, replacing any earlier pick. */
   function handleAccountChange(accountId: string | null) {
-    if (!homeCurrency) {
-      setValues({ ...values, accountId })
-      return
-    }
-    
-    const newCurrency = getDefaultCurrencyForAccount(accountId, accounts, homeCurrency)
-    setValues({ ...values, accountId, currencyCode: newCurrency })
+    setValues({ ...values, accountId })
+    setCurrencyChosen(false)
   }
 
   async function handleSubmit(event: FormEvent) {
@@ -134,7 +135,7 @@ export function TransactionForm({
       await onSubmit({
         date: values.date,
         amount: values.type === 'expense' ? -amount : amount,
-        currencyCode: values.currencyCode,
+        currencyCode,
         description: values.description,
         categoryId: values.categoryId,
         accountId: values.accountId,
@@ -150,6 +151,13 @@ export function TransactionForm({
 
   return (
     <form onSubmit={handleSubmit} className="form-stack">
+      {/* Account first: its currency fills in the Currency field below. */}
+      {!fixedAccountId && (
+        <label>
+          Account
+          <AccountSelect accounts={accounts} value={values.accountId} onChange={handleAccountChange} />
+        </label>
+      )}
       <SegmentedControl
         className="segmented--block"
         ariaLabel="Type"
@@ -176,7 +184,14 @@ export function TransactionForm({
         </label>
         <label>
           Currency
-          <FieldSelect value={values.currencyCode} options={currencyOptions} onChange={(currencyCode) => setValues({ ...values, currencyCode })} />
+          <FieldSelect
+            value={currencyCode}
+            options={currencyOptions}
+            onChange={(picked) => {
+              setValues({ ...values, currencyCode: picked })
+              setCurrencyChosen(true)
+            }}
+          />
         </label>
       </div>
       <label>
@@ -193,12 +208,6 @@ export function TransactionForm({
           <FieldDatePicker required value={values.date} onChange={(date) => setValues({ ...values, date })} />
         </label>
       </div>
-      {!fixedAccountId && (
-        <label>
-          Account
-          <AccountSelect accounts={accounts} value={values.accountId} onChange={handleAccountChange} />
-        </label>
-      )}
       {showFx && (
         <div className="field-group">
           <span className="field-label">Exchange rate to your home currency</span>
