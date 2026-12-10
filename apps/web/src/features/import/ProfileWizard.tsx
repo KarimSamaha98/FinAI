@@ -114,11 +114,6 @@ function guessMapping(data: string[][]): { mapping: Mapping; signMode: SignMode 
   return { mapping, signMode }
 }
 
-/** A line of the file in one short string, for choosing where the transactions start. */
-function lineText(row: string[]): string {
-  return row.map((cell) => cell.trim()).filter(Boolean).join(' · ') || '(empty)'
-}
-
 /**
  * Teaches Frugal AI how to read one bank's CSV, on a single screen: the file's
  * first rows with a "what's in this column?" picker over each column (pre-filled
@@ -375,8 +370,12 @@ export function ProfileWizard({ accountId, account, accountCurrency, defaultName
   return (
     <div className="mapper">
       <Card
-        title="Match the columns"
-        description="Tell us what each column holds. We’ve filled in our best guesses; change any that are wrong."
+        title={editingStart ? 'Where do the transactions start?' : 'Match the columns'}
+        description={
+          editingStart
+            ? 'Click the line with your first transaction. Lines above it are skipped.'
+            : 'Tell us what each column holds. We’ve filled in our best guesses; change any that are wrong.'
+        }
         flush
       >
         <DataStartPicker
@@ -385,9 +384,16 @@ export function ProfileWizard({ accountId, account, accountCurrency, defaultName
           hasHeader={hasHeader}
           editing={editingStart}
           onEdit={() => setEditingStart(true)}
-          onDone={() => setEditingStart(false)}
-          onChange={(line, withHeader) => applyStart(rawRows, withHeader && line > 0 ? line - 1 : line, withHeader && line > 0)}
+          onCancel={() => setEditingStart(false)}
+          onPick={(line) => {
+            // The line above holds column names unless it's itself a transaction; the summary's checkbox can override.
+            const withHeader = line > 0 && !looksLikeTransaction(rawRows[line - 1])
+            applyStart(rawRows, withHeader ? line - 1 : line, withHeader)
+            setEditingStart(false)
+          }}
+          onHeaderChange={(withHeader) => applyStart(rawRows, withHeader ? firstTransactionLine - 1 : firstTransactionLine, withHeader)}
         />
+        {!editingStart && (
         <div className="mapper-table-scroll">
           <table className="mapper-table">
             <thead>
@@ -423,8 +429,11 @@ export function ProfileWizard({ accountId, account, accountCurrency, defaultName
             </tbody>
           </table>
         </div>
+        )}
       </Card>
 
+      {/* Columns, details and preview wait until the start is chosen. */}
+      {!editingStart && (
       <div className="mapper-grid">
         <Card title="Details" description="Things the columns alone can’t tell us.">
           <div className="form-stack">
@@ -544,13 +553,15 @@ export function ProfileWizard({ accountId, account, accountCurrency, defaultName
         </Card>
       </div>
 
+      )}
+
       {error && <Alert variant="error">{error}</Alert>}
 
       <div className="wizard-nav">
         <Button variant="secondary" onClick={onCancel}>
           Back
         </Button>
-        <Button variant="primary" onClick={handleSave} loading={submitting} disabled={!ready}>
+        <Button variant="primary" onClick={handleSave} loading={submitting} disabled={!ready || editingStart}>
           Save and continue
         </Button>
       </div>
@@ -564,17 +575,19 @@ interface DataStartPickerProps {
   hasHeader: boolean
   editing: boolean
   onEdit: () => void
-  onDone: () => void
-  /** The line of the first transaction, and whether the line above it holds column names. */
-  onChange: (firstTransactionLine: number, hasHeader: boolean) => void
+  onCancel: () => void
+  /** A line was chosen as the first transaction. */
+  onPick: (firstTransactionLine: number) => void
+  onHeaderChange: (hasHeader: boolean) => void
 }
 
 /**
- * Where the transactions start: our suggestion in a sentence, with Edit to
- * pick the first transaction line from the top of the file (and say whether
- * the line above it has the column names).
+ * Where the transactions start. Normally a sentence with Edit (and a checkbox
+ * for whether the line above holds column names). Editing shows the top of
+ * the file in the same table as the column view; clicking a line picks it as
+ * the first transaction and returns to the columns.
  */
-function DataStartPicker({ rows, firstTransactionLine, hasHeader, editing, onEdit, onDone, onChange }: DataStartPickerProps) {
+function DataStartPicker({ rows, firstTransactionLine, hasHeader, editing, onEdit, onCancel, onPick, onHeaderChange }: DataStartPickerProps) {
   const lineNumber = firstTransactionLine + 1
   const summary =
     firstTransactionLine === 0
@@ -585,57 +598,77 @@ function DataStartPicker({ rows, firstTransactionLine, hasHeader, editing, onEdi
           ? `Skipping ${firstTransactionLine - 1} ${firstTransactionLine - 1 === 1 ? 'line' : 'lines'} at the top. Column names on line ${firstTransactionLine}; transactions start on line ${lineNumber}.`
           : `Skipping ${firstTransactionLine} ${firstTransactionLine === 1 ? 'line' : 'lines'} at the top; transactions start on line ${lineNumber}, with no column names.`
 
-  return (
-    <div className="mapper-options data-start">
-      <div className="data-start-summary">
-        <span>{summary}</span>
-        {editing ? (
-          <Button size="sm" variant="secondary" onClick={onDone}>
-            Done
-          </Button>
-        ) : (
+  if (!editing) {
+    return (
+      <div className="mapper-options data-start">
+        <div className="data-start-summary">
+          <span>{summary}</span>
           <Button size="sm" variant="ghost" onClick={onEdit}>
             Edit
           </Button>
+        </div>
+        {firstTransactionLine > 0 && (
+          <label className="checkbox-field">
+            <input type="checkbox" checked={hasHeader} onChange={(e) => onHeaderChange(e.target.checked)} />
+            Line {firstTransactionLine} has the column names
+          </label>
         )}
       </div>
-      {editing && (
-        <div className="data-start-editor">
-          <p className="field-hint">Click the line with your first transaction.</p>
-          <ol className="data-start-lines" aria-label="The first lines of the file">
-            {rows.slice(0, START_PICKER_LINES).map((row, line) => {
+    )
+  }
+
+  const lines = rows.slice(0, START_PICKER_LINES)
+  const width = Math.max(0, ...lines.map((row) => row.length))
+  return (
+    <>
+      <div className="mapper-options data-start">
+        <div className="data-start-summary">
+          <span>{summary}</span>
+          <Button size="sm" variant="secondary" onClick={onCancel}>
+            Cancel
+          </Button>
+        </div>
+      </div>
+      <div className="mapper-table-scroll data-start-scroll">
+        <table className="mapper-table data-start-table">
+          <thead>
+            <tr>
+              <th scope="col" className="data-start-number">Line</th>
+              {Array.from({ length: width }, (_, column) => (
+                <th key={column} scope="col">
+                  <span className="mapper-column-name">Column {column + 1}</span>
+                </th>
+              ))}
+              <th scope="col" className="data-start-status">
+                <span className="visually-hidden">Role</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {lines.map((row, line) => {
               const role = line === firstTransactionLine ? 'first' : hasHeader && line === firstTransactionLine - 1 ? 'header' : line < firstTransactionLine ? 'skipped' : 'data'
               return (
-                <li key={line}>
-                  <button
-                    type="button"
-                    className={`data-start-line is-${role}`}
-                    aria-pressed={line === firstTransactionLine}
-                    // The line above holds column names unless it's itself a transaction; the checkbox below can override.
-                    onClick={() => onChange(line, line > 0 && !looksLikeTransaction(rows[line - 1]))}
-                  >
-                    <span className="data-start-line-number">{line + 1}</span>
-                    <span className="data-start-line-text">{lineText(row)}</span>
+                <tr key={line} className={`data-start-row is-${role}`} onClick={() => onPick(line)}>
+                  <td className="data-start-number">
+                    <button type="button" className="data-start-pick" aria-label={`Use line ${line + 1} as the first transaction`} onClick={(e) => { e.stopPropagation(); onPick(line) }}>
+                      {line + 1}
+                    </button>
+                  </td>
+                  {Array.from({ length: width }, (_, column) => (
+                    <td key={column}>{row[column] ?? ''}</td>
+                  ))}
+                  <td className="data-start-status">
                     {role === 'first' && <span className="data-start-tag">First transaction</span>}
                     {role === 'header' && <span className="data-start-tag is-muted">Column names</span>}
                     {role === 'skipped' && <span className="data-start-tag is-muted">Skipped</span>}
-                  </button>
-                </li>
+                  </td>
+                </tr>
               )
             })}
-          </ol>
-          <label className="checkbox-field">
-            <input
-              type="checkbox"
-              checked={hasHeader}
-              disabled={firstTransactionLine === 0}
-              onChange={(e) => onChange(firstTransactionLine, e.target.checked)}
-            />
-            The line above it has the column names
-          </label>
-        </div>
-      )}
-    </div>
+          </tbody>
+        </table>
+      </div>
+    </>
   )
 }
 
