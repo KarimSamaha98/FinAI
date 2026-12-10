@@ -1,5 +1,4 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
 import { type DisplayRow, type MonthSplit, type Transaction, type TransactionView } from 'shared-types'
 import { SelectDropdown } from '../../components/SelectDropdown'
 import { SearchInput } from '../../components/SearchInput'
@@ -29,6 +28,7 @@ import { useDisplayRows } from '../../hooks/useDisplayRows'
 import { useUncategorizedTransactions } from '../../hooks/useUncategorizedTransactions'
 import { CategorizationDeck, type CategorizedRow } from '../import/CategorizationDeck'
 import { UncategorizedNotice } from './UncategorizedNotice'
+import { CategorizeModal } from '../cleanup/CategorizeModal'
 import { FlaggedNotice } from './FlaggedNotice'
 import { useFlaggedTransactions } from '../../hooks/useFlaggedTransactions'
 import { groupsApi, useGroups } from '../../hooks/useGroups'
@@ -76,8 +76,8 @@ function toFormValues(transaction: Transaction): TransactionFormValues {
   }
 }
 
-/** From this many uncategorized transactions, the notice opens the clean-up page instead of the one-at-a-time deck. */
-const CLEANUP_PAGE_THRESHOLD = 25
+/** From this many uncategorized transactions, the notice opens categorize-by-merchant instead of the one-at-a-time deck. */
+const MERCHANT_MODAL_THRESHOLD = 25
 
 export function AccountsScreen() {
   // Every ledger setting lives in the URL, so Back (from account settings,
@@ -86,7 +86,6 @@ export function AccountsScreen() {
   // ?category=, ?view=, ?sort=&dir=, ?q=, ?flagged=1. Defaults are left out.
   // Insights' breakdowns link here ("Open in Transactions") with ?from=&to=&category=.
   const [searchParams, updateParams] = useUrlState()
-  const navigate = useNavigate()
   const selectedParam = searchParams.get('selected') ?? ''
   const selectedIds = useMemo(() => selectedParam.split(',').filter(Boolean), [selectedParam])
   function setSelectedIds(ids: string[]) {
@@ -157,6 +156,7 @@ export function AccountsScreen() {
   const { transactions: uncategorized, refresh: refreshUncategorized, categorize } = useUncategorizedTransactions(accountIds)
   const { count: flaggedCount } = useFlaggedTransactions(accountIds)
   const [showCategorizeDeck, setShowCategorizeDeck] = useState(false)
+  const [showMerchantModal, setShowMerchantModal] = useState(false)
 
   /** Anything that can add, remove or recategorize a transaction also updates the uncategorized notice. */
   async function refreshLedger() {
@@ -166,11 +166,10 @@ export function AccountsScreen() {
   // Choices made so far in the categorize deck, so closing it (✕) still saves them.
   const deckProgressRef = useRef<CategorizedRow[]>([])
 
-  // A few go through the one-at-a-time deck; a backlog goes to the clean-up
-  // page, which categorizes by merchant and finds duplicates first.
+  // A few go through the one-at-a-time deck; a backlog is categorized a merchant at a time.
   function openCategorizeDeck() {
-    if (uncategorized.length >= CLEANUP_PAGE_THRESHOLD) {
-      navigate('/cleanup')
+    if (uncategorized.length >= MERCHANT_MODAL_THRESHOLD) {
+      setShowMerchantModal(true)
       return
     }
     deckProgressRef.current = []
@@ -516,6 +515,8 @@ export function AccountsScreen() {
           }}
         />
       )}
+
+      {showMerchantModal && <CategorizeModal open={showMerchantModal} onClose={() => setShowMerchantModal(false)} />}
 
       {showCategorizeDeck && (
         <Modal open={showCategorizeDeck} onClose={() => handleCategorizeDone(deckProgressRef.current)} title="Categorize transactions">

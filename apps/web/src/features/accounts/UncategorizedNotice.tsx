@@ -5,7 +5,7 @@ interface UncategorizedNoticeProps {
   onOpen: () => void
 }
 
-/** "N uncategorized transactions": opens the categorize deck, or the clean-up page for a backlog. Hidden at zero. */
+/** "N uncategorized transactions": opens the categorize deck, or categorize-by-merchant for a backlog. Hidden at zero. */
 export function UncategorizedNotice({ count, onOpen }: UncategorizedNoticeProps) {
   if (count === 0) return null
   return (

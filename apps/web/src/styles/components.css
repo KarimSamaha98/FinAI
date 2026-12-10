@@ -1026,6 +1026,10 @@ dialog::backdrop {
   width: min(44rem, calc(100vw - 2rem));
 }
 
+.sheet--xl {
+  width: min(60rem, calc(100vw - 2rem));
+}
+
 .sheet[open] {
   animation: sheet-in var(--duration-base) var(--ease-out);
 }
@@ -5795,10 +5799,6 @@ dialog::backdrop {
 
 /* ── Clean up (duplicates + categorize by merchant) ────────────────────── */
 
-.segmented.cleanup-steps {
-  align-self: flex-start;
-}
-
 .cleanup-toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -5812,11 +5812,6 @@ dialog::backdrop {
 .cleanup-toolbar .search-input,
 .cleanup-toolbar > :only-child {
   flex: 1 1 16rem;
-}
-
-.cleanup-toolbar-actions {
-  display: flex;
-  gap: var(--space-2);
 }
 
 /* label.… beats the global form-label rule, which stacks a label's contents. */
@@ -5887,20 +5882,6 @@ label.cleanup-check {
   white-space: nowrap;
 }
 
-.cleanup-row-count {
-  flex: none;
-  font: var(--type-footnote);
-  font-weight: 600;
-  color: var(--text-muted);
-}
-
-.cleanup-row-amount {
-  flex: none;
-  min-width: 6.5rem;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-
 .cleanup-row-actions {
   display: flex;
   flex: none;
@@ -5933,13 +5914,41 @@ label.cleanup-check {
   gap: var(--space-2);
   padding: var(--space-3) var(--space-5);
   border-top: 1px solid var(--separator-opaque);
-  background: var(--surface);
+  background: var(--surface-raised);
   box-shadow: 0 -4px 12px rgb(0 0 0 / 6%);
 }
 
 .cleanup-bulk-count {
   flex: 1 1 auto;
   font-weight: 500;
+}
+
+/* The modal scrolls; the progress stays pinned at its top. */
+.cleanup-progress-block {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  margin: 0 calc(-1 * var(--space-5));
+  padding: var(--space-3) var(--space-5);
+  border-bottom: 1px solid var(--separator);
+  background: var(--surface-raised);
+}
+
+.cleanup-progress-percent {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.cleanup-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+/* The merchant list runs edge to edge in the modal; its rows carry their own padding. */
+.cleanup-merchants {
+  margin: 0 calc(-1 * var(--space-5)) calc(-1 * var(--space-5));
+  border-top: 1px solid var(--separator);
 }
 
 .cleanup-progress {

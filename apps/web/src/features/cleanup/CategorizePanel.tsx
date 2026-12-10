@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react'
 import type { Category, Transaction } from 'shared-types'
-import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { Alert } from '../../components/Alert'
 import { Badge } from '../../components/Badge'
@@ -131,29 +130,32 @@ export function CategorizePanel({ uncategorized, categorized, categories, loadin
     }
   }
 
-  if (loading) {
-    return (
-      <Card>
-        <SkeletonList rows={8} />
-      </Card>
-    )
-  }
+  if (loading) return <SkeletonList rows={8} />
   if (error) return <Alert variant="error">{error}</Alert>
 
-  const total = remaining.length + doneThisVisit
-  const progress = total > 0 ? doneThisVisit / total : 1
+  // Overall completion: categorized out of every transaction, so it carries over between visits.
+  const total = uncategorized.length + categorized.length
+  const progress = total > 0 ? (total - remaining.length) / total : 1
+  const percent = Math.floor(progress * 100)
+
+  // Every group matching the search, not just the ones shown so far.
+  const shownIds = shown.map((g) => g.id)
+  const allShownSelected = shownIds.length > 0 && shownIds.every((id) => selected.has(id))
 
   return (
-    <>
-      <Card>
+    <div className="cleanup-panel">
+      <section className="cleanup-progress-block">
         <div className="cleanup-progress">
           <div>
             <span className="cleanup-progress-value">{remaining.length.toLocaleString()}</span>
             <span className="cleanup-progress-label"> uncategorized left in {count(groups.length, 'group', 'groups')}</span>
           </div>
-          {doneThisVisit > 0 && <span className="cleanup-progress-label">{count(doneThisVisit, 'transaction', 'transactions')} categorized so far</span>}
+          <span className="cleanup-progress-percent">
+            {percent}% categorized
+            {doneThisVisit > 0 && <span className="cleanup-progress-label"> · {count(doneThisVisit, 'transaction', 'transactions')} this time</span>}
+          </span>
         </div>
-        <div className="cleanup-progress-track" role="progressbar" aria-label="Categorized" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)}>
+        <div className="cleanup-progress-track" role="progressbar" aria-label="Categorized" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
           <div className="cleanup-progress-fill" style={{ width: `${progress * 100}%` }} />
         </div>
         {lastApplied && (
@@ -166,16 +168,33 @@ export function CategorizePanel({ uncategorized, categorized, categories, loadin
             </Button>
           </div>
         )}
-      </Card>
+      </section>
 
       {remaining.length === 0 ? (
-        <Card>
-          <EmptyState title="Everything is categorized" description="Nothing is waiting for a category. New imports will show up here if you skip any." />
-        </Card>
+        <EmptyState title="Everything is categorized" description="Nothing is waiting for a category. New imports will show up here if you skip any." />
       ) : (
-        <Card flush title="By merchant" description="One pick categorizes every transaction in a group. Split a group by amount when the same description means different things.">
+        <section className="cleanup-merchants" aria-label="By merchant">
           <div className="cleanup-toolbar">
             <SearchInput value={search} onChange={(v) => { setSearch(v); setVisible(PAGE_SIZE) }} aria-label="Search merchants" />
+            {query && shown.length > 0 && (
+              <label className="cleanup-check">
+                <input
+                  type="checkbox"
+                  checked={allShownSelected}
+                  onChange={() =>
+                    setSelected((prev) => {
+                      const next = new Set(prev)
+                      for (const id of shownIds) {
+                        if (allShownSelected) next.delete(id)
+                        else next.add(id)
+                      }
+                      return next
+                    })
+                  }
+                />
+                Select all {count(shown.length, 'match', 'matches')}
+              </label>
+            )}
           </div>
           {actionError && <Alert variant="error">{actionError}</Alert>}
           {shown.length === 0 ? (
@@ -225,9 +244,9 @@ export function CategorizePanel({ uncategorized, categorized, categories, loadin
               </Button>
             </div>
           )}
-        </Card>
+        </section>
       )}
-    </>
+    </div>
   )
 }
 
@@ -280,19 +299,17 @@ function MerchantGroupRow({ group: g, categories, split, selected, busy, pickFor
           )}
         </div>
         <div className="cleanup-row-actions">
+          {!split && g.suggestedCategoryId && pick === g.suggestedCategoryId && <Badge variant="accent">Suggested</Badge>}
+          {!split && <CategorySelect categories={categories} value={pick} onChange={(id) => onPick(g.id, id)} aria-label={`Category for ${g.label}`} />}
           {g.amounts.length > 1 && (
             <Button size="sm" variant="ghost" aria-expanded={split} onClick={onToggleSplit}>
               {split ? 'Treat as one' : `Split by amount (${g.amounts.length})`}
             </Button>
           )}
           {!split && (
-            <>
-              {g.suggestedCategoryId && pick === g.suggestedCategoryId && <Badge variant="accent">Suggested</Badge>}
-              <CategorySelect categories={categories} value={pick} onChange={(id) => onPick(g.id, id)} aria-label={`Category for ${g.label}`} />
-              <Button size="sm" variant="secondary" disabled={!pick} loading={busy === g.id} onClick={() => onApply(g.id, g.transactionIds, pick, g.label)}>
-                Apply to {g.transactionIds.length.toLocaleString()}
-              </Button>
-            </>
+            <Button size="sm" variant="secondary" disabled={!pick} loading={busy === g.id} onClick={() => onApply(g.id, g.transactionIds, pick, g.label)}>
+              Apply to {g.transactionIds.length.toLocaleString()}
+            </Button>
           )}
         </div>
       </div>
