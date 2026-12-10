@@ -95,6 +95,8 @@ export const importProfiles = pgTable(
     accountId: uuid('account_id').references(() => accounts.id),
     name: text('name').notNull(),
     hasHeader: boolean('has_header').notNull(),
+    // Lines before the column names / first transaction (bank preambles); blank lines aren't counted.
+    skipRows: integer('skip_rows').notNull().default(0),
     delimiter: text('delimiter').notNull().default(','),
     columnMapping: jsonb('column_mapping').notNull().$type<ColumnMapping>(),
     dateFormat: text('date_format').notNull(),

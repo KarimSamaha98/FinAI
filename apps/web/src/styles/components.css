@@ -1880,8 +1880,97 @@ dialog::backdrop {
 }
 
 .mapper-table-scroll {
-  overflow-x: auto;
+  /* Ten rows, about five in view: scroll for the rest. The column pickers stay pinned. */
+  max-height: 15.5rem;
+  overflow: auto;
   border-top: 1px solid var(--separator);
+}
+
+.mapper-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+/* Where the transactions start: a sentence with Edit, and a line picker. */
+.data-start {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.data-start-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  color: var(--text-muted);
+}
+
+.data-start-scroll {
+  max-height: 24rem;
+}
+
+/* The top of the file, in the column view's table: click a row to start there. */
+.data-start-row {
+  cursor: pointer;
+}
+
+.data-start-row:hover td {
+  background: var(--fill-quaternary);
+}
+
+.data-start-row.is-skipped td,
+.data-start-row.is-header td {
+  color: var(--text-muted);
+}
+
+.data-start-row.is-first td {
+  background: var(--tint-soft);
+  font-weight: 600;
+}
+
+.mapper-table .data-start-number {
+  width: 3.5rem;
+  min-width: 3.5rem;
+}
+
+.data-start-pick {
+  min-width: 2rem;
+  padding: 0.1rem 0.35rem;
+  border: 1px solid var(--stroke-control);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: var(--type-footnote);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.data-start-pick:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.mapper-table .data-start-status {
+  min-width: 9rem;
+  text-align: right;
+}
+
+.data-start-tag {
+  flex: none;
+  padding: 0.05rem 0.4rem;
+  border-radius: var(--radius-sm);
+  background: var(--accent);
+  color: var(--on-tint);
+  font: var(--type-caption-2);
+  font-weight: 600;
+}
+
+.data-start-tag.is-muted {
+  background: var(--fill-tertiary);
+  color: var(--text-muted);
 }
 
 .mapper-table {
