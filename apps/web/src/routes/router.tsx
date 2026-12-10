@@ -11,6 +11,7 @@ import { InsightTransactionsPage } from '../features/charts/InsightTransactionsP
 import { SettingsPage } from '../features/settings/SettingsPage'
 import { PeoplePage, PersonRedirect } from '../features/people/PeoplePage'
 import { InboxPage } from '../features/inbox/InboxPage'
+import { CleanupPage } from '../features/cleanup/CleanupPage'
 
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
@@ -36,6 +37,7 @@ export const router = createBrowserRouter([
           { path: 'people/:contactId', element: <PersonRedirect /> },
           // Connection requests from other Frugal users, and answers to the user's own.
           { path: 'inbox', element: <InboxPage /> },
+          { path: 'cleanup', element: <CleanupPage /> },
         ],
       },
     ],

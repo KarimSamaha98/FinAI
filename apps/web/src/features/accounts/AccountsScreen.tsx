@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { type DisplayRow, type MonthSplit, type Transaction, type TransactionView } from 'shared-types'
 import { SelectDropdown } from '../../components/SelectDropdown'
 import { SearchInput } from '../../components/SearchInput'
@@ -75,6 +76,9 @@ function toFormValues(transaction: Transaction): TransactionFormValues {
   }
 }
 
+/** From this many uncategorized transactions, the notice opens the clean-up page instead of the one-at-a-time deck. */
+const CLEANUP_PAGE_THRESHOLD = 25
+
 export function AccountsScreen() {
   // Every ledger setting lives in the URL, so Back (from account settings,
   // or to Insights and forward again) and reload bring the view back as it
@@ -82,6 +86,7 @@ export function AccountsScreen() {
   // ?category=, ?view=, ?sort=&dir=, ?q=, ?flagged=1. Defaults are left out.
   // Insights' breakdowns link here ("Open in Transactions") with ?from=&to=&category=.
   const [searchParams, updateParams] = useUrlState()
+  const navigate = useNavigate()
   const selectedParam = searchParams.get('selected') ?? ''
   const selectedIds = useMemo(() => selectedParam.split(',').filter(Boolean), [selectedParam])
   function setSelectedIds(ids: string[]) {
@@ -161,7 +166,13 @@ export function AccountsScreen() {
   // Choices made so far in the categorize deck, so closing it (✕) still saves them.
   const deckProgressRef = useRef<CategorizedRow[]>([])
 
+  // A few go through the one-at-a-time deck; a backlog goes to the clean-up
+  // page, which categorizes by merchant and finds duplicates first.
   function openCategorizeDeck() {
+    if (uncategorized.length >= CLEANUP_PAGE_THRESHOLD) {
+      navigate('/cleanup')
+      return
+    }
     deckProgressRef.current = []
     setShowCategorizeDeck(true)
   }
