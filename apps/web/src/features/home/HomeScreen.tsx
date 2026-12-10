@@ -130,14 +130,6 @@ export function HomeScreen() {
                 <span className="home-hero-label">Net worth</span>
                 <PrivateAmount amount={netWorth.total} currencyCode={netWorth.homeCurrencyCode} className={`mono home-hero-amount ${balanceClass(netWorth.total)}`} />
                 <span className="home-hero-asof">as of {formatDate(netWorth.asOf)}</span>
-                {netWorth.peopleTotal !== 0 && (
-                  // Net worth = accounts + balances with people: show both parts so it adds up.
-                  <span className="home-hero-breakdown">
-                    Accounts <PrivateAmount amount={netWorth.accountsTotal} currencyCode={netWorth.homeCurrencyCode} className="mono" />
-                    {' · '}
-                    People <PrivateAmount amount={netWorth.peopleTotal} currencyCode={netWorth.homeCurrencyCode} className="mono" />
-                  </span>
-                )}
               </div>
               <div className="home-hero-tools">
                 <PrivacyToggle variant="filled" size="regular" />

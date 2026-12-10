@@ -22,8 +22,6 @@ const netWorth: NetWorth = {
   asOf: '2026-11-30',
   homeCurrencyCode: 'USD',
   total: 33198.57,
-  accountsTotal: 33073.57,
-  peopleTotal: 125,
   accounts: accountSummaries.map((a) => ({ id: a.id, name: a.name, institution: a.institution, type: a.type, currencyCode: a.currencyCode, balance: a.balance })),
 }
 
