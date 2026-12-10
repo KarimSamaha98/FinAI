@@ -15,7 +15,7 @@ import { ExchangeRatesService } from '../exchange-rates/exchange-rates.service.j
 import { roundMoney } from '../exchange-rates/conversion.js'
 import { buildBuckets, resolveGranularity } from '../reporting/buckets.js'
 import { linkedCurrencyCodes, loadPeopleBalances } from '../people/people-store.js'
-import { countingTransactions, homeBalanceAt, isMultiCurrency, netWorthTotals, ownBalanceAt, type CountingTx } from './balance.js'
+import { countingTransactions, homeBalanceAt, isMultiCurrency, ownBalanceAt, type CountingTx } from './balance.js'
 
 type AccountRow = typeof accounts.$inferSelect
 
@@ -210,33 +210,32 @@ export class AccountsService {
       const accountRows = await tx.select().from(accounts).where(eq(accounts.isArchived, false)).orderBy(accounts.name)
       const summaries = await Promise.all(accountRows.map((row) => this.toSummary(tx, row, homeCurrencyCode)))
 
-      // Each account's nominal balance (in its balanceCurrencyCode), converted
-      // to home once at today's rate.
       const netAccounts: NetWorthAccount[] = []
-      const accountHomeBalances: number[] = []
+      let total = 0
+
       for (const summary of summaries) {
-        const rate =
-          summary.balanceCurrencyCode === homeCurrencyCode ? 1 : await this.exchangeRates.requireRate(summary.balanceCurrencyCode, homeCurrencyCode, asOf)
-        accountHomeBalances.push(summary.balance * rate)
+        if (summary.balanceCurrencyCode === homeCurrencyCode) {
+          total += summary.balance
+          netAccounts.push(toNetWorthAccount(summary, summary.balance))
+          continue
+        }
+        const rate = await this.exchangeRates.requireRate(summary.balanceCurrencyCode, homeCurrencyCode, asOf)
+        total += summary.balance * rate
         netAccounts.push(toNetWorthAccount(summary, summary.balance))
       }
 
       // Balances with people: what they owe the user adds, what the user owes
       // subtracts, each converted once at today's rate (a stock, like balances).
-      const peopleHomeBalances: number[] = []
       for (const balance of await loadPeopleBalances(tx)) {
         if (balance.now === 0) continue
         const rate = balance.currencyCode === homeCurrencyCode ? 1 : await this.exchangeRates.requireRate(balance.currencyCode, homeCurrencyCode, asOf)
-        peopleHomeBalances.push(balance.now * rate)
+        total += balance.now * rate
       }
 
-      const { total, accountsTotal, peopleTotal } = netWorthTotals(accountHomeBalances, peopleHomeBalances)
       return {
         asOf,
         homeCurrencyCode,
-        total,
-        accountsTotal,
-        peopleTotal,
+        total: roundMoney(total),
         accounts: netAccounts,
       }
     })

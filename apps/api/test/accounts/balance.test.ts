@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { countingTransactions, homeBalanceAt, isMultiCurrency, netWorthTotals, ownBalanceAt, type CountingTx } from '../../src/modules/accounts/balance.js'
+import { countingTransactions, homeBalanceAt, isMultiCurrency, ownBalanceAt, type CountingTx } from '../../src/modules/accounts/balance.js'
 import { FxUnavailableError } from '../../src/modules/exchange-rates/fx-unavailable.error.js'
 
 const checking = { currencyCode: 'CAD', startingBalance: '1000.00', balanceAsOf: '2026-11-01' }
@@ -43,15 +43,5 @@ describe('account balance (nominal)', () => {
   it('a multi-currency row with no converted value fails loudly', () => {
     const counting = [{ date: '2026-11-03', amount: -10, currencyCode: 'USD', convertedValue: null }]
     expect(() => homeBalanceAt(checking, counting, 1, 'CAD')).toThrow(FxUnavailableError)
-  })
-})
-
-describe('net worth', () => {
-  it('is every account balance plus every balance with people', () => {
-    expect(netWorthTotals([1000, -450.5, 2500.25], [30, -12.4])).toEqual({ accountsTotal: 3049.75, peopleTotal: 17.6, total: 3067.35 })
-  })
-
-  it('with no people, is just the accounts', () => {
-    expect(netWorthTotals([100], [])).toEqual({ accountsTotal: 100, peopleTotal: 0, total: 100 })
   })
 })

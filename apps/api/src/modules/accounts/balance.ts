@@ -71,10 +71,3 @@ export function homeBalanceAt(
   }
   return roundMoney(balance)
 }
-
-/** Net worth = every account balance + every balance with people, each already in home currency. */
-export function netWorthTotals(accountHomeBalances: number[], peopleHomeBalances: number[]) {
-  const accountsTotal = roundMoney(accountHomeBalances.reduce((sum, b) => sum + b, 0))
-  const peopleTotal = roundMoney(peopleHomeBalances.reduce((sum, b) => sum + b, 0))
-  return { accountsTotal, peopleTotal, total: roundMoney(accountsTotal + peopleTotal) }
-}
