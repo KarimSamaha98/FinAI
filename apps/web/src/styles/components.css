@@ -1026,6 +1026,10 @@ dialog::backdrop {
   width: min(44rem, calc(100vw - 2rem));
 }
 
+.sheet--xl {
+  width: min(60rem, calc(100vw - 2rem));
+}
+
 .sheet[open] {
   animation: sheet-in var(--duration-base) var(--ease-out);
 }
@@ -5791,4 +5795,237 @@ dialog::backdrop {
 .username-field input {
   width: 100%;
   padding-left: 1.6rem;
+}
+
+/* ── Clean up (duplicates + categorize by merchant) ────────────────────── */
+
+.cleanup-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-5);
+  border-bottom: 1px solid var(--separator);
+}
+
+.cleanup-toolbar .search-input,
+.cleanup-toolbar > :only-child {
+  flex: 1 1 16rem;
+}
+
+/* label.… beats the global form-label rule, which stacks a label's contents. */
+label.cleanup-check {
+  display: inline-flex;
+  flex: none;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-2);
+  font: var(--type-footnote);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.cleanup-list,
+.cleanup-amounts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cleanup-group + .cleanup-group,
+.cleanup-list > .cleanup-row + .cleanup-row {
+  border-top: 1px solid var(--separator);
+}
+
+.cleanup-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-5);
+}
+
+.cleanup-row.is-selected {
+  background: var(--tint-soft);
+}
+
+/* An amount under a split merchant: indented, a step back from the merchant row. */
+.cleanup-row--amount {
+  padding-left: calc(var(--space-5) + var(--space-6));
+  background: var(--bg);
+}
+
+.cleanup-amounts .cleanup-row--amount + .cleanup-row--amount {
+  border-top: 1px solid var(--separator);
+}
+
+.cleanup-row-text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.cleanup-row-title {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cleanup-row-meta {
+  overflow: hidden;
+  font: var(--type-footnote);
+  color: var(--text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cleanup-row-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.cleanup-row-actions .field-select,
+.cleanup-bulk .field-select {
+  flex: none;
+  width: 12rem;
+}
+
+.cleanup-more {
+  display: flex;
+  justify-content: center;
+  padding: var(--space-3);
+  border-top: 1px solid var(--separator);
+}
+
+/* Bulk bar: stays in view at the bottom while ticking merchants down the list. */
+.cleanup-bulk {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-5);
+  border-top: 1px solid var(--separator-opaque);
+  background: var(--surface-raised);
+  box-shadow: 0 -4px 12px rgb(0 0 0 / 6%);
+}
+
+.cleanup-bulk-count {
+  flex: 1 1 auto;
+  font-weight: 500;
+}
+
+/* Nothing ticked: the bar keeps its space (no jump when it appears) but shows nothing. */
+.cleanup-bulk.is-idle {
+  visibility: hidden;
+}
+
+/* The modal scrolls; the progress stays pinned at its top. */
+.cleanup-progress-block {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  margin: 0 calc(-1 * var(--space-5));
+  padding: var(--space-3) var(--space-5);
+  border-bottom: 1px solid var(--separator);
+  background: var(--surface-raised);
+}
+
+.cleanup-progress-detail {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.cleanup-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+/* The merchant list runs edge to edge in the modal; its rows carry their own padding. */
+.cleanup-merchants {
+  margin: 0 calc(-1 * var(--space-5)) calc(-1 * var(--space-5));
+  border-top: 1px solid var(--separator);
+}
+
+.cleanup-progress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.cleanup-progress-value {
+  font: var(--type-title-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.cleanup-progress-label {
+  color: var(--text-muted);
+}
+
+.cleanup-progress-track {
+  height: 6px;
+  overflow: hidden;
+  border-radius: var(--radius-full);
+  background: var(--fill-tertiary);
+}
+
+.cleanup-progress-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width var(--duration-base) var(--ease-out);
+}
+
+.cleanup-undo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  font: var(--type-footnote);
+  color: var(--text-muted);
+}
+
+@media (max-width: 767px) {
+  .cleanup-row {
+    flex-wrap: wrap;
+    padding-inline: var(--space-4);
+  }
+
+  .cleanup-row-text {
+    flex-basis: calc(100% - 2.5rem);
+  }
+
+  .cleanup-row-actions {
+    flex-wrap: wrap;
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .cleanup-row--amount {
+    padding-left: var(--space-6);
+  }
+
+  .cleanup-toolbar,
+  .cleanup-bulk {
+    padding-inline: var(--space-4);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cleanup-progress-fill {
+    transition: none;
+  }
 }
