@@ -1881,7 +1881,7 @@ dialog::backdrop {
 
 .mapper-table-scroll {
   /* Ten rows, about five in view: scroll for the rest. The column pickers stay pinned. */
-  max-height: 22rem;
+  max-height: 15.5rem;
   overflow: auto;
   border-top: 1px solid var(--separator);
 }

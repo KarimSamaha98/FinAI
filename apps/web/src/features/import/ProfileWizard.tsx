@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { detectDataStart, splitProfileRows, type Account, type AmountMapping, type ColumnRef, type CreateImportProfileInput, type CurrencyMapping, type DisplayRow, type PreviewRawRowsResult, type SignConvention } from 'shared-types'
+import { detectDataStart, looksLikeTransaction, splitProfileRows, type Account, type AmountMapping, type ColumnRef, type CreateImportProfileInput, type CurrencyMapping, type DisplayRow, type PreviewRawRowsResult, type SignConvention } from 'shared-types'
 import { apiClient } from '../../lib/apiClient'
 import { useCurrencies } from '../../hooks/useCurrencies'
 import { FieldSelect } from '../../components/FieldSelect'
@@ -611,7 +611,8 @@ function DataStartPicker({ rows, firstTransactionLine, hasHeader, editing, onEdi
                     type="button"
                     className={`data-start-line is-${role}`}
                     aria-pressed={line === firstTransactionLine}
-                    onClick={() => onChange(line, hasHeader)}
+                    // The line above holds column names unless it's itself a transaction; the checkbox below can override.
+                    onClick={() => onChange(line, line > 0 && !looksLikeTransaction(rows[line - 1]))}
                   >
                     <span className="data-start-line-number">{line + 1}</span>
                     <span className="data-start-line-text">{lineText(row)}</span>
