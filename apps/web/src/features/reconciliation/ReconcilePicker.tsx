@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react'
-import type { Account, Category, Group, Transaction } from 'shared-types'
+import { useState } from 'react'
+import type { Account, Category, Group, GroupCandidate, Transaction } from 'shared-types'
 import { Modal } from '../../components/Modal'
 import { SearchInput } from '../../components/SearchInput'
 import { EmptyState } from '../../components/EmptyState'
@@ -8,6 +8,9 @@ import { Button } from '../../components/Button'
 import { Alert } from '../../components/Alert'
 import { FieldSelect } from '../../components/FieldSelect'
 import { formatCurrency } from '../../lib/formatCurrency'
+import { SkeletonList } from '../../components/Skeleton'
+import { useDebounced } from '../../hooks/useDebounced'
+import { useLinkCandidates } from '../../hooks/useGroups'
 
 interface ReconcilePickerProps {
   open: boolean
@@ -15,9 +18,6 @@ interface ReconcilePickerProps {
   anchor: Transaction
   /** The link the anchor is already in, if any: picked transactions join it. */
   existingGroup: Group | null
-  /** Every group (links and transfers): their transactions can't be picked. */
-  allGroups: Group[]
-  transactions: Transaction[]
   categories: Category[]
   accounts: Account[]
   onCreateGroup: (label: string | null, transactionIds: string[]) => Promise<void>
@@ -37,8 +37,6 @@ export function ReconcilePicker({
   onClose,
   anchor,
   existingGroup,
-  allGroups,
-  transactions,
   categories,
   accounts,
   onCreateGroup,
@@ -47,29 +45,21 @@ export function ReconcilePicker({
   const [label, setLabel] = useState('')
   const [search, setSearch] = useState('')
   const [accountFilter, setAccountFilter] = useState('')
-  const [selectedIds, setSelectedIds] = useState<string[]>([])
+  // Kept whole, so a pick stays selected (and in the net) while the search changes.
+  const [selected, setSelected] = useState<GroupCandidate[]>([])
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const alreadyGroupedIds = useMemo(
-    () => new Set(allGroups.flatMap((g) => g.members.map((m) => m.transactionId))),
-    [allGroups],
-  )
+  // Searched on the server across every transaction, whatever the ledger's
+  // filters (month, categories) are. It leaves out transactions already
+  // linked, in a transfer, shared with people or split across months.
+  const debouncedSearch = useDebounced(search)
+  const { candidates: found, loading, error: loadError } = useLinkCandidates(anchor.currencyCode, { search: debouncedSearch, accountId: accountFilter || undefined })
+  const candidates = found.filter((t) => t.id !== anchor.id)
+  const selectedIds = selected.map((t) => t.id)
 
-  const candidates = useMemo(() => {
-    const term = search.trim().toLowerCase()
-    return transactions.filter((t) => {
-      if (t.id === anchor.id) return false
-      if (alreadyGroupedIds.has(t.id)) return false
-      if (t.currencyCode !== anchor.currencyCode) return false
-      if (accountFilter && t.accountId !== accountFilter) return false
-      if (term && !t.description.toLowerCase().includes(term)) return false
-      return true
-    })
-  }, [transactions, anchor, alreadyGroupedIds, search, accountFilter])
-
-  function toggle(id: string) {
-    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
+  function toggle(candidate: GroupCandidate) {
+    setSelected((prev) => (prev.some((t) => t.id === candidate.id) ? prev.filter((t) => t.id !== candidate.id) : [...prev, candidate]))
   }
 
   async function handleConfirm() {
@@ -82,7 +72,7 @@ export function ReconcilePicker({
       } else {
         await onCreateGroup(label.trim() || null, [anchor.id, ...selectedIds])
       }
-      setSelectedIds([])
+      setSelected([])
       setLabel('')
       setSearch('')
       onClose()
@@ -93,7 +83,6 @@ export function ReconcilePicker({
     }
   }
 
-  const selected = candidates.filter((t) => selectedIds.includes(t.id))
   const net = anchor.amount + selected.reduce((sum, t) => sum + t.amount, 0)
 
   return (
@@ -134,14 +123,21 @@ export function ReconcilePicker({
       </div>
 
       <div className="select-table" role="group" aria-label="Transactions you can link">
-        {candidates.length === 0 ? (
-          <EmptyState title="No transactions to link" description={`Only unlinked transactions in ${anchor.currencyCode} can be linked. Try another search or account.`} />
+        {loadError ? (
+          <Alert variant="error">{loadError}</Alert>
+        ) : loading ? (
+          <SkeletonList rows={4} />
+        ) : candidates.length === 0 ? (
+          <EmptyState
+            title="No transactions to link"
+            description={`Only transactions in ${anchor.currencyCode} that aren’t already linked, in a transfer, shared with people or split across months can be linked. Try another search or account.`}
+          />
         ) : (
           candidates.map((t) => {
             const checked = selectedIds.includes(t.id)
             return (
               <label key={t.id} className={`select-row${checked ? ' is-selected' : ''}`}>
-                <input type="checkbox" checked={checked} onChange={() => toggle(t.id)} />
+                <input type="checkbox" checked={checked} onChange={() => toggle(t)} />
                 <span className="select-row-date">{formatShortDate(t.date)}</span>
                 <span className="select-row-main">
                   <span className="select-row-title">{t.description || 'No description'}</span>

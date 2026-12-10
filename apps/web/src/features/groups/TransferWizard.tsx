@@ -1,12 +1,13 @@
 import { useState } from 'react'
-import type { Account } from 'shared-types'
+import type { Account, TransferCandidate } from 'shared-types'
 import { WizardModal } from '../../components/WizardModal'
 import { WizardStep } from '../../components/WizardFooter'
 import { Alert } from '../../components/Alert'
 import { formatCurrency } from '../../lib/formatCurrency'
 import { groupsApi, useTransferCandidates } from '../../hooks/useGroups'
+import { useDebounced } from '../../hooks/useDebounced'
 import { apiErrorMessage } from '../../hooks/usePeople'
-import { TransactionPicker, type PickableTransaction } from './TransactionPicker'
+import { TransactionPicker } from './TransactionPicker'
 import { TransferSummary } from './TransferSummary'
 
 /** The transaction the Match transfer action was used on. */
@@ -32,12 +33,13 @@ interface TransferWizardProps {
  * cancel out in the real view, leaving only an FX difference or a fee.
  */
 export function TransferWizard({ transaction, accounts, onClose }: TransferWizardProps) {
-  const { candidates, loading, error: loadError } = useTransferCandidates(transaction.id)
-  const [picked, setPicked] = useState<PickableTransaction | null>(null)
+  // Searched on the server across every date, not just the ledger's filters.
+  const [search, setSearch] = useState('')
+  const { candidates, loading, error: loadError } = useTransferCandidates(transaction.id, useDebounced(search))
+  const [picked, setPicked] = useState<TransferCandidate | null>(null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const out = transaction.amount < 0
-  const pickedCandidate = picked ? candidates.find((c) => c.id === picked.id) : undefined
 
   async function save() {
     if (!picked) return
@@ -52,7 +54,7 @@ export function TransferWizard({ transaction, accounts, onClose }: TransferWizar
     }
   }
 
-  const sides = pickedCandidate ? (out ? [transaction, pickedCandidate] : [pickedCandidate, transaction]) : null
+  const sides = picked ? (out ? [transaction, picked] : [picked, transaction]) : null
 
   return (
     <WizardModal
@@ -84,7 +86,8 @@ export function TransferWizard({ transaction, accounts, onClose }: TransferWizar
               items={candidates}
               loading={loading}
               selectedId={picked?.id ?? null}
-              onPick={setPicked}
+              onPick={(item) => setPicked(candidates.find((c) => c.id === item.id) ?? null)}
+              search={{ query: search, onChange: setSearch }}
               emptyText="Nothing in your other accounts could be the other side. Add it to that account first, then match it here."
             />
           )}

@@ -1,11 +1,12 @@
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common'
-import { and, desc, eq, inArray, notInArray } from 'drizzle-orm'
+import { and, asc, desc, eq, ilike, inArray, notInArray, sql } from 'drizzle-orm'
 import { transferFit, type Group, type GroupCandidate, type SaveLinkData, type SaveTransferData, type TransferCandidate } from 'shared-types'
 import { DB } from '../../db/db.module.js'
 import type { Db } from '../../db/client.js'
 import { runInTenantContext } from '../../db/tenant-context.js'
 import { accounts, monthSplits, transactionGroupMembers, transactionGroups, transactions } from '../../db/schema.js'
 import { sharedTransactionIds } from '../people/people-store.js'
+import { containsPattern } from './candidate-search.js'
 import { deleteGroup, loadGroups, toGroup, type TransactionRow } from './group-store.js'
 
 const untitled = (row: TransactionRow) => row.description || 'Untitled'
@@ -95,21 +96,25 @@ export class GroupsService {
   /**
    * What could be the other side of a transfer with `transactionId`: money the
    * other way, in another account, in any currency, not in a group, shared
-   * with people or split across months. The likely ones (same currency and
-   * amount, a few days apart) first, then by how close they are.
+   * with people or split across months. Any date: the closest in date to the
+   * source are read first, so an old transfer's other side is found too.
+   * `search` matches descriptions across every transaction. The likely ones
+   * (same currency and amount, a few days apart) first, then by how close
+   * they are.
    */
-  async transferCandidates(userId: string, transactionId: string): Promise<TransferCandidate[]> {
+  async transferCandidates(userId: string, transactionId: string, search?: string): Promise<TransferCandidate[]> {
     return runInTenantContext(this.db, userId, async (tx) => {
       const [source] = await tx.select().from(transactions).where(eq(transactions.id, transactionId))
       if (!source) throw new NotFoundException('Transaction not found')
       const excluded = await this.busyTransactionIds(tx, null)
       excluded.add(source.id)
+      const pattern = containsPattern(search)
       const rows = await tx
         .select({ transaction: transactions, accountName: accounts.name })
         .from(transactions)
         .innerJoin(accounts, eq(transactions.accountId, accounts.id))
-        .where(notInArray(transactions.id, [...excluded]))
-        .orderBy(desc(transactions.date))
+        .where(and(notInArray(transactions.id, [...excluded]), pattern ? ilike(transactions.description, pattern) : undefined))
+        .orderBy(asc(sql`abs(${transactions.date} - ${source.date}::date)`), desc(transactions.date))
         .limit(2000)
       const sourceSide = { amount: Number(source.amount), currencyCode: source.currencyCode, accountId: source.accountId, date: source.date }
       return rows
@@ -129,11 +134,17 @@ export class GroupsService {
   /**
    * Transactions that can be linked: in `currencyCode`, not in a group (other
    * than `groupId`, so editing a link keeps its own), not shared with people
-   * and not split across months. Newest first.
+   * and not split across months. Any date or category (the ledger's filters
+   * don't apply); `search` matches descriptions, `accountId` narrows to one
+   * account. Newest first.
    */
-  async linkCandidates(userId: string, filter: { currencyCode?: string; groupId?: string }): Promise<GroupCandidate[]> {
+  async linkCandidates(
+    userId: string,
+    filter: { currencyCode?: string; groupId?: string; search?: string; accountId?: string },
+  ): Promise<GroupCandidate[]> {
     return runInTenantContext(this.db, userId, async (tx) => {
       const excluded = await this.busyTransactionIds(tx, filter.groupId ?? null)
+      const pattern = containsPattern(filter.search)
       const rows = await tx
         .select({ transaction: transactions, accountName: accounts.name })
         .from(transactions)
@@ -141,6 +152,8 @@ export class GroupsService {
         .where(
           and(
             filter.currencyCode ? eq(transactions.currencyCode, filter.currencyCode) : undefined,
+            filter.accountId ? eq(transactions.accountId, filter.accountId) : undefined,
+            pattern ? ilike(transactions.description, pattern) : undefined,
             excluded.size ? notInArray(transactions.id, [...excluded]) : undefined,
           ),
         )
@@ -204,5 +217,6 @@ function toCandidate(transaction: TransactionRow, accountName: string | null): G
     currencyCode: transaction.currencyCode,
     accountId: transaction.accountId,
     accountName,
+    categoryId: transaction.categoryId,
   }
 }

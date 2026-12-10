@@ -14,25 +14,36 @@ export function useGroups() {
 }
 
 /**
- * Transactions that can be linked, in one currency (null: don't load yet).
- * `groupId` counts that link's own transactions as free (editing it).
+ * Transactions that can be linked, in one currency (null: don't load yet),
+ * from any date or category: the ledger's filters don't apply. `search`
+ * (debounce it) matches descriptions on the server; `accountId` narrows to
+ * one account; `groupId` counts that link's own transactions as free.
  */
-export function useLinkCandidates(currencyCode: string | null, groupId: string | null) {
+export function useLinkCandidates(currencyCode: string | null, { groupId, search, accountId }: { groupId?: string | null; search?: string; accountId?: string } = {}) {
   const params = new URLSearchParams()
   if (currencyCode) params.set('currency', currencyCode)
   if (groupId) params.set('group', groupId)
-  const { data, loading, error } = useApiQuery<GroupCandidate[]>(currencyCode ? `/groups/candidates?${params}` : null, {
+  if (search?.trim()) params.set('q', search.trim())
+  if (accountId) params.set('account', accountId)
+  const { data, loading, updating, error } = useApiQuery<GroupCandidate[]>(currencyCode ? `/groups/candidates?${params}` : null, {
+    keepPrevious: true,
     errorMessage: 'Failed to load transactions',
   })
-  return { candidates: data ?? NO_CANDIDATES, loading, error }
+  return { candidates: data ?? NO_CANDIDATES, loading, updating, error }
 }
 
-/** What could be the other side of a transfer with this transaction, likely matches first. */
-export function useTransferCandidates(transactionId: string) {
-  const { data, loading, error } = useApiQuery<TransferCandidate[]>(`/groups/transfer-candidates?transaction=${transactionId}`, {
+/**
+ * What could be the other side of a transfer with this transaction, from any
+ * date, likely matches first. `search` (debounce it) matches descriptions on the server.
+ */
+export function useTransferCandidates(transactionId: string, search = '') {
+  const params = new URLSearchParams({ transaction: transactionId })
+  if (search.trim()) params.set('q', search.trim())
+  const { data, loading, updating, error } = useApiQuery<TransferCandidate[]>(`/groups/transfer-candidates?${params}`, {
+    keepPrevious: true,
     errorMessage: 'Failed to load transactions',
   })
-  return { candidates: data ?? NO_TRANSFER_CANDIDATES, loading, error }
+  return { candidates: data ?? NO_TRANSFER_CANDIDATES, loading, updating, error }
 }
 
 /** Every change can move net worth, the ledger and Home, so each one refreshes all reads. */
