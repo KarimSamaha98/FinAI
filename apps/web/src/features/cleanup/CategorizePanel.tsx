@@ -147,12 +147,12 @@ export function CategorizePanel({ uncategorized, categorized, categories, loadin
       <section className="cleanup-progress-block">
         <div className="cleanup-progress">
           <div>
-            <span className="cleanup-progress-value">{remaining.length.toLocaleString()}</span>
-            <span className="cleanup-progress-label"> uncategorized left in {count(groups.length, 'group', 'groups')}</span>
+            <span className="cleanup-progress-value">{percent}%</span>
+            <span className="cleanup-progress-label"> categorized</span>
           </div>
-          <span className="cleanup-progress-percent">
-            {percent}% categorized
-            {doneThisVisit > 0 && <span className="cleanup-progress-label"> · {count(doneThisVisit, 'transaction', 'transactions')} this time</span>}
+          <span className="cleanup-progress-detail">
+            {`${remaining.length.toLocaleString()} left in ${count(groups.length, 'group', 'groups')}`}
+            {doneThisVisit > 0 && ` · ${count(doneThisVisit, 'transaction', 'transactions')} this time`}
           </span>
         </div>
         <div className="cleanup-progress-track" role="progressbar" aria-label="Categorized" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
@@ -226,24 +226,25 @@ export function CategorizePanel({ uncategorized, categorized, categories, loadin
             </div>
           )}
 
-          {selected.size > 0 && (
-            <div className="cleanup-bulk" role="region" aria-label="Selected merchants">
-              <span className="cleanup-bulk-count">{count(selectedIds.length, 'transaction', 'transactions')} selected</span>
-              <CategorySelect categories={categories} value={bulkCategory} onChange={setBulkCategory} aria-label="Category for the selected merchants" />
-              <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>
-                Clear
-              </Button>
-              <Button
-                size="sm"
-                variant="primary"
-                disabled={!bulkCategory}
-                loading={busy === 'bulk'}
-                onClick={() => apply('bulk', selectedIds, bulkCategory, `${selected.size} selected`)}
-              >
-                Apply to {count(selectedIds.length, 'transaction', 'transactions')}
-              </Button>
-            </div>
-          )}
+          {/* Always present (disabled until something is ticked), so ticking a box doesn't resize the modal. */}
+          <div className={`cleanup-bulk${selected.size > 0 ? '' : ' is-idle'}`} role="region" aria-label="Selected merchants">
+            <span className="cleanup-bulk-count">
+              {selected.size > 0 ? `${count(selectedIds.length, 'transaction', 'transactions')} selected` : 'Tick merchants to categorize them together'}
+            </span>
+            <CategorySelect categories={categories} value={bulkCategory} onChange={setBulkCategory} aria-label="Category for the selected merchants" />
+            <Button size="sm" variant="ghost" disabled={selected.size === 0} onClick={() => setSelected(new Set())}>
+              Clear
+            </Button>
+            <Button
+              size="sm"
+              variant="primary"
+              disabled={!bulkCategory || selected.size === 0}
+              loading={busy === 'bulk'}
+              onClick={() => apply('bulk', selectedIds, bulkCategory, `${selected.size} selected`)}
+            >
+              {selected.size > 0 ? `Apply to ${count(selectedIds.length, 'transaction', 'transactions')}` : 'Apply'}
+            </Button>
+          </div>
         </section>
       )}
     </div>

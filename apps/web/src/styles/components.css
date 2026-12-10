@@ -5923,6 +5923,11 @@ label.cleanup-check {
   font-weight: 500;
 }
 
+.cleanup-bulk.is-idle .cleanup-bulk-count {
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
 /* The modal scrolls; the progress stays pinned at its top. */
 .cleanup-progress-block {
   position: sticky;
@@ -5934,8 +5939,8 @@ label.cleanup-check {
   background: var(--surface-raised);
 }
 
-.cleanup-progress-percent {
-  font-weight: 600;
+.cleanup-progress-detail {
+  color: var(--text-muted);
   font-variant-numeric: tabular-nums;
 }
 
