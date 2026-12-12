@@ -233,20 +233,31 @@ yet"** is the fallback, the last option of the search.
 
 | Who | Where | What happens |
 | --- | --- | --- |
-| Inviter | **People → Add person** | One search field (email or username). The dropdown ends with **Not on Frugal yet: add "…" by name and invite them** (or "They're not on Frugal yet" under the field). Adding by name ends on the person's **invite link**: **Copy link**, and **Share…** where the device has a share sheet. |
+| Inviter | **People → Add person** | One search field (email or username). The dropdown ends with **Not on Frugal yet: add "…" by name and invite them** (or "They're not on Frugal yet" under the field). Adding by name ends on the person's invite link, shown as an **Invite link ready** row with **Copy invite link** and, where the device has a share sheet, **Share…**. The raw URL isn't shown. |
 | Inviter | **Split with people** (`ContactPicker`) | Typing lists your People, then **On Frugal** matches (picking one adds them and sends a request), then **Add "…" (not on Frugal yet)**. Saving a split that includes people not on Frugal ends on an **Invite** step: a link for each, with a share message naming the cost and their part. |
-| Inviter | **Person page** (a plain-name person) | An **Invite *name* to Frugal** card: **Get invite link**, then the link with **New link** (the old one stops working). |
-| Invitee | **`/invite/<token>`** (public) | "*Alice* invited you to Frugal", what Alice split with them (up to four costs: date, description, total, their part; then "and N more" and their share), two promises (you'll be connected; your own accounts stay private), then **sign-up** with the name Alice gave them filled in and country/currency guessed from the browser (falling back to the shared costs' currency). **Already on Frugal? Log in** does the same. Signed in already: **Connect with Alice**. |
-| Invitee | after sign-up or log in | The invite is redeemed at once: they land on **Alice's person page** (`/people?selected=…&welcome=invite`), connected, with Alice's costs **In sync**, under a one-time **Welcome to Frugal** card (Add an account, Open Home, See Insights). |
+| Inviter | **Person page** (a plain-name person) | An **Invite *name* to Frugal** card: **Get invite link**, then the link row, with **New link** (the old one stops working). |
+| Invitee | **`/invite/<token>`, step 1: What's shared** (public) | "*Alice* shared 3 costs with you": **every** cost Alice split with them (date, description, total, their part; up to 100, then "and N older costs"), their share, and two promises (you'll be connected; your own accounts stay private). Then **Sign up to keep these**, or **Already on Frugal? Log in to add these**. |
+| Invitee | **step 2: Your account** | A one-line summary ("3 costs from Alice · Your share …") with Back. Then **sign-up**: the name Alice gave them filled in, country and currency guessed from the browser (falling back to the shared costs' currency). Or **log in**. A browser that's **already signed in** shows **Continue as *email*** or **Use a different account**. |
+| Invitee | after sign-up or log in | The invite is redeemed at once: they land on **Alice's person page** (`/people?selected=…&welcome=invite`), connected, with Alice's costs **In sync**, under a one-time **Welcome to Frugal** card (Add an account, Open Home, See Insights). If connecting fails, the page says why and offers **Try again**. |
 | Inviter | **Inbox** | "Jamie Chen @jamie **joined Frugal from your invite**". Jamie's person is now **Connected**, and what they split syncs both ways. |
 
-If email confirmation is on, sign-up can't redeem straight away. The token
-is kept in `localStorage` (`frugal.pendingInvite`), the confirmation email
-returns to the invite, and wherever they sign in next (the login page, or
-any app page) sends them back to `/invite/<token>` to finish.
+**Nothing connects by itself.** Sessions are per browser, so a link opened in
+another tab of a signed-in browser sees that login. The page only connects
+when the person acts on it: signing up or logging in there, or
+**Continue as …**. Nothing is stored between tabs. **The inviter opening
+their own link** sees step 1 as the invitee will, with a note that it can't
+be used while they're signed in.
+
+If email confirmation is on, sign-up shows "check your email". The
+confirmation link returns to `/invite/<token>`, signed in, where
+**Continue as …** finishes.
 
 A used link says so ("If that was you, Alice is in your People already"); a
 replaced one asks for the new link.
+
+**Copying works over plain http too.** The Clipboard API only exists on
+https or localhost; `copyText` (`lib/clipboard.ts`) falls back to a hidden
+textarea. Only if both fail does the link appear, selectable, to copy by hand.
 
 ### Data and security
 
@@ -259,7 +270,7 @@ Migration `supabase/migrations/20261204120000_contact_invites.sql`; drizzle
 | `connection_requests.via_invite` | The accepted request recorded when someone joins from an invite (the Inbox notice). |
 
 - **The token is the capability.** It's single-use and revocable, and only its owner can read it.
-- **`contact_invite_preview(token)`** (read-only, SECURITY DEFINER, `app_service` only) backs the **unauthenticated** `GET /api/invites/:token`. It never reads `current_app_user_id()`. It returns the inviter's name and username, the name they gave the person, the status, and (while open) at most 20 of the inviter's **split** shares on that person. Never payments, accounts, notes or anyone else on a cost.
+- **`contact_invite_preview(token)`** (read-only, SECURITY DEFINER, `app_service` only) backs the **unauthenticated** `GET /api/invites/:token`. It never reads `current_app_user_id()`. It returns the inviter's name and username, the name they gave the person, the status, and (while open) the inviter's **split** shares on that person (at most 100, newest first, plus `totalCount`). Never payments, accounts, notes or anyone else on a cost.
 - **`redeem_contact_invite(token, name)`** (SECURITY DEFINER, `app_service` only, called inside `runInTenantContext`) is **the one place where one user's action writes another user's row**. Both consented: the inviter by making the link, the caller by redeeming it. Its writes are exactly these:
   - link the invited contact to the caller;
   - create (or reuse) the caller's contact for the inviter, linked back;
@@ -276,7 +287,7 @@ Migration `supabase/migrations/20261204120000_contact_invites.sql`; drizzle
 | `POST` | `/api/contacts/:id/invite` | The open link, made if there isn't one (idempotent). 409 if the person is linked. |
 | `POST` | `/api/contacts/:id/invite/renew` | Revokes the open link and makes a new one. |
 | `GET` | `/api/invites/:token` | **Public.** `InvitePreview`. 404 for an unknown token. |
-| `POST` | `/api/invites/:token/accept` | `{ displayName? }` → `{ contactId }`. 404 / 409 with a sentence (`inviteErrorMessage`). |
+| `POST` | `/api/invites/:token/accept` | `{ displayName? }` → `{ contactId }`. 404 / 409 with a sentence (`inviteErrorMessage`); `account_not_ready` (409) when the account has no row in this database (only possible on a preview). |
 
 Shape changes: `Contact.invite` (the open link, `GET /contacts` only),
 `InboxItem.connection_answer.viaInvite`, `ContactInvite`, `InvitePreview`,
@@ -304,8 +315,19 @@ Shape changes: `Contact.invite` (the open link, `GET /contacts` only),
   chat can be opened by anyone in it, and the first person to join takes
   it. "New link" is the fix. There's no rate limiting on the public preview
   (32-character tokens make guessing impractical).
-- **Main-database previews**: auth is shared with the main database, so on
-  a branch preview the invitee's account must exist in the preview DB too
-  (the same caveat as `seed:demo:friends`).
+- **Branch previews and new accounts.** Auth always writes accounts to the
+  main database, and a preview DB is a copy made when the preview was built.
+  So a new sign-up had a session but no row in the preview: the first
+  request 401'd (no profile), the app signed them out, and redeeming failed
+  on a foreign key. That was the "something went wrong" seen in preview
+  testing (2026-12-12).
+  - **Now:** with `PREVIEW_ADMIN_DATABASE_URL` set (the local superuser on
+    the main DB) and `DATABASE_URL` on a different, preview database, the
+    auth guard copies a verified user's `auth.users` row into the preview on
+    their first request (`src/dev/preview-logins.ts`). The preview's own
+    signup triggers then create the profile.
+  - It's a no-op on main and in production (unset, or the same database).
+  - `pnpm sync:preview-logins -- --database preview_tN [--watch]` does the
+    same up front.
 - **Not done:** sending the invite by email or SMS from Frugal; inviting
   from the person list in bulk; showing pending invites in a list.
