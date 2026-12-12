@@ -34,6 +34,7 @@ describe('toInvitePreview', () => {
     const preview = toInvitePreview(raw())
     expect(preview.items.map((i) => i.yourPart)).toEqual([42, 15.01, 10])
     expect(preview.items[1].total).toBe(30)
+    expect(preview.totalCount).toBe(3)
     expect(preview.yourShare).toEqual([
       { currencyCode: 'CAD', amount: 57.01 },
       { currencyCode: 'EUR', amount: 10 },
@@ -45,6 +46,7 @@ describe('toInvitePreview', () => {
       const preview = toInvitePreview(raw({ status }))
       expect(preview.items).toEqual([])
       expect(preview.yourShare).toEqual([])
+      expect(preview.totalCount).toBe(0)
       expect(preview.inviterName).toBe('Alice')
     }
   })
@@ -61,6 +63,10 @@ describe('toInvitePreview', () => {
     expect(preview.yourShare).toEqual([])
   })
 
+  it('reports the full count when there are more costs than it lists', () => {
+    expect(toInvitePreview(raw({ totalCount: 140 })).totalCount).toBe(140)
+  })
+
   it('copes with a deleted person', () => {
     expect(toInvitePreview(raw({ contactName: null })).contactName).toBe('')
   })
@@ -72,6 +78,13 @@ describe('inviteErrorMessage', () => {
     expect(inviteErrorMessage({ message: 'invite_not_found' })).toMatchObject({ status: 404 })
     expect(inviteErrorMessage({ message: 'invite_own' })?.message).toMatch(/your own invite/)
     expect(inviteErrorMessage({ message: 'invite_already_connected' })?.message).toMatch(/already connected/)
+  })
+
+  it('explains an account missing from this database (a branch preview) instead of failing with a 500', () => {
+    expect(inviteErrorMessage({ code: '23503', message: 'insert or update on table "contacts" violates foreign key constraint "contacts_linked_user_id_fkey"' })).toMatchObject({
+      code: 'account_not_ready',
+      status: 409,
+    })
   })
 
   it('ignores anything else', () => {

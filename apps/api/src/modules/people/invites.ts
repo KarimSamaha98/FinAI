@@ -23,6 +23,7 @@ export interface RawInvitePreview {
   inviterUsername: string
   contactName: string | null
   items: { date: string; description: string; currencyCode: string; total: number | string; yourPart: number | string }[]
+  totalCount?: number
 }
 
 const round = (value: number) => Math.round(value * 100) / 100
@@ -48,15 +49,23 @@ export function toInvitePreview(raw: RawInvitePreview): InvitePreview {
     inviterUsername: raw.inviterUsername,
     contactName: raw.contactName ?? '',
     items,
+    totalCount: raw.status === 'open' ? Math.max(raw.totalCount ?? items.length, items.length) : 0,
     yourShare,
   }
 }
 
-export type InviteErrorCode = 'invite_not_found' | 'invite_own' | 'invite_used' | 'invite_already_connected'
+export type InviteErrorCode = 'invite_not_found' | 'invite_own' | 'invite_used' | 'invite_already_connected' | 'account_not_ready'
 
 /** What to tell the person when redeem_contact_invite() refuses (null: not one of its errors). */
 export function inviteErrorMessage(error: unknown): { code: InviteErrorCode; status: 404 | 409; message: string } | null {
   const message = typeof error === 'object' && error !== null ? String((error as { message?: unknown }).message ?? '') : ''
+  const code = typeof error === 'object' && error !== null ? (error as { code?: unknown }).code : undefined
+  // A foreign key to auth.users failed: the signed-in account has no row in
+  // this database. Only possible where auth lives in another database (a
+  // branch preview copied before the account was made).
+  if (code === '23503') {
+    return { code: 'account_not_ready', status: 409, message: 'Your account isn’t set up on this server yet. Try again in a moment.' }
+  }
   switch (message) {
     case 'invite_not_found':
       return { code: message, status: 404, message: 'This invite link doesn’t work anymore. Ask for a new one.' }

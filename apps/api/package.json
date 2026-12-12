@@ -15,6 +15,7 @@
     "seed:demo:friends": "tsx src/seed/demo-friends-seed.ts",
     "generate:csv": "tsx src/seed/generate-import-csv.ts",
     "recompute:fx": "tsx src/seed/recompute-fx.ts",
+    "sync:preview-logins": "tsx src/seed/sync-preview-logins.ts",
     "sync:currencies": "tsx src/seed/sync-currencies.ts"
   },
   "dependencies": {

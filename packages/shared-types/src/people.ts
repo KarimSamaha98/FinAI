@@ -163,7 +163,10 @@ export const InvitePreviewSchema = z.object({
   inviterUsername: z.string(),
   /** The name the inviter gave them (to prefill sign-up). */
   contactName: z.string(),
+  /** Newest first, at most 100. */
   items: z.array(InvitePreviewItemSchema),
+  /** How many costs are shared in all (more than items.length past 100). */
+  totalCount: z.number().int(),
   /** Σ yourPart per currency, largest first (empty when nothing is shared or the link isn't open). */
   yourShare: z.array(z.object({ currencyCode: CurrencyCodeSchema, amount: z.number() })),
 });

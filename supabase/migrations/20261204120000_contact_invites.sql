@@ -51,7 +51,8 @@ alter table connection_requests add column via_invite boolean not null default f
 -- What the public invite page shows: who invited you, what they call you,
 -- and (while the link is open) the costs they split with you: date,
 -- description, currency, total and your part. Splits only, newest first, at
--- most 20. Never accounts, notes, payments or anyone else on the cost.
+-- most 100 (totalCount says how many there are in all). Never accounts,
+-- notes, payments or anyone else on the cost.
 -- status: open | used | revoked; null when there is no such invite.
 create or replace function contact_invite_preview(p_token text)
   returns jsonb
@@ -65,6 +66,7 @@ create or replace function contact_invite_preview(p_token text)
     linked uuid;
     status text;
     items jsonb := '[]'::jsonb;
+    total_count int := 0;
   begin
     select * into inv from contact_invites where token = p_token;
     if not found then
@@ -86,15 +88,18 @@ create or replace function contact_invite_preview(p_token text)
         join transactions t on t.id = s.transaction_id and t.user_id = s.user_id
         where s.contact_id = inv.contact_id and s.user_id = inv.user_id and s.kind = 'split'
         order by t.date desc, t.description
-        limit 20
+        limit 100
       ) x;
+      select count(*) into total_count from transaction_shares s
+        where s.contact_id = inv.contact_id and s.user_id = inv.user_id and s.kind = 'split';
     end if;
     return jsonb_build_object(
       'status', status,
       'inviterName', coalesce(nullif(btrim(inviter.display_name), ''), inviter.username),
       'inviterUsername', inviter.username,
       'contactName', contact_name,
-      'items', items
+      'items', items,
+      'totalCount', total_count
     );
   end;
   $$;
