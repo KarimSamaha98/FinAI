@@ -315,19 +315,13 @@ Shape changes: `Contact.invite` (the open link, `GET /contacts` only),
   chat can be opened by anyone in it, and the first person to join takes
   it. "New link" is the fix. There's no rate limiting on the public preview
   (32-character tokens make guessing impractical).
-- **Branch previews and new accounts.** Auth always writes accounts to the
-  main database, and a preview DB is a copy made when the preview was built.
-  So a new sign-up had a session but no row in the preview: the first
-  request 401'd (no profile), the app signed them out, and redeeming failed
-  on a foreign key. That was the "something went wrong" seen in preview
-  testing (2026-12-12).
-  - **Now:** with `PREVIEW_ADMIN_DATABASE_URL` set (the local superuser on
-    the main DB) and `DATABASE_URL` on a different, preview database, the
-    auth guard copies a verified user's `auth.users` row into the preview on
-    their first request (`src/dev/preview-logins.ts`). The preview's own
-    signup triggers then create the profile.
-  - It's a no-op on main and in production (unset, or the same database).
-  - `pnpm sync:preview-logins -- --database preview_tN [--watch]` does the
-    same up front.
+- **Branch previews share main's auth.** A preview DB is a copy of main,
+  but sign-ups always land in main's `auth.users`, so an account made after
+  the preview was built has no profile there: its first request 401s and the
+  app signs it out, and redeeming fails on a foreign key (`account_not_ready`,
+  409). This is a preview-environment problem, not the feature's: production
+  has one database. AgentHub is moving to a prod instance plus one dev
+  instance with its own auth (2026-12-12), which removes it; test sign-up
+  there.
 - **Not done:** sending the invite by email or SMS from Frugal; inviting
   from the person list in bulk; showing pending invites in a list.
