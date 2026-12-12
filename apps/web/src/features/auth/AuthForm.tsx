@@ -59,8 +59,8 @@ interface AuthFormProps {
   /** What sign-up's confirmation message adds (e.g. "…then open your invite link again"). */
   confirmationHint?: string
   submitLabel?: string
-  /** Just before signing in or up (e.g. remember an invite to redeem once there's a session). */
-  onBeforeSubmit?: () => void
+  /** Signed in (or signed up with a session straight away): e.g. the invite page connects them now. */
+  onAuthenticated?: () => void
   /** True while a submit is in flight, so a page can hold its redirect until the photo is uploaded. */
   onSubmittingChange?: (submitting: boolean) => void
 }
@@ -79,7 +79,7 @@ export function AuthForm({
   emailRedirectTo,
   confirmationHint,
   submitLabel,
-  onBeforeSubmit,
+  onAuthenticated,
   onSubmittingChange,
 }: AuthFormProps) {
   const [name, setName] = useState(initialName)
@@ -119,11 +119,11 @@ export function AuthForm({
     event.preventDefault()
     setError(null)
     setSubmitting(true)
-    onBeforeSubmit?.()
     try {
       if (!isSignup) {
         const { error: signInError } = await supabase.auth.signInWithPassword({ email, password })
         if (signInError) throw signInError
+        onAuthenticated?.()
         return
       }
 
@@ -145,6 +145,7 @@ export function AuthForm({
           // The account exists either way — the photo can be added again from Settings.
         }
       }
+      onAuthenticated?.()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Something went wrong. Try again.')
     } finally {

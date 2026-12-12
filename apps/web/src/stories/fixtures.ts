@@ -165,6 +165,7 @@ export const samInvitePreview: InvitePreview = {
     { date: '2026-11-22', description: 'Dinner at Lucia', currencyCode: 'USD', total: 90, yourPart: 30 },
     { date: '2026-11-18', description: 'Concert tickets', currencyCode: 'USD', total: 90, yourPart: 45 },
   ],
+  totalCount: 3,
   yourShare: [{ currencyCode: 'USD', amount: 107 }],
 }
 

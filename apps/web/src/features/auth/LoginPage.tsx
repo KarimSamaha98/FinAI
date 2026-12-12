@@ -3,7 +3,6 @@ import { Navigate } from 'react-router-dom'
 import { useAuth } from './useAuth'
 import { BrandLockup } from '../../components/BrandMark'
 import { AuthForm, type AuthMode } from './AuthForm'
-import { pendingInviteToken } from '../invite/pendingInvite'
 
 export function LoginPage() {
   const { session, loading } = useAuth()
@@ -11,12 +10,9 @@ export function LoginPage() {
   const [submitting, setSubmitting] = useState(false)
 
   // Sign-up gets a session immediately when email confirmation is off; hold the
-  // redirect until the profile photo has finished uploading with it. Someone
-  // who signed up from an invite (and had to confirm their email first) goes
-  // back to it, so it's redeemed.
+  // redirect until the profile photo has finished uploading with it.
   if (!loading && session && !submitting) {
-    const invite = pendingInviteToken()
-    return <Navigate to={invite ? `/invite/${invite}` : '/'} replace />
+    return <Navigate to="/" replace />
   }
 
   const isSignup = mode === 'signup'

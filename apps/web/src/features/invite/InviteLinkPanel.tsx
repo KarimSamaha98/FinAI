@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { useInviteLink } from '../../hooks/useInviteLink'
+import { copyText } from '../../lib/clipboard'
 import { Button } from '../../components/Button'
 import { Alert } from '../../components/Alert'
 import { Skeleton } from '../../components/Skeleton'
-import { CheckIcon, CopyIcon, ShareIcon } from '../../components/icons'
-import { inviteMessage, inviteUrl } from './pendingInvite'
+import { CheckIcon, CopyIcon, InviteIcon, ShareIcon } from '../../components/icons'
+import { inviteMessage, inviteUrl } from './inviteLinks'
 
 interface InviteLinkPanelProps {
   contactId: string
@@ -17,31 +18,30 @@ interface InviteLinkPanelProps {
 const canShare = () => typeof navigator !== 'undefined' && typeof navigator.share === 'function'
 
 /**
- * A person's invite link to Frugal, ready to send: the link (selectable),
- * Copy link, and Share… where the device has a share sheet (phones, Safari).
- * The shared text says what was split. The link works once; whoever uses it
- * sees what the user split with this person and is connected on joining.
+ * A person's invite link, ready to send, without showing the raw URL: a
+ * compact "Invite link ready" row with Copy invite link and, where the
+ * device has a share sheet (phones, Safari), Share…. The copied text says
+ * what was split, then the link. Only if the browser refuses every way of
+ * copying does the link appear, selectable, to copy by hand.
  */
 export function InviteLinkPanel({ contactId, name, cost }: InviteLinkPanelProps) {
   const { invite, loading, error } = useInviteLink(contactId)
   const [copied, setCopied] = useState(false)
-  const [shareError, setShareError] = useState<string | null>(null)
+  const [manual, setManual] = useState(false)
   const url = invite ? inviteUrl(invite.token) : ''
   const text = inviteMessage(cost)
 
   async function copy() {
-    setShareError(null)
-    try {
-      await navigator.clipboard.writeText(`${text} ${url}`)
+    if (await copyText(`${text} ${url}`)) {
+      setManual(false)
       setCopied(true)
       window.setTimeout(() => setCopied(false), 2000)
-    } catch {
-      setShareError('Your browser blocked copying. Select the link and copy it yourself.')
+    } else {
+      setManual(true)
     }
   }
 
   async function share() {
-    setShareError(null)
     try {
       await navigator.share({ title: 'Join me on Frugal', text, url })
     } catch (err) {
@@ -55,24 +55,34 @@ export function InviteLinkPanel({ contactId, name, cost }: InviteLinkPanelProps)
   return (
     <div className="invite-link">
       {loading ? (
-        <Skeleton shape="block" width="100%" height="36px" />
+        <Skeleton shape="block" width="100%" height="52px" />
       ) : (
         <div className="invite-link-row">
-          <input className="invite-link-url mono" type="text" readOnly value={url} aria-label={`Invite link for ${name}`} onFocus={(e) => e.currentTarget.select()} />
-          <Button variant="secondary" onClick={() => void copy()}>
-            {copied ? <CheckIcon /> : <CopyIcon />} {copied ? 'Copied' : 'Copy link'}
-          </Button>
-          {canShare() && (
-            <Button variant="secondary" onClick={() => void share()}>
-              <ShareIcon /> Share…
+          <span className="invite-link-icon" aria-hidden="true">
+            <InviteIcon />
+          </span>
+          <span className="invite-link-text">
+            <span className="invite-link-title">{copied ? 'Copied. Paste it in a message to ' + name : 'Invite link ready'}</span>
+            <span className="invite-link-meta">Works once · {name} sees what you split with them</span>
+          </span>
+          <span className="invite-link-actions">
+            <Button variant="secondary" size="sm" onClick={() => void copy()} aria-live="polite">
+              {copied ? <CheckIcon /> : <CopyIcon />} {copied ? 'Copied' : 'Copy invite link'}
             </Button>
-          )}
+            {canShare() && (
+              <Button variant="secondary" size="sm" onClick={() => void share()}>
+                <ShareIcon /> Share…
+              </Button>
+            )}
+          </span>
         </div>
       )}
-      {shareError && <Alert variant="error">{shareError}</Alert>}
-      <p className="add-person-hint">
-        Anyone with this link sees what you split with {name}, and joining with it connects you. It works once.
-      </p>
+      {manual && (
+        <div className="invite-link-manual">
+          <p className="add-person-hint">Your browser didn’t let us copy. Select the link and copy it yourself:</p>
+          <input className="invite-link-url mono" type="text" readOnly value={url} aria-label={`Invite link for ${name}`} autoFocus onFocus={(e) => e.currentTarget.select()} />
+        </div>
+      )}
     </div>
   )
 }

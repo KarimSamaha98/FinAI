@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { useState } from 'react'
+import { useState, type ComponentProps } from 'react'
 import type { FrugalUserMatch } from 'shared-types'
-import { InviteLanding, InviteUnavailable, SharedWithYou } from './InviteLanding'
+import { InviteLanding, InviteUnavailable, SharedWithYou, type InviteStep } from './InviteLanding'
 import { InviteLinkPanel } from './InviteLinkPanel'
 import { InviteCard } from './InviteCard'
 import { WelcomeCard } from './WelcomeCard'
@@ -45,43 +45,83 @@ const base = {
   [inviteKey(contacts[1].id)]: { ...samInvite, token: 'Vb7nQ2xLk9PsT4mW1cZr8hYe3uJa6dFg' },
 }
 const noop = () => {}
-const landing = { signedInAs: null, redeeming: false, error: null, onAccept: noop, onBeforeAuth: noop, onSignOut: noop }
+
+/** The invite page with its step state, so stories can click through. */
+function Landing(props: Partial<ComponentProps<typeof InviteLanding>> & { startOn?: InviteStep }) {
+  const { startOn = 'shared', ...rest } = props
+  const [step, setStep] = useState<InviteStep>(startOn)
+  return (
+    <InviteLanding
+      preview={samInvitePreview}
+      viewer={{ kind: 'guest' }}
+      step={step}
+      onStepChange={setStep}
+      redeeming={false}
+      error={null}
+      onConnect={noop}
+      onAuthenticated={noop}
+      onSignOut={noop}
+      {...rest}
+    />
+  )
+}
 
 // ── The invitee ───────────────────────────────────────────────────────────
 
-/** The invite page, signed out: who invited them, what was split with them, and a sign-up with their name already in. */
+/** Step 1, what's shared: who invited them and every cost split with them, then "Sign up to keep these". */
 export const InvitePage: Story = {
   parameters: { layout: 'fullscreen' },
   decorators: [withApiData(base)],
-  render: () => <InviteLanding preview={samInvitePreview} {...landing} />,
+  render: () => <Landing />,
 }
 
-/** "Already on Frugal? Log in": the same page with log in. Logging in connects them too. */
+/** Step 2, your account: a short sign-up with their name already in; log in is one click away. */
+export const InvitePageSignUp: Story = {
+  parameters: { layout: 'fullscreen' },
+  decorators: [withApiData(base)],
+  render: () => <Landing startOn="account" />,
+}
+
+/** Step 2 after "Already on Frugal? Log in". Logging in adds the costs too. */
 export const InvitePageLogIn: Story = {
   parameters: { layout: 'fullscreen' },
   decorators: [withApiData(base)],
-  render: () => <InviteLanding preview={samInvitePreview} {...landing} initialMode="login" />,
+  render: () => <Landing startOn="account" initialMode="login" />,
 }
 
-/** Opened while signed in: one button to connect. */
+/** The browser is signed in already (e.g. another tab): never used without asking. */
 export const InvitePageSignedIn: Story = {
   parameters: { layout: 'fullscreen' },
   decorators: [withApiData(base)],
-  render: () => <InviteLanding preview={samInvitePreview} {...landing} signedInAs="sam@example.com" />,
+  render: () => <Landing startOn="account" viewer={{ kind: 'member', email: 'sam@example.com' }} />,
 }
 
-/** Right after sign-up: connecting, then off to the inviter's page. */
+/** The inviter opening their own link: what Sam will see, and why it can't be used here. */
+export const InviterOwnLink: Story = {
+  parameters: { layout: 'fullscreen' },
+  decorators: [withApiData(base)],
+  render: () => <Landing viewer={{ kind: 'inviter', email: 'demo@finai.test' }} />,
+}
+
+/** Right after signing up or logging in: connecting, then off to the inviter's page. */
 export const Connecting: Story = {
   parameters: { layout: 'fullscreen' },
   decorators: [withApiData(base)],
-  render: () => <InviteLanding preview={samInvitePreview} {...landing} signedInAs="sam@example.com" redeeming />,
+  render: () => <Landing startOn="account" redeeming />,
+}
+
+/** Connecting failed (e.g. the account isn't set up on a preview server yet): the reason, and Try again. */
+export const ConnectFailed: Story = {
+  parameters: { layout: 'fullscreen' },
+  decorators: [withApiData(base)],
+  render: () => <Landing startOn="account" error="Your account isn’t set up on this server yet. Try again in a moment." />,
 }
 
 /** Nothing split yet: the invite still works. */
 export const InvitePageNothingShared: Story = {
   parameters: { layout: 'fullscreen' },
   decorators: [withApiData(base)],
-  render: () => <InviteLanding preview={{ ...samInvitePreview, items: [], yourShare: [] }} {...landing} />,
+  render: () => <Landing preview={{ ...samInvitePreview, items: [], totalCount: 0, yourShare: [] }} />,
 }
 
 /** A used (or replaced) link says so and leads into the app. */
@@ -96,7 +136,7 @@ export const InviteUsed: Story = {
   ),
 }
 
-/** The well of shared costs on its own: up to four, then "and N more", then their share. */
+/** The list of shared costs on its own: every one (scrolls past ~8), "and N older costs" past 100, then their share. */
 export const SharedWithYouList: Story = {
   render: () => (
     <div style={{ maxWidth: 420 }}>
@@ -104,6 +144,7 @@ export const SharedWithYouList: Story = {
         preview={{
           ...samInvitePreview,
           items: [...samInvitePreview.items, { date: '2026-11-02', description: 'Groceries', currencyCode: 'USD', total: 40, yourPart: 20 }, { date: '2026-10-28', description: 'Gas', currencyCode: 'USD', total: 50, yourPart: 25 }],
+          totalCount: 140,
           yourShare: [{ currencyCode: 'USD', amount: 152 }],
         }}
       />
@@ -190,7 +231,7 @@ export const AfterSplit: Story = {
   ),
 }
 
-/** The link, Copy link, and Share… where the device has a share sheet. */
+/** The link panel: "Invite link ready", Copy invite link and (with a share sheet) Share…; no raw URL. */
 export const LinkPanel: Story = {
   decorators: [withApiData(base)],
   render: () => (

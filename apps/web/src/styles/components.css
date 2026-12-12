@@ -5798,7 +5798,7 @@ dialog::backdrop {
    them, two promises, then sign-up (or one button when signed in). */
 
 .invite-panel {
-  max-width: 480px;
+  max-width: 520px;
 }
 
 .invite-from {
@@ -5903,8 +5903,10 @@ dialog::backdrop {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  padding-top: var(--space-4);
-  border-top: 1px solid var(--separator);
+}
+
+.invite-join-title {
+  font: var(--type-title-2, var(--type-headline));
 }
 
 .invite-signed-in .field-hint {
@@ -5976,7 +5978,8 @@ dialog::backdrop {
   }
 }
 
-/* Invite link: the link, Copy link and (where there's a share sheet) Share… */
+/* Invite link: a compact "ready" row with Copy invite link and Share…; the
+   raw URL only appears if the browser refuses to copy. */
 .invite-link {
   display: flex;
   flex-direction: column;
@@ -5985,22 +5988,68 @@ dialog::backdrop {
 
 .invite-link-row {
   display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+}
+
+.invite-link-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--accent-text);
+}
+
+.invite-link-text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.invite-link-title {
+  font: var(--type-callout);
+  font-weight: 600;
+}
+
+.invite-link-meta {
+  font: var(--type-footnote);
+  color: var(--text-muted);
+}
+
+.invite-link-actions {
+  display: flex;
   gap: var(--space-2);
+  flex-shrink: 0;
+}
+
+.invite-link-manual {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
 }
 
 .invite-link-url {
-  flex: 1 1 auto;
-  min-width: 0;
-  color: var(--text-muted);
+  width: 100%;
   font-size: 0.8125rem;
 }
 
-@media (max-width: 480px) {
+@media (max-width: 520px) {
   .invite-link-row {
     flex-wrap: wrap;
   }
-  .invite-link-url {
-    flex-basis: 100%;
+  .invite-link-actions {
+    width: 100%;
+  }
+  .invite-link-actions .btn {
+    flex: 1;
   }
 }
 
@@ -6083,4 +6132,49 @@ dialog::backdrop {
 .split-invite-part {
   font: var(--type-callout);
   color: var(--text-muted);
+}
+
+/* Invite page, step 2: back to what's shared, and a one-line summary of it. */
+.invite-account-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.invite-back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  align-self: flex-start;
+}
+
+.invite-summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+}
+
+.invite-summary-text {
+  display: flex;
+  flex-direction: column;
+  font: var(--type-callout);
+}
+
+.invite-summary-text span {
+  font: var(--type-footnote);
+  color: var(--text-muted);
+}
+
+.invite-owner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.invite-shared-list {
+  max-height: 22rem;
+  overflow-y: auto;
 }
