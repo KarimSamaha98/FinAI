@@ -7,6 +7,7 @@ import { ACCOUNT_TYPE_OPTIONS } from '../../lib/accountTypes'
 import { FieldSelect } from '../../components/FieldSelect'
 import { FieldDatePicker } from '../../components/FieldDatePicker'
 import { useCurrencies } from '../../hooks/useCurrencies'
+import { useProfile } from '../../hooks/useProfile'
 
 interface AccountFormProps {
   open: boolean
@@ -17,10 +18,13 @@ interface AccountFormProps {
 
 export function AccountForm({ open, onClose, createAccount, onCreated }: AccountFormProps) {
   const { options: currencyOptions } = useCurrencies()
+  const { profile } = useProfile()
   const [name, setName] = useState('')
   const [type, setType] = useState<AccountType>('checking')
   const [institution, setInstitution] = useState('')
-  const [currencyCode, setCurrencyCode] = useState('USD')
+  // Defaults to the home currency from the profile (even if it loads after the form opens) until the user picks one.
+  const [chosenCurrency, setChosenCurrency] = useState<string | null>(null)
+  const currencyCode = chosenCurrency ?? profile?.homeCurrencyCode ?? 'USD'
   const [startingBalance, setStartingBalance] = useState('0')
   const [balanceAsOf, setBalanceAsOf] = useState(new Date().toISOString().slice(0, 10))
   const [submitting, setSubmitting] = useState(false)
@@ -64,7 +68,7 @@ export function AccountForm({ open, onClose, createAccount, onCreated }: Account
           </label>
           <label>
             Currency
-            <FieldSelect value={currencyCode} options={currencyOptions} onChange={setCurrencyCode} />
+            <FieldSelect value={currencyCode} options={currencyOptions} onChange={setChosenCurrency} />
           </label>
         </div>
         <label>
