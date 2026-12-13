@@ -1,5 +1,5 @@
 /** Deterministic sample data for stories (shapes from shared-types). */
-import type { Account, AccountSummary, Category, CategoryIconKey, Contact, ContactInvite, DisplayRow, InboxItem, InvitePreview, PeopleSummary, PersonDetail, PersonShareItem, PersonSummary, SettleUpCandidate, SplitGroup } from 'shared-types'
+import type { Account, AccountSummary, Category, CategoryIconKey, Contact, ContactInvite, DisplayRow, InboxItem, InvitePreview, LinkedPaymentItem, PeopleSummary, PersonDetail, PersonShareItem, PersonSummary, SettleUpCandidate, SplitGroup } from 'shared-types'
 
 const NOW = '2026-11-28T12:00:00.000Z'
 const USER = '00000000-0000-4000-8000-000000000001'
@@ -110,7 +110,7 @@ export const tickets = row(13, '2026-11-18', 'Concert tickets', -90, null, 1, { 
 export const groceries = row(14, '2026-11-25', 'Costco run', -64, 0, 0, { people: split(sam) })
 
 function shareItem(n: number, r: DisplayRow, amount: number): PersonShareItem {
-  return { shareId: id(600 + n), transactionId: r.sourceTransactionIds[0], date: r.date, description: r.description, currencyCode: 'USD', amount, kind: amount < 0 ? 'payment' : 'split' }
+  return { shareId: id(600 + n), transactionId: r.sourceTransactionIds[0], date: r.date, description: r.description, currencyCode: 'USD', amount, kind: amount < 0 ? 'payment' : 'split', match: null }
 }
 
 /** Sam: 32 (Costco) + 30 (dinner) + 45 (tickets) − 75 (e-transfer) = 32. */
@@ -121,22 +121,38 @@ export const samDetail: PersonDetail = {
   summary: samSummary,
   shares: [shareItem(1, groceries, 32), shareItem(4, samPayment, -75), shareItem(2, dinner, 30), shareItem(3, tickets, 45)],
   linkedShares: [],
+  linkedPayments: [],
   transactions: [samPayment, groceries, dinner, tickets],
 }
 
 /**
  * Sam as a connected Frugal user: on top of the user's own shares, Sam split
- * a $60 cab with the user (−$30: the user owes Sam for it), in sync. The
- * user's record of Sam's $75 e-transfer is a payment: only in the user's
- * books. 32 − 30 = 2.
+ * a $60 cab with the user (−$30: the user owes Sam for it). Sam recorded the
+ * $75 e-transfer too, and the two are matched (it counts once). Sam also
+ * recorded a $2 payback the user hasn't linked yet: it already counts.
+ * 32 − 30 − 2 = 0.
  */
+/** A payback Sam recorded (an e-transfer of $2 to the user) that the user hasn't linked to their own transaction yet. It already counts: 2 − 2 = 0. */
+export const samRecordedPayback: LinkedPaymentItem = {
+  shareId: id(711),
+  date: '2026-11-28',
+  description: 'E-transfer to Demo',
+  currencyCode: 'USD',
+  transactionAmount: -2,
+  amount: -2,
+  categoryName: null,
+  categoryIcon: null,
+}
+
 export const linkedSam: Contact = { ...sam, link: { status: 'connected', username: 'samlee', frugalName: 'Sam Lee' } }
 export const linkedSamDetail: PersonDetail = {
   ...samDetail,
-  summary: { ...samSummary, contact: linkedSam, net: 2, balances: [{ currencyCode: 'USD', amount: 2 }] },
+  shares: samDetail.shares.map((s) => (s.kind === 'payment' ? { ...s, match: 'matched' as const } : s)),
+  summary: { ...samSummary, contact: linkedSam, net: 0, balances: [] },
   linkedShares: [
     { shareId: id(701), date: '2026-11-26', description: 'Uber to the airport', currencyCode: 'USD', transactionAmount: -60, amount: -30, categoryName: 'Transport', categoryIcon: 'car', payerPart: 30, othersPart: 0 },
   ],
+  linkedPayments: [samRecordedPayback],
 }
 
 /** Sam with the user's request still waiting: usable, nothing in sync yet. */
@@ -161,9 +177,9 @@ export const samInvitePreview: InvitePreview = {
   inviterUsername: 'demo',
   contactName: 'Sam Lee',
   items: [
-    { date: '2026-11-25', description: 'Costco run', currencyCode: 'USD', total: 64, yourPart: 32, categoryName: 'Groceries', categoryIcon: 'cart' },
-    { date: '2026-11-22', description: 'Dinner at Lucia', currencyCode: 'USD', total: 90, yourPart: 30, categoryName: 'Dining', categoryIcon: 'utensils' },
-    { date: '2026-11-18', description: 'Concert tickets', currencyCode: 'USD', total: 90, yourPart: 45, categoryName: null, categoryIcon: null },
+    { date: '2026-11-25', description: 'Costco run', currencyCode: 'USD', total: 64, yourPart: 32, categoryName: 'Groceries', categoryIcon: 'cart', kind: 'split' },
+    { date: '2026-11-22', description: 'Dinner at Lucia', currencyCode: 'USD', total: 90, yourPart: 30, categoryName: 'Dining', categoryIcon: 'utensils', kind: 'split' },
+    { date: '2026-11-18', description: 'Concert tickets', currencyCode: 'USD', total: 90, yourPart: 45, categoryName: null, categoryIcon: null, kind: 'split' },
   ],
   totalCount: 3,
   yourShare: [{ currencyCode: 'USD', amount: 107 }],

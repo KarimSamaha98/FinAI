@@ -5634,6 +5634,11 @@ dialog::backdrop {
   color: var(--text-muted);
 }
 
+/* A reimbursement the other person recorded that the user hasn't linked yet: waiting on the user. */
+.txn-meta-note.is-recorded {
+  color: var(--status-attention);
+}
+
 .add-person-hint {
   margin: 0;
   font: var(--type-footnote);

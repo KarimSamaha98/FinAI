@@ -1,4 +1,4 @@
-import type { ContactLink, PersonSummary } from 'shared-types'
+import type { ContactLink, LinkedPaymentItem, PersonSummary } from 'shared-types'
 import { formatCurrency } from '../../lib/formatCurrency'
 
 export type PersonStatusTone = 'owed' | 'owe' | 'settled'
@@ -30,7 +30,7 @@ export function linkStatusText(link: ContactLink, name: string): { badge: string
     case 'connected':
       return {
         badge: 'Connected',
-        note: `Costs either of you split with the other show for both of you, marked In sync. Reimbursements are each person’s own: mark the ones you send or receive yourself.`,
+        note: `Costs and paybacks either of you record show for both of you, so your balances agree. When you both record the same payback, link them: it counts once.`,
       }
     case 'pending':
       return { badge: 'Request sent', note: `Waiting for ${name} to accept. You can split costs with them meanwhile; they’ll be in sync once ${name} accepts.` }
@@ -45,4 +45,11 @@ export function linkStatusText(link: ContactLink, name: string): { badge: string
 export function nameHint(query: string): string {
   const q = query.trim()
   return q.includes('@') ? '' : q
+}
+
+/** "Sam paid you back US$40.00" / "You paid Sam back US$40.00": which way the money went, from the user's side. */
+export function paymentSentence(item: Pick<LinkedPaymentItem, 'transactionAmount' | 'currencyCode'>, name: string): string {
+  const amount = formatCurrency(Math.abs(item.transactionAmount), item.currencyCode)
+  // Their money out is them paying the user; their money in is the user paying them.
+  return item.transactionAmount < 0 ? `${name} paid you ${amount}` : `You paid ${name} ${amount}`
 }

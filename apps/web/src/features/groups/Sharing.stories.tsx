@@ -4,14 +4,15 @@ import { SplitWizard } from './SplitWizard'
 import { PayBackWizard } from './PayBackWizard'
 import { SettleUpWizard } from '../people/SettleUpWizard'
 import { withApiData } from '../../stories/apiData'
-import { accounts, accountSummaries, categories, contacts, dinnerSplit, paymentCandidates, peopleSummary, priyaSummary, samPaymentSplit } from '../../stories/fixtures'
+import { accounts, accountSummaries, categories, contacts, dinnerSplit, linkedSam, paymentCandidates, peopleSummary, priyaSummary, samPaymentSplit, samRecordedPayback } from '../../stories/fixtures'
 
 /**
  * Sharing money you paid out with people, and reimbursements. Money out is
  * split ("Split with people") or pays someone back ("You paid someone
  * back"); money in only ever means someone paying you back ("Someone paid
  * you back"): it's all theirs. Nothing links a payment to an expense; the
- * balance with a person is the sum.
+ * balance with a person is the sum. With someone you're connected with, both
+ * sync; a payment you both recorded is linked so it counts once.
  */
 const meta = {
   title: 'Patterns/Sharing with people',
@@ -55,6 +56,22 @@ export const SplitWithPeople: Story = {
 export const SomeonePaidYouBack: Story = {
   decorators: [data],
   render: () => <PayBackWizard transaction={{ id: paymentCandidates[0].id, description: 'E-transfer from Priya Patel', amount: 30, currencyCode: 'USD' }} onClose={() => {}} />,
+}
+
+/** Someone paid you back, with someone you're connected with who recorded it already: link to their record first (it counts once), or record a new payment. */
+export const PaidBackAlreadyRecorded: Story = {
+  decorators: [
+    withApiData({
+      '/accounts': accountSummaries,
+      '/categories': categories,
+      '/contacts': [linkedSam, ...contacts.slice(1)],
+      '/people': peopleSummary,
+      [`/people/${linkedSam.id}/payments/open?transaction=${paymentCandidates[1].id}`]: [
+        { shareId: samRecordedPayback.shareId, date: '2026-11-28', description: 'E-transfer to Demo', currencyCode: 'USD', transactionAmount: -20, likely: true },
+      ],
+    }),
+  ],
+  render: () => <PayBackWizard transaction={{ id: paymentCandidates[1].id, description: 'Interac e-Transfer from Sam Lee', amount: 20, currencyCode: 'USD' }} currentContactId={linkedSam.id} onClose={() => {}} />,
 }
 
 /** Money out paying someone back: lists the people you owe (Sam is owed $30 here). */

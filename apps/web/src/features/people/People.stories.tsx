@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { useState } from 'react'
 import type { FrugalUserMatch, PersonDetail as PersonDetailData } from 'shared-types'
 import { PersonDetail } from './PersonDetail'
+import { LinkPaymentModal } from './LinkedPaymentRow'
 import { PeoplePage } from './PeoplePage'
 import { PeopleCard } from './PeopleCard'
 import { PersonInitials } from './PersonInitials'
@@ -9,7 +10,7 @@ import { AcceptRequestSheet, AddPersonSheet, LinkPersonSheet } from './AddPerson
 import { FrugalUserSearch } from './FrugalUserSearch'
 import { InboxPage } from '../inbox/InboxPage'
 import { withApiData } from '../../stories/apiData'
-import { accountSummaries, categories, contacts, inboxItems, linkedSam, linkedSamDetail, peopleSummary, pendingSam, pendingSamDetail, samDetail, samSummary } from '../../stories/fixtures'
+import { accountSummaries, categories, contacts, inboxItems, linkedSam, linkedSamDetail, paymentCandidates, samRecordedPayback, peopleSummary, pendingSam, pendingSamDetail, samDetail, samSummary } from '../../stories/fixtures'
 
 /**
  * People: the People page, a person's page, and Home's People card.
@@ -63,7 +64,7 @@ export const SettledUp: Story = {
 
 /** Someone added but nothing shared with them yet. */
 export const NothingYet: Story = {
-  decorators: [withApiData({ ...base, [`/people/${sam.id}`]: { summary: { ...samSummary, net: 0, balances: [] }, shares: [], linkedShares: [], transactions: [] } })],
+  decorators: [withApiData({ ...base, [`/people/${sam.id}`]: { summary: { ...samSummary, net: 0, balances: [] }, shares: [], linkedShares: [], linkedPayments: [], transactions: [] } })],
   render: () => (
     <div style={{ maxWidth: 720 }}>
       <PersonDetail contactId={sam.id} onBack={() => {}} />
@@ -73,10 +74,10 @@ export const NothingYet: Story = {
 
 /**
  * Sam is a connected Frugal user: "Connected" badge and @username, and one
- * list like Transactions. The user's splits with Sam and the cab Sam split
- * with the user (Sam's transaction, with Sam's initials) say "In sync"; the
- * e-transfer from Sam is a reimbursement, in the user's own books only, so
- * it has no label.
+ * list like Transactions. Everything syncs: the user's splits say "In sync";
+ * the e-transfer from Sam says "Matched" (Sam recorded it too, and they're
+ * linked: it counts once); and a $2 payback Sam recorded says "Recorded by
+ * Sam" until the user links it to their own transaction (it counts already).
  */
 export const ConnectedPerson: Story = {
   decorators: [withApiData({ ...base, '/contacts': [linkedSam, ...contacts.slice(1)], [`/people/${sam.id}`]: linkedSamDetail })],
@@ -85,6 +86,17 @@ export const ConnectedPerson: Story = {
       <PersonDetail contactId={sam.id} onBack={() => {}} />
     </div>
   ),
+}
+
+/** A payback Sam recorded: it already counts; Link a transaction puts it in the user's books (their side of the same money, closest date first). */
+export const LinkSamsPayback: Story = {
+  decorators: [
+    withApiData({
+      ...base,
+      [`/people/${sam.id}/payments/${samRecordedPayback.shareId}/candidates`]: [{ ...paymentCandidates[1], description: 'Interac e-Transfer from Sam Lee', amount: 2, date: '2026-11-28' }],
+    }),
+  ],
+  render: () => <LinkPaymentModal item={samRecordedPayback} contactId={sam.id} name="Sam" onClose={() => {}} />,
 }
 
 /** The user asked Sam to connect and Sam hasn't answered: usable, but nothing is in sync. */

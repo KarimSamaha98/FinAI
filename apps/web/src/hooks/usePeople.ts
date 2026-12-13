@@ -1,4 +1,4 @@
-import type { AcceptConnectionInput, AcceptInviteInput, AcceptInviteResult, Contact, ContactInvite, FrugalUserMatch, InboxItem, PeopleSummary, PersonDetail, SaveSplitInput, SettleUpCandidate, SettleUpInput, SplitGroup } from 'shared-types'
+import type { AcceptConnectionInput, AcceptInviteInput, AcceptInviteResult, Contact, ContactInvite, PaymentMatch, FrugalUserMatch, InboxItem, PeopleSummary, PersonDetail, SaveSplitInput, SettleUpCandidate, SettleUpInput, SplitGroup } from 'shared-types'
 import { apiClient } from '../lib/apiClient'
 import { invalidateApi } from '../lib/queryClient'
 import { useApiQuery } from './useApiQuery'
@@ -53,6 +53,24 @@ const NO_CANDIDATES: SettleUpCandidate[] = []
 /** Transactions that could settle up with a person (null id: don't load yet). */
 export function useSettleUpCandidates(contactId: string | null) {
   const { data, loading, error } = useApiQuery<SettleUpCandidate[]>(contactId ? `/people/${contactId}/settle-up/candidates` : null, {
+    errorMessage: 'Failed to load transactions',
+  })
+  return { candidates: data ?? NO_CANDIDATES, loading, error }
+}
+
+const NO_MATCHES_FOUND: PaymentMatch[] = []
+
+/** A connected person's unmatched reimbursements that are the same money as this transaction (null: don't load). */
+export function useOpenPayments(contactId: string | null, transactionId: string | null) {
+  const { data, loading } = useApiQuery<PaymentMatch[]>(contactId && transactionId ? `/people/${contactId}/payments/open?transaction=${transactionId}` : null, {
+    errorMessage: 'Failed to load their payments',
+  })
+  return { matches: data ?? NO_MATCHES_FOUND, loading }
+}
+
+/** The user's transactions that could be their side of a connected person's reimbursement (null: don't load). */
+export function usePaymentCandidates(contactId: string | null, shareId: string | null) {
+  const { data, loading, error } = useApiQuery<SettleUpCandidate[]>(contactId && shareId ? `/people/${contactId}/payments/${shareId}/candidates` : null, {
     errorMessage: 'Failed to load transactions',
   })
   return { candidates: data ?? NO_CANDIDATES, loading, error }

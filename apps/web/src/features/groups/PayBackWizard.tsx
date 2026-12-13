@@ -6,7 +6,8 @@ import { EmptyState } from '../../components/EmptyState'
 import { SkeletonList } from '../../components/Skeleton'
 import { PeopleIcon } from '../../components/icons'
 import { formatCurrency } from '../../lib/formatCurrency'
-import { apiErrorMessage, peopleApi, useContacts, usePeople } from '../../hooks/usePeople'
+import { apiErrorMessage, peopleApi, useContacts, useOpenPayments, usePeople } from '../../hooks/usePeople'
+import { formatDate } from '../../lib/formatDate'
 import { PersonInitials } from '../people/PersonInitials'
 import { balanceText } from '../people/peopleText'
 
@@ -32,10 +33,11 @@ const toCents = (value: number) => Math.round(value * 100)
  * - money in, "Someone paid you back": it comes off what they owe;
  * - money out, "You paid someone back": it comes off what you owe them.
  * It isn't matched to any expense; the balance with them is simply the sum.
- * A reimbursement stays in your own books: someone you're connected with on
- * Frugal records their side themselves. Lists the people the balance runs
- * the right way with, in the money's currency (and whoever it is now, when
- * changing it).
+ * With someone you're connected with on Frugal it syncs: they see it too.
+ * If they already recorded the same money (same amount and currency, the
+ * other side of it), the wizard offers to link to their record first, so it
+ * counts once. Lists the people the balance runs the right way with, in the
+ * money's currency (and whoever it is now, when changing it).
  */
 export function PayBackWizard({ transaction, currentContactId, onClose }: PayBackWizardProps) {
   const { people, loading } = usePeople()
@@ -45,13 +47,21 @@ export function PayBackWizard({ transaction, currentContactId, onClose }: PayBac
     people?.people.find((p) => p.contact.id === contactId)?.balances.find((b) => b.currencyCode === transaction.currencyCode)?.amount ?? 0
   // Changing who it was from: their balance already counts this payment.
   const before = (contactId: string) => owedIn(contactId) + (contactId === currentContactId ? transaction.amount : 0)
-  // Money in: people who owe you. Money out: people you owe.
-  const choices = contacts.filter((c) => c.id === currentContactId || (incoming ? owedIn(c.id) > 0 : owedIn(c.id) < 0))
+  // Money in: people who owe you. Money out: people you owe. Plus anyone you're connected with: they may
+  // have recorded this payment already (it settled the balance), and it can be linked to theirs.
+  const choices = contacts.filter((c) => c.id === currentContactId || c.link?.status === 'connected' || (incoming ? owedIn(c.id) > 0 : owedIn(c.id) < 0))
   const [chosen, setChosen] = useState<string | null>(currentContactId ?? null)
   const contactId = chosen ?? (choices.length === 1 ? choices[0].id : null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const currency = transaction.currencyCode
+  // Connected: did they record this money already? Then linking to theirs comes first.
+  const connected = contacts.find((c) => c.id === contactId)?.link?.status === 'connected'
+  const { matches } = useOpenPayments(connected ? contactId : null, transaction.id)
+  // 'new', or the id of their payment to link to; defaults to the closest likely one.
+  const [choice, setChoice] = useState<string | null>(null)
+  const suggested = matches.find((m) => m.likely) ?? null
+  const linkTo = choice === 'new' ? null : (matches.find((m) => m.shareId === choice) ?? suggested)
   const name = choices.find((c) => c.id === contactId)?.displayName ?? ''
   const after = contactId ? (toCents(before(contactId)) - toCents(transaction.amount)) / 100 : 0
 
@@ -60,7 +70,11 @@ export function PayBackWizard({ transaction, currentContactId, onClose }: PayBac
     setSaving(true)
     setError(null)
     try {
-      await peopleApi.saveSplit(transaction.id, { shares: [{ contactId, amount: Math.abs(transaction.amount) }], kind: 'payment' })
+      await peopleApi.saveSplit(transaction.id, {
+        shares: [{ contactId, amount: Math.abs(transaction.amount) }],
+        kind: 'payment',
+        ...(linkTo ? { counterpartShareId: linkTo.shareId } : {}),
+      })
       onClose()
     } catch (err) {
       setError(apiErrorMessage(err, 'We couldn’t save. Try again.'))
@@ -106,7 +120,10 @@ export function PayBackWizard({ transaction, currentContactId, onClose }: PayBac
                     role="radio"
                     aria-checked={checked}
                     className={`option-card option-card--person${checked ? ' is-selected' : ''}`}
-                    onClick={() => setChosen(c.id)}
+                    onClick={() => {
+                      setChosen(c.id)
+                      setChoice(null)
+                    }}
                   >
                     <PersonInitials name={c.displayName} />
                     <span className="option-card-text">
@@ -119,10 +136,51 @@ export function PayBackWizard({ transaction, currentContactId, onClose }: PayBac
                 )
               })}
             </div>
+            {contactId && matches.length > 0 && (
+              <>
+                <h2>{name} already recorded this</h2>
+                <div className="option-list" role="radiogroup" aria-label={`Link to ${name}'s payment`}>
+                  {matches.map((m) => {
+                    const checked = linkTo?.shareId === m.shareId
+                    return (
+                      <button
+                        key={m.shareId}
+                        type="button"
+                        role="radio"
+                        aria-checked={checked}
+                        className={`option-card${checked ? ' is-selected' : ''}`}
+                        onClick={() => setChoice(m.shareId)}
+                      >
+                        <span className="option-card-text">
+                          <span className="option-card-title">Link to {name}’s payment</span>
+                          <span className="option-card-detail">
+                            {[formatDate(m.date), m.description, formatCurrency(Math.abs(m.transactionAmount), m.currencyCode)].filter(Boolean).join(' · ')}
+                            {m.likely ? '' : ' · a while apart'}
+                          </span>
+                        </span>
+                      </button>
+                    )
+                  })}
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={!linkTo}
+                    className={`option-card${!linkTo ? ' is-selected' : ''}`}
+                    onClick={() => setChoice('new')}
+                  >
+                    <span className="option-card-text">
+                      <span className="option-card-title">Record as a new payment</span>
+                      <span className="option-card-detail">A different payment from the one {name} recorded.</span>
+                    </span>
+                  </button>
+                </div>
+              </>
+            )}
             {contactId && (
               <p className="wizard-hint">
-                All {formatCurrency(Math.abs(transaction.amount), currency)} comes off what {incoming ? `${name} owes` : `you owe ${name}`}: after this, {name} {balanceText(after, currency)}.
-                {incoming ? ' It stays in your own books.' : ' It still counts as your spending, and stays in your own books.'}
+                {linkTo
+                  ? `It’s the same money ${name} recorded, so it counts once and your balance doesn’t change (${name} ${balanceText(before(contactId), currency)}). Now it’s in your books too.`
+                  : `All ${formatCurrency(Math.abs(transaction.amount), currency)} comes off what ${incoming ? `${name} owes` : `you owe ${name}`}: after this, ${name} ${balanceText(after, currency)}.${incoming ? '' : ' It still counts as your spending.'}${connected ? ` ${name} sees it too.` : ''}`}
               </p>
             )}
           </section>

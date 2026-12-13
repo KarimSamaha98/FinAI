@@ -149,7 +149,7 @@ export const SharedWithYouList: Story = {
       <SharedWithYou
         preview={{
           ...samInvitePreview,
-          items: [...samInvitePreview.items, { date: '2026-11-02', description: 'Groceries', currencyCode: 'USD', total: 40, yourPart: 20, categoryName: 'Groceries', categoryIcon: 'cart' }, { date: '2026-10-28', description: 'Gas', currencyCode: 'USD', total: 50, yourPart: 25, categoryName: null, categoryIcon: null }],
+          items: [...samInvitePreview.items, { date: '2026-11-02', description: 'Groceries', currencyCode: 'USD', total: 40, yourPart: 20, categoryName: 'Groceries', categoryIcon: 'cart', kind: 'split' }, { date: '2026-10-28', description: 'E-transfer from Sam', currencyCode: 'USD', total: 25, yourPart: -25, categoryName: null, categoryIcon: null, kind: 'payment' }],
           totalCount: 140,
           yourShare: [{ currencyCode: 'USD', amount: 152 }],
         }}
