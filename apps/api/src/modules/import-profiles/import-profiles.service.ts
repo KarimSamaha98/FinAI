@@ -16,6 +16,7 @@ function toImportProfile(row: typeof importProfiles.$inferSelect): ImportProfile
     accountId: row.accountId,
     name: row.name,
     hasHeader: row.hasHeader,
+    skipRows: row.skipRows,
     delimiter: row.delimiter,
     columnMapping: row.columnMapping,
     dateFormat: row.dateFormat,

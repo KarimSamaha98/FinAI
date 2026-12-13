@@ -81,6 +81,8 @@ export const ImportProfileSchema = z.object({
   accountId: z.string().uuid().nullable(),
   name: z.string().min(1).max(80),
   hasHeader: z.boolean(),
+  /** Lines to ignore before the column names (hasHeader) or the first transaction: a bank's preamble. Blank lines aren't counted. */
+  skipRows: z.number().int().min(0).max(1000).default(0),
   delimiter: z.string().min(1).max(1).default(","),
   columnMapping: ColumnMappingSchema,
   dateFormat: z.string().trim().min(1),

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { Account, AmountMapping, ColumnRef, CreateImportProfileInput, CurrencyMapping, DisplayRow, PreviewRawRowsResult, SignConvention } from 'shared-types'
+import { detectDataStart, looksLikeTransaction, splitProfileRows, type Account, type AmountMapping, type ColumnRef, type CreateImportProfileInput, type CurrencyMapping, type DisplayRow, type PreviewRawRowsResult, type SignConvention } from 'shared-types'
 import { apiClient } from '../../lib/apiClient'
 import { useCurrencies } from '../../hooks/useCurrencies'
 import { FieldSelect } from '../../components/FieldSelect'
@@ -13,10 +13,12 @@ import { CheckIcon } from '../../components/icons'
 import { DATE_FORMAT_PRESETS, detectDateFormat, previewParsedDate } from './date-format-presets'
 import { TransactionRow } from '../accounts/TransactionRow'
 
-/** Lines read from the file for the preview and the column guesses (header row included). */
-const SAMPLE_ROW_COUNT = 12
-/** Data rows shown in the mapping table. */
-const TABLE_ROW_COUNT = 5
+/** Lines read from the file: enough for a bank's preamble, the column names and the preview rows. */
+const SAMPLE_ROW_COUNT = 40
+/** Data rows in the mapping table (it scrolls; about five show at once). */
+const TABLE_ROW_COUNT = 10
+/** Lines offered when choosing where the transactions start. */
+const START_PICKER_LINES = 15
 const CUSTOM_DATE_FORMAT = 'custom'
 /** Profiles read comma-separated files. */
 const DELIMITER = ','
@@ -73,17 +75,13 @@ function guessDirectionValues(values: string[]): { inValue: string; outValue: st
 }
 
 /**
- * First-pass guesses from the sample, so a typical bank export maps itself:
- * a header row, the date column, one signed amount or a pair of
- * mutually-exclusive out/in columns, and the wordiest text column as the
- * description. Everything stays editable.
+ * First-pass guesses from the transaction rows (where they start is
+ * detectDataStart's job), so a typical bank export maps itself: the date
+ * column, one signed amount or a pair of mutually-exclusive out/in columns,
+ * and the wordiest text column as the description. Everything stays editable.
  */
-function guessMapping(rows: string[][]): { hasHeader: boolean; mapping: Mapping; signMode: SignMode | null } {
-  const [first, ...rest] = rows
-  const looksLikeData = (row: string[] | undefined) => !!row?.some((cell) => isDate(cell) || isNumeric(cell))
-  const hasHeader = !!first && !looksLikeData(first) && looksLikeData(rest[0])
-  const data = hasHeader ? rest : rows
-  const columnCount = Math.max(0, ...rows.map((row) => row.length))
+function guessMapping(data: string[][]): { mapping: Mapping; signMode: SignMode | null } {
+  const columnCount = Math.max(0, ...data.map((row) => row.length))
   const share = (col: number, test: (raw: string | undefined) => boolean) => {
     const filled = data.filter((row) => row[col]?.trim())
     return filled.length === 0 ? 0 : filled.filter((row) => test(row[col])).length / filled.length
@@ -113,7 +111,7 @@ function guessMapping(rows: string[][]): { hasHeader: boolean; mapping: Mapping;
   const avgLength = (col: number) => data.reduce((sum, row) => sum + (row[col]?.trim().length ?? 0), 0) / Math.max(1, data.length)
   mapping.description = textColumns.sort((x, y) => avgLength(y) - avgLength(x))[0] ?? null
 
-  return { hasHeader, mapping, signMode }
+  return { mapping, signMode }
 }
 
 /**
@@ -129,6 +127,9 @@ export function ProfileWizard({ accountId, account, accountCurrency, defaultName
   const [previewError, setPreviewError] = useState<string | null>(null)
 
   const [hasHeader, setHasHeader] = useState(false)
+  /** Preamble lines before the column names (or the first transaction). */
+  const [skipRows, setSkipRows] = useState(0)
+  const [editingStart, setEditingStart] = useState(false)
   const [mapping, setMapping] = useState<Mapping>(EMPTY_MAPPING)
   const [currencyMode, setCurrencyMode] = useState<'fixed' | 'column'>('fixed')
   const [fixedCurrency, setFixedCurrency] = useState(accountCurrency || 'USD')
@@ -158,19 +159,27 @@ export function ProfileWizard({ accountId, account, accountCurrency, defaultName
     }
   }, [uploadedFileId])
 
-  // Apply the guesses once, when the sample arrives.
+  /** Sets where the transactions start and re-guesses the columns from the rows below it. */
+  function applyStart(rows: string[][], nextSkip: number, nextHasHeader: boolean) {
+    setSkipRows(nextSkip)
+    setHasHeader(nextHasHeader)
+    const guess = guessMapping(splitProfileRows(rows, nextSkip, nextHasHeader).dataRows)
+    setMapping(guess.mapping)
+    setSignMode(guess.signMode)
+  }
+
+  // Suggest where the transactions start, and guess the columns, once the sample arrives.
   useEffect(() => {
     if (!rawRows || guessed.current) return
     guessed.current = true
-    const guess = guessMapping(rawRows)
-    setHasHeader(guess.hasHeader)
-    setMapping(guess.mapping)
-    setSignMode(guess.signMode)
+    const start = detectDataStart(rawRows)
+    applyStart(rawRows, start.skipRows, start.hasHeader)
   }, [rawRows])
 
-  const headerRow = hasHeader && rawRows ? (rawRows[0] ?? []) : null
-  const dataRows = useMemo(() => (rawRows ? (hasHeader ? rawRows.slice(1) : rawRows) : []), [rawRows, hasHeader])
-  const columnCount = rawRows ? Math.max(0, ...rawRows.map((row) => row.length)) : 0
+  const { headerRow, dataRows } = useMemo(() => splitProfileRows(rawRows ?? [], skipRows, hasHeader), [rawRows, skipRows, hasHeader])
+  /** Zero-based line of the first transaction. */
+  const firstTransactionLine = skipRows + (hasHeader ? 1 : 0)
+  const columnCount = Math.max(0, ...[...(headerRow ? [headerRow] : []), ...dataRows.slice(0, SAMPLE_ROW_COUNT)].map((row) => row.length))
   const columnName = (index: number) => headerRow?.[index]?.trim() || `Column ${index + 1}`
 
   const amountMode: 'single' | 'dual' | null = mapping.out !== null || mapping.in !== null ? 'dual' : mapping.amount !== null ? 'single' : null
@@ -324,6 +333,7 @@ export function ProfileWizard({ accountId, account, accountCurrency, defaultName
         // One profile per account, so a generated name is enough to tell them apart.
         name: defaultName,
         hasHeader,
+        skipRows,
         delimiter: DELIMITER,
         dateFormat,
         columnMapping: { date: toRef(mapping.date), description: toRef(mapping.description), amount, currency },
@@ -360,16 +370,30 @@ export function ProfileWizard({ accountId, account, accountCurrency, defaultName
   return (
     <div className="mapper">
       <Card
-        title="Match the columns"
-        description="Tell us what each column holds. We’ve filled in our best guesses; change any that are wrong."
+        title={editingStart ? 'Where do the transactions start?' : 'Match the columns'}
+        description={
+          editingStart
+            ? 'Click the line with your first transaction. Lines above it are skipped.'
+            : 'Tell us what each column holds. We’ve filled in our best guesses; change any that are wrong.'
+        }
         flush
       >
-        <div className="mapper-options">
-          <label className="checkbox-field">
-            <input type="checkbox" checked={hasHeader} onChange={(e) => setHasHeader(e.target.checked)} />
-            First row has column names
-          </label>
-        </div>
+        <DataStartPicker
+          rows={rawRows}
+          firstTransactionLine={firstTransactionLine}
+          hasHeader={hasHeader}
+          editing={editingStart}
+          onEdit={() => setEditingStart(true)}
+          onCancel={() => setEditingStart(false)}
+          onPick={(line) => {
+            // The line above holds column names unless it's itself a transaction; the summary's checkbox can override.
+            const withHeader = line > 0 && !looksLikeTransaction(rawRows[line - 1])
+            applyStart(rawRows, withHeader ? line - 1 : line, withHeader)
+            setEditingStart(false)
+          }}
+          onHeaderChange={(withHeader) => applyStart(rawRows, withHeader ? firstTransactionLine - 1 : firstTransactionLine, withHeader)}
+        />
+        {!editingStart && (
         <div className="mapper-table-scroll">
           <table className="mapper-table">
             <thead>
@@ -405,8 +429,11 @@ export function ProfileWizard({ accountId, account, accountCurrency, defaultName
             </tbody>
           </table>
         </div>
+        )}
       </Card>
 
+      {/* Columns, details and preview wait until the start is chosen. */}
+      {!editingStart && (
       <div className="mapper-grid">
         <Card title="Details" description="Things the columns alone can’t tell us.">
           <div className="form-stack">
@@ -526,17 +553,122 @@ export function ProfileWizard({ accountId, account, accountCurrency, defaultName
         </Card>
       </div>
 
+      )}
+
       {error && <Alert variant="error">{error}</Alert>}
 
       <div className="wizard-nav">
         <Button variant="secondary" onClick={onCancel}>
           Back
         </Button>
-        <Button variant="primary" onClick={handleSave} loading={submitting} disabled={!ready}>
+        <Button variant="primary" onClick={handleSave} loading={submitting} disabled={!ready || editingStart}>
           Save and continue
         </Button>
       </div>
     </div>
+  )
+}
+
+interface DataStartPickerProps {
+  rows: string[][]
+  firstTransactionLine: number
+  hasHeader: boolean
+  editing: boolean
+  onEdit: () => void
+  onCancel: () => void
+  /** A line was chosen as the first transaction. */
+  onPick: (firstTransactionLine: number) => void
+  onHeaderChange: (hasHeader: boolean) => void
+}
+
+/**
+ * Where the transactions start. Normally a sentence with Edit (and a checkbox
+ * for whether the line above holds column names). Editing shows the top of
+ * the file in the same table as the column view; clicking a line picks it as
+ * the first transaction and returns to the columns.
+ */
+function DataStartPicker({ rows, firstTransactionLine, hasHeader, editing, onEdit, onCancel, onPick, onHeaderChange }: DataStartPickerProps) {
+  const lineNumber = firstTransactionLine + 1
+  const summary =
+    firstTransactionLine === 0
+      ? 'Transactions start on line 1, with no column names.'
+      : hasHeader && firstTransactionLine === 1
+        ? 'Column names on line 1; transactions start on line 2.'
+        : hasHeader
+          ? `Skipping ${firstTransactionLine - 1} ${firstTransactionLine - 1 === 1 ? 'line' : 'lines'} at the top. Column names on line ${firstTransactionLine}; transactions start on line ${lineNumber}.`
+          : `Skipping ${firstTransactionLine} ${firstTransactionLine === 1 ? 'line' : 'lines'} at the top; transactions start on line ${lineNumber}, with no column names.`
+
+  if (!editing) {
+    return (
+      <div className="mapper-options data-start">
+        <div className="data-start-summary">
+          <span>{summary}</span>
+          <Button size="sm" variant="ghost" onClick={onEdit}>
+            Edit
+          </Button>
+        </div>
+        {firstTransactionLine > 0 && (
+          <label className="checkbox-field">
+            <input type="checkbox" checked={hasHeader} onChange={(e) => onHeaderChange(e.target.checked)} />
+            Line {firstTransactionLine} has the column names
+          </label>
+        )}
+      </div>
+    )
+  }
+
+  const lines = rows.slice(0, START_PICKER_LINES)
+  const width = Math.max(0, ...lines.map((row) => row.length))
+  return (
+    <>
+      <div className="mapper-options data-start">
+        <div className="data-start-summary">
+          <span>{summary}</span>
+          <Button size="sm" variant="secondary" onClick={onCancel}>
+            Cancel
+          </Button>
+        </div>
+      </div>
+      <div className="mapper-table-scroll data-start-scroll">
+        <table className="mapper-table data-start-table">
+          <thead>
+            <tr>
+              <th scope="col" className="data-start-number">Line</th>
+              {Array.from({ length: width }, (_, column) => (
+                <th key={column} scope="col">
+                  <span className="mapper-column-name">Column {column + 1}</span>
+                </th>
+              ))}
+              <th scope="col" className="data-start-status">
+                <span className="visually-hidden">Role</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {lines.map((row, line) => {
+              const role = line === firstTransactionLine ? 'first' : hasHeader && line === firstTransactionLine - 1 ? 'header' : line < firstTransactionLine ? 'skipped' : 'data'
+              return (
+                <tr key={line} className={`data-start-row is-${role}`} onClick={() => onPick(line)}>
+                  <td className="data-start-number">
+                    <button type="button" className="data-start-pick" aria-label={`Use line ${line + 1} as the first transaction`} onClick={(e) => { e.stopPropagation(); onPick(line) }}>
+                      {line + 1}
+                    </button>
+                  </td>
+                  {Array.from({ length: width }, (_, column) => (
+                    <td key={column}>{row[column] ?? ''}</td>
+                  ))}
+                  <td className="data-start-status">
+                    {role === 'first' && <span className="data-start-tag">First transaction</span>}
+                    {role === 'header' && <span className="data-start-tag is-muted">Column names</span>}
+                    {role === 'skipped' && <span className="data-start-tag is-muted">Skipped</span>}
+                  </td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+    </>
   )
 }
 
