@@ -233,12 +233,12 @@ yet"** is the fallback, the last option of the search.
 
 | Who | Where | What happens |
 | --- | --- | --- |
-| Inviter | **People → Add person** | One search field (email or username). The dropdown ends with **Not on Frugal yet: add "…" by name and invite them** (or "They're not on Frugal yet" under the field). Adding by name ends on the person's invite link, shown as an **Invite link ready** row with **Copy invite link** and, where the device has a share sheet, **Share…**. The raw URL isn't shown. |
-| Inviter | **Split with people** (`ContactPicker`) | Typing lists your People, then **On Frugal** matches (picking one adds them and sends a request), then **Add "…" (not on Frugal yet)**. Saving a split that includes people not on Frugal ends on an **Invite** step: a link for each, with a share message naming the cost and their part. |
-| Inviter | **Person page** (a plain-name person) | An **Invite *name* to Frugal** card: **Get invite link**, then the link row, with **New link** (the old one stops working). |
-| Invitee | **`/invite/<token>`, step 1: What's shared** (public) | "*Alice* shared 3 costs with you": **every** cost Alice split with them (date, description, total, their part; up to 100, then "and N older costs"), their share, and two promises (you'll be connected; your own accounts stay private). Then **Sign up to keep these**, or **Already on Frugal? Log in to add these**. |
-| Invitee | **step 2: Your account** | A one-line summary ("3 costs from Alice · Your share …") with Back. Then **sign-up**: the name Alice gave them filled in, country and currency guessed from the browser (falling back to the shared costs' currency). Or **log in**. A browser that's **already signed in** shows **Continue as *email*** or **Use a different account**. |
-| Invitee | after sign-up or log in | The invite is redeemed at once: they land on **Alice's person page** (`/people?selected=…&welcome=invite`), connected, with Alice's costs **In sync**, under a one-time **Welcome to Frugal** card (Add an account, Open Home, See Insights). If connecting fails, the page says why and offers **Try again**. |
+| Inviter | **People → Add person** | One search field (email or username). The dropdown ends with **Not on Frugal yet: add "…" by name and invite them** (or "They're not on Frugal yet" under the field). Adding by name ends on the **Invite *name* to Frugal** dialog (below). |
+| Inviter | **Split with people** (`ContactPicker`) | Typing lists your People, then **On Frugal** matches (picking one adds them and sends a request), then **Add "…" (not on Frugal yet)**. Saving a split that includes people not on Frugal ends on an **Invite** step: the message they'll get, then one row per person (their part, **Copy invite**). |
+| Inviter | **Person page** (a plain-name person) | An **Invite** button beside Edit and Settle up opens the **Invite *name* to Frugal** dialog: the message as it will be sent, like a chat bubble, with the link as a chip (never the raw URL), then **Copy invite** (primary) and **Share…** where the device has a share sheet. **Edit → Reset invite link** (only once a link is out, with a confirmation) replaces a link that went to the wrong person. |
+| Invitee | **`/invite/<token>`, step 1: What's shared** (public) | Laid out like a person page: Alice's initials, "Alice invited you to Frugal", a status chip (**You owe Alice**) and the amount, then **every** cost Alice split with them **in full**, as transaction cards under day headers (category tile, description, category, the whole amount, neutral; up to 100, then "and N older costs"). Then **Sign up to keep these**, or **Already on Frugal? Log in to add these**. |
+| Invitee | **step 2: Your account** | A one-line summary ("3 costs from Alice · You owe Alice …") with Back. Then **sign-up**: the name Alice gave them filled in, country and currency guessed from the browser (falling back to the shared costs' currency). Or **log in**. A browser that's **already signed in** shows **Continue as *email*** or **Use a different account**. |
+| Invitee | after sign-up or log in | The invite is redeemed at once: they land on **Alice's person page**, connected, with Alice's costs **In sync**. With no accounts yet, People shows a **Set up your first account** hint (`NoticeBox`) that opens Transactions with the Add account form (`/accounts?add=account`). If connecting fails, the page says why and offers **Try again**. |
 | Inviter | **Inbox** | "Jamie Chen @jamie **joined Frugal from your invite**". Jamie's person is now **Connected**, and what they split syncs both ways. |
 
 **Nothing connects by itself.** Sessions are per browser, so a link opened in
@@ -304,16 +304,25 @@ Shape changes: `Contact.invite` (the open link, `GET /contacts` only),
   both sides at once, instead of sending the new user a request to accept.
 - **No expiry.** Links are single-use and replaceable instead; an expiry
   would mostly break links sitting in chats.
-- **The welcome card points at the rest of Frugal** (accounts, Home,
-  Insights) from the page where the new user already has something to look
-  at.
+- **One next step for new users: their first account.** Home, Transactions
+  and Insights need an account first, so People shows a single hint
+  (`NoticeBox`) for anyone without one, rather than a tour of features.
+- **The message is personal and concrete.** It greets them by first name and
+  says what was split and their part ("Hi Sam, I split Dinner at Lucia
+  (US$90.00) with you on Frugal. Your part is US$30.00…"), or from the
+  person page what's owed so far.
+- **The invite page shows only splits.** They're what syncs once connected.
+  Payments the inviter recorded (e.g. the invitee paying them back) are the
+  inviter's own books, so "You owe Alice" can be more than the inviter's
+  balance, exactly as it will be in the invitee's own People after joining,
+  until they record that payment too.
 
 ### Risks and follow-ups
 
 - **Anyone holding an open link sees those splits** (descriptions, dates,
   amounts). That's what makes the page work, but a link pasted in a group
   chat can be opened by anyone in it, and the first person to join takes
-  it. "New link" is the fix. There's no rate limiting on the public preview
+  it. **Edit → Reset invite link** is the fix. There's no rate limiting on the public preview
   (32-character tokens make guessing impractical).
 - **Branch previews share main's auth.** A preview DB is a copy of main,
   but sign-ups always land in main's `auth.users`, so an account made after
