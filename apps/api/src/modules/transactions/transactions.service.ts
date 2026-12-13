@@ -1,10 +1,10 @@
 import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common'
 import { and, desc, eq, gte, inArray, isNotNull, isNull, lte } from 'drizzle-orm'
-import { sharesProblem, type CategorizeTransactionsInput, type CreateTransactionInput, type FlagTransactionsInput, type Transaction, type UpdateTransactionInput } from 'shared-types'
+import { sharesProblem, type CategorizeTransactionsInput, type CreateTransactionInput, type DuplicateSet, type FlagTransactionsInput, type Transaction, type UpdateTransactionInput } from 'shared-types'
 import { DB } from '../../db/db.module.js'
 import type { Db } from '../../db/client.js'
 import { runInTenantContext } from '../../db/tenant-context.js'
-import { transactions } from '../../db/schema.js'
+import { transactionGroupMembers, transactionShares, transactions } from '../../db/schema.js'
 import { loadHomeCurrency } from '../../common/profile.js'
 import { mapPostgresError } from '../../common/postgres-error.js'
 import type { ListTransactionsFilter } from '../reporting/reporting-query.service.js'
@@ -227,6 +227,90 @@ export class TransactionsService {
         )
         .returning({ id: transactions.id })
       return { updatedCount: updated.length }
+    })
+  }
+
+  /**
+   * Duplicate sets: two or more transactions on the same account with the
+   * same date, amount and description (case and spacing ignored). A set whose
+   * copies were all marked "not duplicates" is left out. Within a set the copy
+   * to keep comes first: categorized, then linked or shared, then the oldest.
+   */
+  async findDuplicates(userId: string): Promise<DuplicateSet[]> {
+    return runInTenantContext(this.db, userId, async (tx) => {
+      const rows = await tx.select().from(transactions)
+      const bySignature = new Map<string, TransactionRow[]>()
+      for (const row of rows) {
+        const key = [row.accountId ?? '', row.date, Number(row.amount), row.currencyCode, row.description.trim().toLowerCase().replace(/\s+/g, ' ')].join('|')
+        const list = bySignature.get(key)
+        if (list) list.push(row)
+        else bySignature.set(key, [row])
+      }
+
+      const candidates = [...bySignature.entries()].filter(([, list]) => list.length >= 2 && list.some((r) => r.duplicateReviewedAt == null))
+      if (candidates.length === 0) return []
+
+      const ids = candidates.flatMap(([, list]) => list.map((r) => r.id))
+      const linked = new Set<string>()
+      for (let i = 0; i < ids.length; i += 1000) {
+        const chunk = ids.slice(i, i + 1000)
+        const grouped = await tx.select({ id: transactionGroupMembers.transactionId }).from(transactionGroupMembers).where(inArray(transactionGroupMembers.transactionId, chunk))
+        const shared = await tx.selectDistinct({ id: transactionShares.transactionId }).from(transactionShares).where(inArray(transactionShares.transactionId, chunk))
+        for (const { id } of [...grouped, ...shared]) linked.add(id)
+      }
+
+      const keepFirst = (a: TransactionRow, b: TransactionRow) =>
+        Number(b.categoryId != null) - Number(a.categoryId != null) ||
+        Number(linked.has(b.id)) - Number(linked.has(a.id)) ||
+        a.createdAt.getTime() - b.createdAt.getTime()
+
+      return candidates
+        .map(([key, list]): DuplicateSet => {
+          const sorted = [...list].sort(keepFirst)
+          const first = sorted[0]
+          return {
+            key,
+            accountId: first.accountId,
+            date: first.date,
+            amount: Number(first.amount),
+            currencyCode: first.currencyCode,
+            description: first.description,
+            transactions: sorted.map((r) => ({
+              id: r.id,
+              categoryId: r.categoryId,
+              importRunId: r.importRunId,
+              createdAt: r.createdAt.toISOString(),
+              isLinked: linked.has(r.id),
+            })),
+          }
+        })
+        .sort((a, b) => b.date.localeCompare(a.date) || a.description.localeCompare(b.description))
+    })
+  }
+
+  /** "Not duplicates": stamps the transactions so their set isn't offered again. */
+  async dismissDuplicates(userId: string, transactionIds: string[]): Promise<{ updatedCount: number }> {
+    return runInTenantContext(this.db, userId, async (tx) => {
+      const updated = await tx
+        .update(transactions)
+        .set({ duplicateReviewedAt: new Date() })
+        .where(inArray(transactions.id, transactionIds))
+        .returning({ id: transactions.id })
+      return { updatedCount: updated.length }
+    })
+  }
+
+  /**
+   * Permanently deletes several transactions in one go (the extra copies of
+   * duplicates). Like delete(): shares and group membership go with them, and
+   * a group left with fewer than two transactions goes too.
+   */
+  async deleteMany(userId: string, transactionIds: string[]): Promise<{ deletedCount: number }> {
+    return runInTenantContext(this.db, userId, async (tx) => {
+      const groupIds = await groupIdsOf(tx, transactionIds)
+      const deleted = await tx.delete(transactions).where(inArray(transactions.id, transactionIds)).returning({ id: transactions.id })
+      await pruneGroups(tx, groupIds)
+      return { deletedCount: deleted.length }
     })
   }
 

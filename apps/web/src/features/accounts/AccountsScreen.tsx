@@ -28,6 +28,7 @@ import { useDisplayRows } from '../../hooks/useDisplayRows'
 import { useUncategorizedTransactions } from '../../hooks/useUncategorizedTransactions'
 import { CategorizationDeck, type CategorizedRow } from '../import/CategorizationDeck'
 import { UncategorizedNotice } from './UncategorizedNotice'
+import { CategorizeModal } from '../cleanup/CategorizeModal'
 import { FlaggedNotice } from './FlaggedNotice'
 import { useFlaggedTransactions } from '../../hooks/useFlaggedTransactions'
 import { groupsApi, useGroups } from '../../hooks/useGroups'
@@ -74,6 +75,9 @@ function toFormValues(transaction: Transaction): TransactionFormValues {
     fxRateOverride: transaction.rateSource === 'manual' && transaction.exchangeRate != null ? String(transaction.exchangeRate) : '',
   }
 }
+
+/** From this many uncategorized transactions, the notice opens categorize-by-merchant instead of the one-at-a-time deck. */
+const MERCHANT_MODAL_THRESHOLD = 25
 
 export function AccountsScreen() {
   // Every ledger setting lives in the URL, so Back (from account settings,
@@ -152,6 +156,7 @@ export function AccountsScreen() {
   const { transactions: uncategorized, refresh: refreshUncategorized, categorize } = useUncategorizedTransactions(accountIds)
   const { count: flaggedCount } = useFlaggedTransactions(accountIds)
   const [showCategorizeDeck, setShowCategorizeDeck] = useState(false)
+  const [showMerchantModal, setShowMerchantModal] = useState(false)
 
   /** Anything that can add, remove or recategorize a transaction also updates the uncategorized notice. */
   async function refreshLedger() {
@@ -161,7 +166,12 @@ export function AccountsScreen() {
   // Choices made so far in the categorize deck, so closing it (✕) still saves them.
   const deckProgressRef = useRef<CategorizedRow[]>([])
 
+  // A few go through the one-at-a-time deck; a backlog is categorized a merchant at a time.
   function openCategorizeDeck() {
+    if (uncategorized.length >= MERCHANT_MODAL_THRESHOLD) {
+      setShowMerchantModal(true)
+      return
+    }
     deckProgressRef.current = []
     setShowCategorizeDeck(true)
   }
@@ -505,6 +515,8 @@ export function AccountsScreen() {
           }}
         />
       )}
+
+      {showMerchantModal && <CategorizeModal open={showMerchantModal} onClose={() => setShowMerchantModal(false)} />}
 
       {showCategorizeDeck && (
         <Modal open={showCategorizeDeck} onClose={() => handleCategorizeDone(deckProgressRef.current)} title="Categorize transactions">

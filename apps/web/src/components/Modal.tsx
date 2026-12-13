@@ -7,8 +7,8 @@ interface ModalProps {
   title: string
   /** One line under the title: what this dialog does or what it acts on. */
   description?: ReactNode
-  /** sm 26rem (confirmations), md 32rem (forms, default), lg 44rem (tables, pickers). */
-  size?: 'sm' | 'md' | 'lg'
+  /** sm 26rem (confirmations), md 32rem (forms, default), lg 44rem (tables, pickers), xl 60rem (bulk work lists). */
+  size?: 'sm' | 'md' | 'lg' | 'xl'
   children: ReactNode
 }
 

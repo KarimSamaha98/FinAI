@@ -149,6 +149,8 @@ export const transactions = pgTable('transactions', {
   rateSource: text('rate_source', { enum: ['auto', 'manual'] }).notNull().default('auto'),
   // "Needs attention" flag: when the user flagged it to act on later; null = not flagged.
   flaggedAt: timestamp('flagged_at', { withTimezone: true }),
+  // Set when the user marks a duplicate set as "not duplicates" (clean-up page).
+  duplicateReviewedAt: timestamp('duplicate_reviewed_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 })
