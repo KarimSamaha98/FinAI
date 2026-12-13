@@ -50,7 +50,7 @@ alter table connection_requests add column via_invite boolean not null default f
 
 -- What the public invite page shows: who invited you, what they call you,
 -- and (while the link is open) the costs they split with you: date,
--- description, currency, total and your part. Splits only, newest first, at
+-- description, category (name and icon), currency, total and your part. Splits only, newest first, at
 -- most 100 (totalCount says how many there are in all). Never accounts,
 -- notes, payments or anyone else on the cost.
 -- status: open | used | revoked; null when there is no such invite.
@@ -83,15 +83,19 @@ create or replace function contact_invite_preview(p_token text)
       select coalesce(jsonb_agg(row_to_json(x) order by x.date desc, x.description), '[]'::jsonb) into items
       from (
         select t.date, coalesce(nullif(t.description, ''), 'Untitled') as description, t.currency_code as "currencyCode",
-               abs(t.amount) as total, s.amount as "yourPart"
+               abs(t.amount) as total, s.amount as "yourPart",
+               c.name as "categoryName", c.icon as "categoryIcon"
         from transaction_shares s
         join transactions t on t.id = s.transaction_id and t.user_id = s.user_id
-        where s.contact_id = inv.contact_id and s.user_id = inv.user_id and s.kind = 'split'
+        left join categories c on c.id = t.category_id
+        -- Splits are money out; money in shared with them is a payment (never shown).
+        where s.contact_id = inv.contact_id and s.user_id = inv.user_id and s.kind = 'split' and t.amount < 0
         order by t.date desc, t.description
         limit 100
       ) x;
       select count(*) into total_count from transaction_shares s
-        where s.contact_id = inv.contact_id and s.user_id = inv.user_id and s.kind = 'split';
+        join transactions t on t.id = s.transaction_id and t.user_id = s.user_id
+        where s.contact_id = inv.contact_id and s.user_id = inv.user_id and s.kind = 'split' and t.amount < 0;
     end if;
     return jsonb_build_object(
       'status', status,

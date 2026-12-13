@@ -7,7 +7,7 @@ const raw = (over: Partial<RawInvitePreview> = {}): RawInvitePreview => ({
   inviterUsername: 'alice',
   contactName: 'Sam',
   items: [
-    { date: '2026-11-30', description: 'Dinner', currencyCode: 'CAD', total: '84.00', yourPart: '42.00' },
+    { date: '2026-11-30', description: 'Dinner', currencyCode: 'CAD', total: '84.00', yourPart: '42.00', categoryName: 'Dining', categoryIcon: 'utensils' },
     { date: '2026-11-20', description: 'Cab', currencyCode: 'CAD', total: 30, yourPart: '15.005' },
     { date: '2026-11-10', description: 'Museum', currencyCode: 'EUR', total: '20', yourPart: '10' },
   ],
@@ -35,6 +35,8 @@ describe('toInvitePreview', () => {
     expect(preview.items.map((i) => i.yourPart)).toEqual([42, 15.01, 10])
     expect(preview.items[1].total).toBe(30)
     expect(preview.totalCount).toBe(3)
+    expect(preview.items[0]).toMatchObject({ categoryName: 'Dining', categoryIcon: 'utensils' })
+    expect(preview.items[1]).toMatchObject({ categoryName: null, categoryIcon: null })
     expect(preview.yourShare).toEqual([
       { currencyCode: 'CAD', amount: 57.01 },
       { currencyCode: 'EUR', amount: 10 },

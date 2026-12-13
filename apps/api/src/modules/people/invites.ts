@@ -22,7 +22,7 @@ export interface RawInvitePreview {
   inviterName: string
   inviterUsername: string
   contactName: string | null
-  items: { date: string; description: string; currencyCode: string; total: number | string; yourPart: number | string }[]
+  items: { date: string; description: string; currencyCode: string; total: number | string; yourPart: number | string; categoryName?: string | null; categoryIcon?: string | null }[]
   totalCount?: number
 }
 
@@ -36,6 +36,8 @@ export function toInvitePreview(raw: RawInvitePreview): InvitePreview {
     currencyCode: i.currencyCode,
     total: round(Number(i.total)),
     yourPart: round(Number(i.yourPart)),
+    categoryName: i.categoryName ?? null,
+    categoryIcon: i.categoryIcon ?? null,
   }))
   const byCurrency = new Map<string, number>()
   for (const i of items) byCurrency.set(i.currencyCode, (byCurrency.get(i.currencyCode) ?? 0) + Math.round(i.yourPart * 100))

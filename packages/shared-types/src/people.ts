@@ -148,6 +148,9 @@ export const InvitePreviewItemSchema = z.object({
   total: z.number(),
   /** The invited person's part of it, signed like their debt: + they owe the inviter. */
   yourPart: z.number(),
+  /** The inviter's category for it (null: uncategorized). */
+  categoryName: z.string().nullable(),
+  categoryIcon: z.string().nullable(),
 });
 export type InvitePreviewItem = z.infer<typeof InvitePreviewItemSchema>;
 
