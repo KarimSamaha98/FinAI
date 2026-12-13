@@ -10,8 +10,10 @@
 --   * an accepted connection request (via_invite) tells the inviter, in
 --     their Inbox, that the person joined.
 --
--- The token is the capability: it is single-use, revocable, and only its
--- owner can see it (RLS). Two SECURITY DEFINER functions, executable by
+-- The token is the capability: it is single-use, expires after 30 days
+-- (INVITE_TTL_DAYS in apps/api/src/modules/people/invites.ts), and only its
+-- owner can see it (RLS). Asking for a person's link again after it expired
+-- makes a new one, so the user never manages links. Two SECURITY DEFINER functions, executable by
 -- app_service only, do the cross-user work:
 --
 --   contact_invite_preview(token)  read-only, for the public invite page
@@ -53,7 +55,7 @@ alter table connection_requests add column via_invite boolean not null default f
 -- description, category (name and icon), currency, total and your part. Splits only, newest first, at
 -- most 100 (totalCount says how many there are in all). Never accounts,
 -- notes, payments or anyone else on the cost.
--- status: open | used | revoked; null when there is no such invite.
+-- status: open | used | revoked | expired; null when there is no such invite.
 create or replace function contact_invite_preview(p_token text)
   returns jsonb
   language plpgsql stable security definer
@@ -77,6 +79,7 @@ create or replace function contact_invite_preview(p_token text)
     status := case
       when inv.revoked_at is not null then 'revoked'
       when inv.accepted_at is not null or linked is not null then 'used'
+      when inv.created_at < now() - interval '30 days' then 'expired'
       else 'open'
     end;
     if status = 'open' then
@@ -112,7 +115,7 @@ create or replace function contact_invite_preview(p_token text)
 -- the top of this file). Returns the caller's contact for the inviter.
 -- Redeeming your own invite again is a no-op that returns the same contact.
 -- Errors (P0001, message is the code): invite_not_found, invite_own,
--- invite_used, invite_already_connected.
+-- invite_used, invite_expired, invite_already_connected.
 create or replace function redeem_contact_invite(p_token text, p_display_name text)
   returns uuid
   language plpgsql security definer
@@ -146,6 +149,9 @@ create or replace function redeem_contact_invite(p_token text, p_display_name te
         end if;
       end if;
       raise exception 'invite_used';
+    end if;
+    if inv.created_at < now() - interval '30 days' then
+      raise exception 'invite_expired';
     end if;
 
     select linked_user_id into invited_link from contacts where id = inv.contact_id for update;

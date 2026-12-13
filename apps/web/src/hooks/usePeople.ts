@@ -88,8 +88,6 @@ export const peopleApi = {
   dismissAnswer: (requestId: string) => mutate(apiClient.post<void>(`/connections/requests/${requestId}/dismiss`, {})),
   /** The person's invite link to Frugal (made the first time; the same link after that). */
   invite: (contactId: string) => mutate(apiClient.post<ContactInvite>(`/contacts/${contactId}/invite`)),
-  /** A new invite link for the person; the old one stops working. */
-  renewInvite: (contactId: string) => mutate(apiClient.post<ContactInvite>(`/contacts/${contactId}/invite/renew`)),
   /** Redeems an invite as the signed-in user: connects them with whoever sent it. */
   acceptInvite: (token: string, input: AcceptInviteInput = {}) => mutate(apiClient.post<AcceptInviteResult>(`/invites/${token}/accept`, input)),
   settleUp: (contactId: string, input: SettleUpInput) => mutate(apiClient.post<void>(`/people/${contactId}/settle-up`, input)),

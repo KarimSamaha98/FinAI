@@ -79,7 +79,7 @@ export function InviteDialog({ contactId, onClose, title, description, ...messag
           </Alert>
         )}
         {send.manual && <ManualCopy url={send.manual} name={message.name} />}
-        <p className="add-person-hint">The link works once. Joining with it connects you with them.</p>
+        <p className="add-person-hint">The link works once, for 30 days. Joining with it connects you with them.</p>
       </div>
       <div className="sheet-actions">
         {canShare() && (

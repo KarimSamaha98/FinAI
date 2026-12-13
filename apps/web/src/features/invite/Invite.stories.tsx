@@ -124,7 +124,7 @@ export const InvitePageNothingShared: Story = {
   render: () => <Landing preview={{ ...samInvitePreview, items: [], totalCount: 0, yourShare: [] }} />,
 }
 
-/** A used (or replaced) link says so and leads into the app. */
+/** A used, expired or replaced link says so and leads into the app. */
 export const InviteUsed: Story = {
   parameters: { layout: 'fullscreen' },
   render: () => (
@@ -134,6 +134,12 @@ export const InviteUsed: Story = {
       signedIn={false}
     />
   ),
+}
+
+/** Links work for 30 days: an expired one asks for a new one (pressing Invite again makes it). */
+export const InviteExpired: Story = {
+  parameters: { layout: 'fullscreen' },
+  render: () => <InviteUnavailable title="This invite link has expired" description="Invite links work for 30 days. Ask Demo User to send you a new one." signedIn={false} />,
 }
 
 /** The shared costs on their own: transaction cards under day headers, in full (scrolls when long); "and N older costs" past 100. */

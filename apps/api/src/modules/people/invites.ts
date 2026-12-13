@@ -6,6 +6,14 @@ import type { InvitePreview, InvitePreviewItem, InviteStatus } from 'shared-type
  * database side is in supabase/migrations/*_contact_invites.sql.
  */
 
+/** How long an invite link works (keep in step with the SQL functions in *_contact_invites.sql). */
+export const INVITE_TTL_DAYS = 30
+
+/** Whether a link made at `createdAt` has expired by `now`. */
+export function isInviteExpired(createdAt: Date, now: Date = new Date()): boolean {
+  return now.getTime() - createdAt.getTime() > INVITE_TTL_DAYS * 24 * 60 * 60 * 1000
+}
+
 /** 24 random bytes, base64url: 32 characters, unguessable. */
 export function newInviteToken(): string {
   return randomBytes(24).toString('base64url')
@@ -56,7 +64,7 @@ export function toInvitePreview(raw: RawInvitePreview): InvitePreview {
   }
 }
 
-export type InviteErrorCode = 'invite_not_found' | 'invite_own' | 'invite_used' | 'invite_already_connected' | 'account_not_ready'
+export type InviteErrorCode = 'invite_not_found' | 'invite_own' | 'invite_used' | 'invite_expired' | 'invite_already_connected' | 'account_not_ready'
 
 /** What to tell the person when redeem_contact_invite() refuses (null: not one of its errors). */
 export function inviteErrorMessage(error: unknown): { code: InviteErrorCode; status: 404 | 409; message: string } | null {
@@ -71,6 +79,8 @@ export function inviteErrorMessage(error: unknown): { code: InviteErrorCode; sta
   switch (message) {
     case 'invite_not_found':
       return { code: message, status: 404, message: 'This invite link doesn’t work anymore. Ask for a new one.' }
+    case 'invite_expired':
+      return { code: message, status: 404, message: 'This invite link has expired. Ask for a new one.' }
     case 'invite_own':
       return { code: message, status: 409, message: 'This is your own invite link. Send it to the person you split with.' }
     case 'invite_used':

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { inviteErrorMessage, isInviteToken, newInviteToken, toInvitePreview, type RawInvitePreview } from '../../src/modules/people/invites.js'
+import { INVITE_TTL_DAYS, inviteErrorMessage, isInviteExpired, isInviteToken, newInviteToken, toInvitePreview, type RawInvitePreview } from '../../src/modules/people/invites.js'
 
 const raw = (over: Partial<RawInvitePreview> = {}): RawInvitePreview => ({
   status: 'open',
@@ -43,8 +43,8 @@ describe('toInvitePreview', () => {
     ])
   })
 
-  it('shows nothing that was shared once the link is used or revoked', () => {
-    for (const status of ['used', 'revoked'] as const) {
+  it('shows nothing that was shared once the link is used, revoked or expired', () => {
+    for (const status of ['used', 'revoked', 'expired'] as const) {
       const preview = toInvitePreview(raw({ status }))
       expect(preview.items).toEqual([])
       expect(preview.yourShare).toEqual([])
@@ -89,8 +89,24 @@ describe('inviteErrorMessage', () => {
     })
   })
 
+  it('says an expired link has expired', () => {
+    expect(inviteErrorMessage({ message: 'invite_expired' })).toMatchObject({ code: 'invite_expired', status: 404 })
+  })
+
   it('ignores anything else', () => {
     expect(inviteErrorMessage(new Error('boom'))).toBeNull()
     expect(inviteErrorMessage(null)).toBeNull()
+  })
+})
+
+describe('isInviteExpired', () => {
+  const day = 24 * 60 * 60 * 1000
+  const made = new Date('2026-12-01T12:00:00Z')
+
+  it('works for 30 days, then expires', () => {
+    expect(INVITE_TTL_DAYS).toBe(30)
+    expect(isInviteExpired(made, new Date(made.getTime() + 29 * day))).toBe(false)
+    expect(isInviteExpired(made, new Date(made.getTime() + 30 * day))).toBe(false)
+    expect(isInviteExpired(made, new Date(made.getTime() + 30 * day + 1))).toBe(true)
   })
 })

@@ -50,7 +50,7 @@ export type ContactLink = z.infer<typeof ContactLinkSchema>;
  * An invite link for a person who isn't on Frugal yet: /invite/<token>.
  * Whoever opens it sees what the user split with that person, and joining
  * (or logging in) from it connects the two straight away. Single use;
- * revocable. See docs/linked-people.md (Inviting people).
+ * expires after 30 days (asking again makes a new one). See docs/linked-people.md (Inviting people).
  */
 export const ContactInviteSchema = z.object({
   token: z.string(),
@@ -135,8 +135,8 @@ export type AcceptConnectionInput = z.infer<typeof AcceptConnectionInputSchema>;
 
 // ── Invites (people who aren't on Frugal yet) ──────────────────────────────
 
-/** open: can be used. used: someone joined from it (or the person got linked another way). revoked: replaced by a new link. */
-export const InviteStatusSchema = z.enum(["open", "used", "revoked"]);
+/** open: can be used. used: someone joined from it (or the person got linked another way). revoked: replaced by a new link. expired: older than 30 days. */
+export const InviteStatusSchema = z.enum(["open", "used", "revoked", "expired"]);
 export type InviteStatus = z.infer<typeof InviteStatusSchema>;
 
 /** One cost the inviter split with the invited person, as the public invite page shows it. */

@@ -12,7 +12,7 @@ import { EmptyState } from '../../components/EmptyState'
 import { PrivateAmount } from '../../components/PrivateAmount'
 import { usePrivacy } from '../../context/PrivacyContext'
 import { isFxUnavailable } from '../../lib/apiClient'
-import { peopleApi, useContacts, usePerson } from '../../hooks/usePeople'
+import { peopleApi, usePerson } from '../../hooks/usePeople'
 import { useAccounts } from '../../hooks/useAccounts'
 import { useCategories } from '../../hooks/useCategories'
 import { TransactionDayHeader, TransactionRow } from '../accounts/TransactionRow'
@@ -40,8 +40,6 @@ interface PersonDetailProps {
  */
 export function PersonDetail({ contactId, onBack }: PersonDetailProps) {
   const { person, loading, error } = usePerson(contactId)
-  // The list says whether this person has an invite link out (the person read doesn't).
-  const listed = useContacts().contacts.find((c) => c.id === contactId)
   const { accounts } = useAccounts()
   const { categories } = useCategories()
   // Privacy mode hides balances (this one too), never transaction amounts.
@@ -56,9 +54,8 @@ export function PersonDetail({ contactId, onBack }: PersonDetailProps) {
   const [deleting, setDeleting] = useState(false)
   const [linking, setLinking] = useState(false)
   const [unlinking, setUnlinking] = useState(false)
-  // Someone not on Frugal: the invite dialog, and replacing a link that went to the wrong person.
+  // Someone not on Frugal: the invite dialog.
   const [inviting, setInviting] = useState(false)
-  const [resettingInvite, setResettingInvite] = useState(false)
 
   const summary = person?.summary
   const name = summary?.contact.displayName ?? ''
@@ -193,8 +190,6 @@ export function PersonDetail({ contactId, onBack }: PersonDetailProps) {
           link
             ? { label: link.status === 'pending' ? 'Cancel request' : 'Unlink from Frugal', icon: <LinkIcon />, onSelect: () => setUnlinking(true) }
             : { label: 'Connect on Frugal', icon: <LinkIcon />, onSelect: () => setLinking(true) },
-          // Only once a link is out: in case it went to the wrong person.
-          ...(!link && listed?.invite ? [{ label: 'Reset invite link', icon: <InviteIcon />, onSelect: () => setResettingInvite(true) }] : []),
           { label: 'Delete', icon: <TrashIcon />, danger: true, onSelect: () => setDeleting(true) },
         ]}
       />
@@ -226,19 +221,6 @@ export function PersonDetail({ contactId, onBack }: PersonDetailProps) {
         <p>
           {name} stays in your People as a plain name, with everything you recorded. You’ll stop seeing the costs they split with you, and they’ll stop seeing yours.
         </p>
-      </ConfirmDialog>
-      <ConfirmDialog
-        open={resettingInvite}
-        onClose={() => setResettingInvite(false)}
-        title={`Reset ${name}’s invite link?`}
-        confirmLabel="Reset link"
-        tone="primary"
-        onConfirm={async () => {
-          await peopleApi.renewInvite(contactId)
-          setInviting(true)
-        }}
-      >
-        <p>The link you sent stops working, so no one else can use it. You’ll get a new invite to send {name}.</p>
       </ConfirmDialog>
       {inviting && summary && (
         <InviteDialog

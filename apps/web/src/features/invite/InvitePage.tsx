@@ -73,11 +73,13 @@ export function InvitePage() {
   if (data.status !== 'open') {
     return (
       <InviteUnavailable
-        title={data.status === 'used' ? 'This invite has already been used' : 'This invite link was replaced'}
+        title={data.status === 'used' ? 'This invite has already been used' : data.status === 'expired' ? 'This invite link has expired' : 'This invite link was replaced'}
         description={
           data.status === 'used'
             ? `If that was you, ${data.inviterName} is in your People already. Otherwise, ask ${data.inviterName} for a new link.`
-            : `${data.inviterName} made a new link. Ask them to send it again.`
+            : data.status === 'expired'
+              ? `Invite links work for 30 days. Ask ${data.inviterName} to send you a new one.`
+              : `${data.inviterName} made a new link. Ask them to send it again.`
         }
         signedIn={!!session}
       />

@@ -235,7 +235,7 @@ yet"** is the fallback, the last option of the search.
 | --- | --- | --- |
 | Inviter | **People → Add person** | One search field (email or username). The dropdown ends with **Not on Frugal yet: add "…" by name and invite them** (or "They're not on Frugal yet" under the field). Adding by name ends on the **Invite *name* to Frugal** dialog (below). |
 | Inviter | **Split with people** (`ContactPicker`) | Typing lists your People, then **On Frugal** matches (picking one adds them and sends a request), then **Add "…" (not on Frugal yet)**. Saving a split that includes people not on Frugal ends on an **Invite** step: the message they'll get, then one row per person (their part, **Copy invite**). |
-| Inviter | **Person page** (a plain-name person) | An **Invite** button beside Edit and Settle up opens the **Invite *name* to Frugal** dialog: the message as it will be sent, like a chat bubble, with the link as a chip (never the raw URL), then **Copy invite** (primary) and **Share…** where the device has a share sheet. **Edit → Reset invite link** (only once a link is out, with a confirmation) replaces a link that went to the wrong person. |
+| Inviter | **Person page** (a plain-name person) | An **Invite** button beside Edit and Settle up opens the **Invite *name* to Frugal** dialog: the message as it will be sent, like a chat bubble, with the link as a chip (never the raw URL), then **Copy invite** (primary) and **Share…** where the device has a share sheet. Links work once, for 30 days; pressing Invite after one expired gives a new one, so there's nothing to manage. |
 | Invitee | **`/invite/<token>`, step 1: What's shared** (public) | Laid out like a person page: Alice's initials, "Alice invited you to Frugal", a status chip (**You owe Alice**) and the amount, then **every** cost Alice split with them **in full**, as transaction cards under day headers (category tile, description, category, the whole amount, neutral; up to 100, then "and N older costs"). Then **Sign up to keep these**, or **Already on Frugal? Log in to add these**. |
 | Invitee | **step 2: Your account** | A one-line summary ("3 costs from Alice · You owe Alice …") with Back. Then **sign-up**: the name Alice gave them filled in, country and currency guessed from the browser (falling back to the shared costs' currency). Or **log in**. A browser that's **already signed in** shows **Continue as *email*** or **Use a different account**. |
 | Invitee | after sign-up or log in | The invite is redeemed at once: they land on **Alice's person page**, connected, with Alice's costs **In sync**. With no accounts yet, People shows a **Set up your first account** hint (`NoticeBox`) that opens Transactions with the Add account form (`/accounts?add=account`). If connecting fails, the page says why and offers **Try again**. |
@@ -285,7 +285,7 @@ Migration `supabase/migrations/20261204120000_contact_invites.sql`; drizzle
 | Method | Path | Notes |
 | --- | --- | --- |
 | `POST` | `/api/contacts/:id/invite` | The open link, made if there isn't one (idempotent). 409 if the person is linked. |
-| `POST` | `/api/contacts/:id/invite/renew` | Revokes the open link and makes a new one. |
+| `POST` | `/api/contacts/:id/invite/renew` | Revokes the open link and makes a new one (not used by the web app; links expire instead). |
 | `GET` | `/api/invites/:token` | **Public.** `InvitePreview`. 404 for an unknown token. |
 | `POST` | `/api/invites/:token/accept` | `{ displayName? }` → `{ contactId }`. 404 / 409 with a sentence (`inviteErrorMessage`); `account_not_ready` (409) when the account has no row in this database (only possible on a preview). |
 
@@ -302,8 +302,11 @@ Shape changes: `Contact.invite` (the open link, `GET /contacts` only),
   asking for an account; the account is what keeps it in sync.
 - **Joining is consent, so there's no second request.** Redeeming connects
   both sides at once, instead of sending the new user a request to accept.
-- **No expiry.** Links are single-use and replaceable instead; an expiry
-  would mostly break links sitting in chats.
+- **Links expire after 30 days; users never manage them.** A link works
+  once, for 30 days. Asking for a person's invite again (the Invite button)
+  returns the open link, or a new one if it expired. There's no "reset" in
+  the UI (owner review, 2026-12-13): a leaked link dies when it's used or
+  after 30 days. `POST /contacts/:id/invite/renew` still exists for support.
 - **One next step for new users: their first account.** Home, Transactions
   and Insights need an account first, so People shows a single hint
   (`NoticeBox`) for anyone without one, rather than a tour of features.
@@ -322,7 +325,7 @@ Shape changes: `Contact.invite` (the open link, `GET /contacts` only),
 - **Anyone holding an open link sees those splits** (descriptions, dates,
   amounts). That's what makes the page work, but a link pasted in a group
   chat can be opened by anyone in it, and the first person to join takes
-  it. **Edit → Reset invite link** is the fix. There's no rate limiting on the public preview
+  it, until it's used or expires (30 days). There's no rate limiting on the public preview
   (32-character tokens make guessing impractical).
 - **Branch previews share main's auth.** A preview DB is a copy of main,
   but sign-ups always land in main's `auth.users`, so an account made after

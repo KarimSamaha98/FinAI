@@ -5,7 +5,7 @@ import { DB } from '../../db/db.module.js'
 import type { Db } from '../../db/client.js'
 import { runInTenantContext } from '../../db/tenant-context.js'
 import { contactInvites, contacts } from '../../db/schema.js'
-import { inviteErrorMessage, isInviteToken, newInviteToken, toInvitePreview, type RawInvitePreview } from './invites.js'
+import { inviteErrorMessage, isInviteExpired, isInviteToken, newInviteToken, toInvitePreview, type RawInvitePreview } from './invites.js'
 
 type InviteRow = typeof contactInvites.$inferSelect
 
@@ -24,18 +24,23 @@ const isOpen = and(isNull(contactInvites.acceptedAt), isNull(contactInvites.revo
 export class InvitesService {
   constructor(@Inject(DB) private readonly db: Db) {}
 
-  /** The person's open invite link, made now if there isn't one. Only for people not linked to a Frugal account. */
+  /**
+   * The person's working invite link: the open one, or a new one when there
+   * isn't one or it has expired (so Invite always gives a link that works).
+   * Only for people not linked to a Frugal account.
+   */
   async getOrCreate(userId: string, contactId: string): Promise<ContactInvite> {
     return runInTenantContext(this.db, userId, async (tx) => {
       await this.requireUnlinked(tx, contactId)
       const [open] = await tx.select().from(contactInvites).where(and(eq(contactInvites.contactId, contactId), isOpen))
-      if (open) return toInvite(open)
+      if (open && !isInviteExpired(open.createdAt)) return toInvite(open)
+      if (open) await tx.update(contactInvites).set({ revokedAt: new Date() }).where(eq(contactInvites.id, open.id))
       const [row] = await tx.insert(contactInvites).values({ userId, contactId, token: newInviteToken() }).returning()
       return toInvite(row)
     })
   }
 
-  /** Replaces the person's link with a new one (the old one stops working). */
+  /** Replaces the person's link with a new one (the old one stops working). Not offered in the web app (links expire instead); kept for support. */
   async renew(userId: string, contactId: string): Promise<ContactInvite> {
     return runInTenantContext(this.db, userId, async (tx) => {
       await this.requireUnlinked(tx, contactId)
