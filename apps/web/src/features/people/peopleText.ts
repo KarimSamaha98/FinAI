@@ -53,3 +53,10 @@ export function paymentSentence(item: Pick<LinkedPaymentItem, 'transactionAmount
   // Their money out is them paying the user; their money in is the user paying them.
   return item.transactionAmount < 0 ? `${name} paid you ${amount}` : `You paid ${name} ${amount}`
 }
+
+/** A balance with a named person as a sentence: "Sam owes you $5.00", "you owe Sam $5.00", "you're settled up with Sam". */
+export function balanceWith(name: string, amount: number, currencyCode: string): string {
+  if (amount > 0) return `${name} owes you ${formatCurrency(amount, currencyCode)}`
+  if (amount < 0) return `you owe ${name} ${formatCurrency(-amount, currencyCode)}`
+  return `you’re settled up with ${name}`
+}

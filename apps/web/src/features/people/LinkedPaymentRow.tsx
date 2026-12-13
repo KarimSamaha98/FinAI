@@ -1,5 +1,5 @@
 import { useState, type CSSProperties } from 'react'
-import { CategoryIconKeySchema, type Category, type LinkedPaymentItem } from 'shared-types'
+import { CategoryIconKeySchema, type Category, type LinkedPaymentItem, type SettleUpCandidate } from 'shared-types'
 import { LinkIcon, MoreIcon } from '../../components/icons'
 import { CategoryIcon } from '../../components/categoryIcons'
 import { Modal } from '../../components/Modal'
@@ -7,9 +7,10 @@ import { Button } from '../../components/Button'
 import { Alert } from '../../components/Alert'
 import { categoryColor } from '../../lib/categoryColor'
 import { formatCurrency } from '../../lib/formatCurrency'
-import { formatDate } from '../../lib/formatDate'
+import { formatDate, formatShortDate } from '../../lib/formatDate'
+import { EmptyState } from '../../components/EmptyState'
+import { SkeletonList } from '../../components/Skeleton'
 import { apiErrorMessage, peopleApi, usePaymentCandidates } from '../../hooks/usePeople'
-import { TransactionPicker, type PickableTransaction } from '../groups/TransactionPicker'
 import { paymentSentence } from './peopleText'
 
 /** Their category as the user sees it: the user's own of the same name, else their icon in grey. */
@@ -57,7 +58,7 @@ export function LinkedPaymentRow({ item, name, categories, onClick }: LinkedPaym
             <span className="txn-description">{description}</span>
           </span>
           <span className="txn-meta">
-            <span className={`txn-meta-category${category ? '' : ' is-empty'}`}>{category?.label ?? 'Reimbursement'}</span>
+            <span className={`txn-meta-category${category ? '' : ' is-empty'}`}>{category?.label ?? 'Uncategorized'}</span>
             <span className="txn-meta-note is-recorded">
               <LinkIcon />
               Recorded by {name}
@@ -88,7 +89,7 @@ interface LinkPaymentModalProps {
  */
 export function LinkPaymentModal({ item, contactId, name, onClose }: LinkPaymentModalProps) {
   const { candidates, loading, error } = usePaymentCandidates(contactId, item.shareId)
-  const [picked, setPicked] = useState<PickableTransaction | null>(null)
+  const [picked, setPicked] = useState<SettleUpCandidate | null>(null)
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
   const theyPaid = item.transactionAmount < 0
@@ -119,14 +120,31 @@ export function LinkPaymentModal({ item, contactId, name, onClose }: LinkPayment
         </h3>
         {error ? (
           <Alert variant="error">{error}</Alert>
-        ) : (
-          <TransactionPicker
-            items={candidates}
-            loading={loading}
-            selectedId={picked?.id ?? null}
-            onPick={setPicked}
-            emptyText={`No ${amount} ${theyPaid ? 'coming in' : 'going out'} in your accounts yet. Link it when it shows up; it counts in your balance meanwhile.`}
+        ) : loading ? (
+          <SkeletonList rows={2} />
+        ) : candidates.length === 0 ? (
+          <EmptyState
+            title="Nothing to link yet"
+            description={`No ${amount} ${theyPaid ? 'coming in' : 'going out'} in your accounts yet. Link it when it shows up; it counts in your balance meanwhile.`}
           />
+        ) : (
+          // Usually one or two: a plain list (closest date first), no search.
+          <div className="select-table" role="radiogroup" aria-label="Your transactions">
+            {candidates.map((c) => {
+              const checked = picked?.id === c.id
+              return (
+                <label key={c.id} className={`select-row${checked ? ' is-selected' : ''}`}>
+                  <input type="radio" name="link-payment" checked={checked} onChange={() => setPicked(c)} />
+                  <span className="select-row-date">{formatShortDate(c.date)}</span>
+                  <span className="select-row-main">
+                    <span className="select-row-title">{c.description || 'Untitled'}</span>
+                    <span className="select-row-meta">{c.accountName}</span>
+                  </span>
+                  <span className={`mono select-row-amount${c.amount > 0 ? ' is-income' : ''}`}>{formatCurrency(c.amount, c.currencyCode)}</span>
+                </label>
+              )
+            })}
+          </div>
         )}
       </section>
       {saveError && <Alert variant="error">{saveError}</Alert>}

@@ -9,7 +9,7 @@ import { formatCurrency } from '../../lib/formatCurrency'
 import { apiErrorMessage, peopleApi, useContacts, useOpenPayments, usePeople } from '../../hooks/usePeople'
 import { formatDate } from '../../lib/formatDate'
 import { PersonInitials } from '../people/PersonInitials'
-import { balanceText } from '../people/peopleText'
+import { balanceWith } from '../people/peopleText'
 
 /** The money that moved: in (they paid you back) or out (you paid them back). */
 export interface PayBackTransaction {
@@ -179,8 +179,8 @@ export function PayBackWizard({ transaction, currentContactId, onClose }: PayBac
             {contactId && (
               <p className="wizard-hint">
                 {linkTo
-                  ? `It’s the same money ${name} recorded, so it counts once and your balance doesn’t change (${name} ${balanceText(before(contactId), currency)}). Now it’s in your books too.`
-                  : `All ${formatCurrency(Math.abs(transaction.amount), currency)} comes off what ${incoming ? `${name} owes` : `you owe ${name}`}: after this, ${name} ${balanceText(after, currency)}.${incoming ? '' : ' It still counts as your spending.'}${connected ? ` ${name} sees it too.` : ''}`}
+                  ? `It’s the same money ${name} recorded, so it counts once and your balance doesn’t change: ${balanceWith(name, before(contactId), currency)}. Now it’s in your books too.`
+                  : `All ${formatCurrency(Math.abs(transaction.amount), currency)} comes off what ${incoming ? `${name} owes` : `you owe ${name}`}: after this, ${balanceWith(name, after, currency)}.${incoming ? '' : ' It still counts as your spending.'}${connected ? ` ${name} sees it too.` : ''}`}
               </p>
             )}
           </section>

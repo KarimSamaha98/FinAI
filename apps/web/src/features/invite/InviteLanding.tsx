@@ -138,9 +138,11 @@ function SharedStep({ preview, viewer, onSignUp }: { preview: InvitePreview; vie
 }
 
 /** Their balance with the inviter, from what was split: + they owe the inviter. */
-function balanceStatus(preview: InvitePreview): { label: string; tone: 'owe' | 'owed' } | null {
+function balanceStatus(preview: InvitePreview): { label: string; tone: 'owe' | 'owed' | 'settled' } | null {
+  if (preview.totalCount === 0) return null
+  // Splits and reimbursements both count, like the inviter's own balance with them.
   const total = preview.yourShare.reduce((sum, s) => sum + s.amount, 0)
-  if (preview.yourShare.length === 0 || total === 0) return null
+  if (preview.yourShare.length === 0 || total === 0) return { label: 'Settled up', tone: 'settled' }
   return total > 0 ? { label: `You owe ${preview.inviterName}`, tone: 'owe' } : { label: `${preview.inviterName} owes you`, tone: 'owed' }
 }
 
@@ -155,7 +157,7 @@ function InviteHero({ preview }: { preview: InvitePreview }) {
         {status && (
           <>
             <span className={`person-status is-${status.tone}`}>{status.label}</span>
-            <span className="mono person-hero-amount">{shareText(preview)}</span>
+            {status.tone !== 'settled' && <span className="mono person-hero-amount">{shareText(preview)}</span>}
           </>
         )}
       </div>
@@ -192,7 +194,7 @@ function AccountStep({
           <PersonInitials name={inviterName} />
           <span className="invite-summary-text">
             <strong>{totalCount > 0 ? `${costsText(totalCount)} from ${inviterName}` : `Invited by ${inviterName}`}</strong>
-            {status && <span>{`${status.label} ${shareText(preview)}`}</span>}
+            {status && <span>{status.tone === 'settled' ? status.label : `${status.label} ${shareText(preview)}`}</span>}
           </span>
         </div>
       </div>
