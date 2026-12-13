@@ -161,9 +161,9 @@ export const samInvitePreview: InvitePreview = {
   inviterUsername: 'demo',
   contactName: 'Sam Lee',
   items: [
-    { date: '2026-11-25', description: 'Costco run', currencyCode: 'USD', total: 64, yourPart: 32 },
-    { date: '2026-11-22', description: 'Dinner at Lucia', currencyCode: 'USD', total: 90, yourPart: 30 },
-    { date: '2026-11-18', description: 'Concert tickets', currencyCode: 'USD', total: 90, yourPart: 45 },
+    { date: '2026-11-25', description: 'Costco run', currencyCode: 'USD', total: 64, yourPart: 32, categoryName: 'Groceries', categoryIcon: 'cart' },
+    { date: '2026-11-22', description: 'Dinner at Lucia', currencyCode: 'USD', total: 90, yourPart: 30, categoryName: 'Dining', categoryIcon: 'utensils' },
+    { date: '2026-11-18', description: 'Concert tickets', currencyCode: 'USD', total: 90, yourPart: 45, categoryName: null, categoryIcon: null },
   ],
   totalCount: 3,
   yourShare: [{ currencyCode: 'USD', amount: 107 }],

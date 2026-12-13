@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { Link } from 'react-router-dom'
-import type { InvitePreview } from 'shared-types'
+import { CategoryIconKeySchema, type InvitePreview, type InvitePreviewItem } from 'shared-types'
 import { BrandLockup } from '../../components/BrandMark'
 import { Button } from '../../components/Button'
 import { Alert } from '../../components/Alert'
@@ -9,7 +9,8 @@ import { Spinner } from '../../components/Spinner'
 import { Stepper } from '../../components/Stepper'
 import { ChevronLeftIcon, InfoIcon } from '../../components/icons'
 import { formatCurrency } from '../../lib/formatCurrency'
-import { formatDate } from '../../lib/formatDate'
+import { CategoryIcon } from '../../components/categoryIcons'
+import { TransactionDayHeader } from '../accounts/TransactionRow'
 import { browserCountry, defaultCurrencyFor } from '../../lib/countries'
 import { AuthForm, type AuthMode } from '../auth/AuthForm'
 import { PersonInitials } from '../people/PersonInitials'
@@ -56,9 +57,9 @@ function costsText(count: number): string {
 /**
  * The invite page, in two steps.
  *
- * 1. What's shared: who invited them and every cost split with them (their
- *    part of each, and their share), so it's clear the invite holds
- *    something of theirs; then "Sign up to keep these" (or log in).
+ * 1. What's shared, like a person page: who invited them, what they owe
+ *    (status and amount), then every cost split with them in full; then
+ *    "Sign up to keep these" (or log in).
  * 2. Your account: a short sign-up (name already filled in, country and
  *    currency guessed) with log in one click away; or, already signed in,
  *    "Continue as …" / "Use a different account".
@@ -105,24 +106,17 @@ export function InviteLanding(props: InviteLandingProps) {
   )
 }
 
-/** Step 1: who invited them, and everything split with them. */
+/** Step 1, like a person page: who invited them, what they owe, then every cost in full. */
 function SharedStep({ preview, viewer, onSignUp }: { preview: InvitePreview; viewer: InviteViewer; onSignUp: () => void }) {
   const { inviterName, totalCount } = preview
   return (
     <>
-      <div className="invite-from">
-        <PersonInitials name={inviterName} size="lg" />
-        <div className="auth-heading">
-          <h1 className="auth-title">{totalCount > 0 ? `${inviterName} shared ${costsText(totalCount)} with you` : `${inviterName} invited you to Frugal`}</h1>
-          <p className="auth-subtitle">
-            {totalCount > 0
-              ? `Here’s everything ${inviterName} split with you on Frugal. Join to keep ${totalCount === 1 ? 'it' : 'them'} and track who owes what, together.`
-              : `${inviterName} wants to keep track of the costs you share. Join to see them as they come in.`}
-          </p>
-        </div>
-      </div>
-
-      {totalCount > 0 && <SharedWithYou preview={preview} />}
+      <InviteHero preview={preview} />
+      {totalCount > 0 ? (
+        <SharedWithYou preview={preview} />
+      ) : (
+        <p className="auth-subtitle">{inviterName} wants to keep track of the costs you share. Join to see them as they come in.</p>
+      )}
 
       {viewer.kind === 'inviter' ? (
         <div className="invite-owner">
@@ -135,17 +129,37 @@ function SharedStep({ preview, viewer, onSignUp }: { preview: InvitePreview; vie
           </Link>
         </div>
       ) : (
-        <>
-          <ul className="invite-promises">
-            <li>Joining connects you with {inviterName}: costs either of you split show up for both of you.</li>
-            <li>Your own accounts and spending stay private. Bring them in later to budget and see where your money goes.</li>
-          </ul>
-          <Button variant="primary" className="btn-block" onClick={onSignUp}>
-            {viewer.kind === 'member' ? 'Continue' : totalCount > 0 ? `Sign up to keep ${totalCount === 1 ? 'it' : 'these'}` : 'Sign up'}
-          </Button>
-        </>
+        <Button variant="primary" className="btn-block" onClick={onSignUp}>
+          {viewer.kind === 'member' ? 'Continue' : totalCount > 0 ? `Sign up to keep ${totalCount === 1 ? 'it' : 'these'}` : 'Sign up'}
+        </Button>
       )}
     </>
+  )
+}
+
+/** Their balance with the inviter, from what was split: + they owe the inviter. */
+function balanceStatus(preview: InvitePreview): { label: string; tone: 'owe' | 'owed' } | null {
+  const total = preview.yourShare.reduce((sum, s) => sum + s.amount, 0)
+  if (preview.yourShare.length === 0 || total === 0) return null
+  return total > 0 ? { label: `You owe ${preview.inviterName}`, tone: 'owe' } : { label: `${preview.inviterName} owes you`, tone: 'owed' }
+}
+
+/** Who invited them and what they owe, laid out like the top of a person page. */
+function InviteHero({ preview }: { preview: InvitePreview }) {
+  const status = balanceStatus(preview)
+  return (
+    <div className="invite-hero">
+      <PersonInitials name={preview.inviterName} size="lg" />
+      <div className="person-hero-text">
+        <h1 className="invite-hero-title">{preview.inviterName} invited you to Frugal</h1>
+        {status && (
+          <>
+            <span className={`person-status is-${status.tone}`}>{status.label}</span>
+            <span className="mono person-hero-amount">{shareText(preview)}</span>
+          </>
+        )}
+      </div>
+    </div>
   )
 }
 
@@ -166,6 +180,7 @@ function AccountStep({
   const country = browserCountry()
   const { inviterName, totalCount } = preview
   const isSignup = mode === 'signup'
+  const status = balanceStatus(preview)
 
   return (
     <>
@@ -177,7 +192,7 @@ function AccountStep({
           <PersonInitials name={inviterName} />
           <span className="invite-summary-text">
             <strong>{totalCount > 0 ? `${costsText(totalCount)} from ${inviterName}` : `Invited by ${inviterName}`}</strong>
-            {preview.yourShare.length > 0 && <span>Your share {shareText(preview)}</span>}
+            {status && <span>{`${status.label} ${shareText(preview)}`}</span>}
           </span>
         </div>
       </div>
@@ -227,36 +242,48 @@ function AccountStep({
   )
 }
 
-/** Every cost split with them: description and date, their part (and the total); then their share per currency. */
+/**
+ * Every cost split with them, in full, the way a person page lists them:
+ * day headers, then transaction cards (category tile, description,
+ * category, the whole amount, neutral). Their part is in the balance above.
+ */
 export function SharedWithYou({ preview }: { preview: InvitePreview }) {
   const more = preview.totalCount - preview.items.length
   return (
-    <section className="invite-shared" aria-label="Shared with you">
-      <h2 className="invite-shared-title">Shared with you</h2>
-      <ul className="invite-shared-list">
+    <section className="invite-costs" aria-label={`Shared by ${preview.inviterName}`}>
+      <ul className="txn-list">
         {preview.items.map((item, index) => (
-          <li key={`${item.date}-${index}`} className="invite-shared-row">
-            <span className="invite-shared-text">
-              <span className="invite-shared-name">{item.description}</span>
-              <span className="invite-shared-meta">
-                {formatDate(item.date)} · {formatCurrency(item.total, item.currencyCode)} total
-              </span>
-            </span>
-            <span className="invite-shared-part">
-              <span className="invite-shared-label">Your part</span>
-              <span className="mono">{formatCurrency(Math.abs(item.yourPart), item.currencyCode)}</span>
-            </span>
-          </li>
+          <Fragment key={`${item.date}-${index}`}>
+            {(index === 0 || preview.items[index - 1].date !== item.date) && <TransactionDayHeader date={item.date} />}
+            <InviteCostRow item={item} />
+          </Fragment>
         ))}
       </ul>
-      {more > 0 && <p className="invite-shared-more">and {more === 1 ? 'one older cost' : `${more} older costs`}, all there once you join</p>}
-      {preview.yourShare.length > 0 && (
-        <div className="invite-shared-total">
-          <span>Your share</span>
-          <span className="mono">{shareText(preview)}</span>
-        </div>
-      )}
+      {more > 0 && <p className="invite-costs-more">and {more === 1 ? 'one older cost' : `${more} older costs`}, all there once you join</p>}
     </section>
+  )
+}
+
+/** One shared cost as a display-only transaction card: the inviter's category icon (neutral), and the whole amount. */
+function InviteCostRow({ item }: { item: InvitePreviewItem }) {
+  const icon = CategoryIconKeySchema.safeParse(item.categoryIcon)
+  return (
+    <li className="txn-item">
+      <div className="txn-row is-static">
+        <span className={`txn-category${item.categoryName ? '' : ' is-empty'}`} aria-hidden="true">
+          <CategoryIcon name={icon.success ? icon.data : null} size={16} />
+        </span>
+        <span className="txn-main">
+          <span className="txn-title">
+            <span className="txn-description">{item.description}</span>
+          </span>
+          <span className="txn-meta">
+            <span className={`txn-meta-category${item.categoryName ? '' : ' is-empty'}`}>{item.categoryName ?? 'Uncategorized'}</span>
+          </span>
+        </span>
+        <span className="txn-amount">{formatCurrency(item.total, item.currencyCode)}</span>
+      </div>
+    </li>
   )
 }
 

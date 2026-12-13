@@ -248,7 +248,7 @@ function SplitFlow({ main, split, onClose }: SplitFlowProps) {
 
       {step === 'invite' && (
         <WizardStep onSubmit={onClose} footer={{ back: null, primary: { label: 'Done' } }}>
-          <SplitInvites invited={invited} description={main.description} currencyCode={currency} />
+          <SplitInvites invited={invited} description={main.description} total={main.amount} currencyCode={currency} />
         </WizardStep>
       )}
     </WizardModal>

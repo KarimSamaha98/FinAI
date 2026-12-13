@@ -2,28 +2,28 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { useState, type ComponentProps } from 'react'
 import type { FrugalUserMatch } from 'shared-types'
 import { InviteLanding, InviteUnavailable, SharedWithYou, type InviteStep } from './InviteLanding'
-import { InviteLinkPanel } from './InviteLinkPanel'
-import { InviteCard } from './InviteCard'
-import { WelcomeCard } from './WelcomeCard'
+import { InviteDialog } from './InviteDialog'
 import { SplitInvites } from './SplitInvites'
 import { AddPersonSheet } from '../people/AddPersonSheet'
 import { FrugalUserSearch } from '../people/FrugalUserSearch'
 import { ContactPicker } from '../people/ContactPicker'
 import { PersonDetail } from '../people/PersonDetail'
+import { PeoplePage } from '../people/PeoplePage'
 import { WizardModal } from '../../components/WizardModal'
 import { WizardStep } from '../../components/WizardFooter'
 import { withApiData } from '../../stories/apiData'
-import { accountSummaries, categories, contacts, invitedSam, linkedSam, linkedSamDetail, peopleSummary, samDetail, samInvite, samInvitePreview } from '../../stories/fixtures'
+import { accountSummaries, categories, contacts, invitedSam, linkedSam, linkedSamDetail, peopleSummary, samDetail, samInvite, samInvitePreview, samSummary } from '../../stories/fixtures'
 
 /**
  * Inviting people to Frugal through the costs you split with them.
  *
  * Finding someone on Frugal comes first; "Not on Frugal yet" is the search's
- * last option. Someone added by name can be sent an invite link (after
- * adding them, after saving a split with them, or from their page). The
- * link opens a public page: who invited them, what was split with them,
- * then a short sign-up. Joining connects the two at once, and they land on
- * the inviter's page with those costs in sync and a welcome card.
+ * last option. Someone added by name can be sent an invite (after adding
+ * them, after saving a split with them, or with Invite on their page): a
+ * short personal message and a link. The link opens a public page in two
+ * steps: what's shared (like a person page), then the account. Joining
+ * connects the two at once, and they land on the inviter's page with those
+ * costs in sync; with no accounts yet, People suggests setting one up.
  */
 const meta = {
   title: 'Patterns/Inviting people',
@@ -136,14 +136,14 @@ export const InviteUsed: Story = {
   ),
 }
 
-/** The list of shared costs on its own: every one (scrolls past ~8), "and N older costs" past 100, then their share. */
+/** The shared costs on their own: transaction cards under day headers, in full (scrolls when long); "and N older costs" past 100. */
 export const SharedWithYouList: Story = {
   render: () => (
     <div style={{ maxWidth: 420 }}>
       <SharedWithYou
         preview={{
           ...samInvitePreview,
-          items: [...samInvitePreview.items, { date: '2026-11-02', description: 'Groceries', currencyCode: 'USD', total: 40, yourPart: 20 }, { date: '2026-10-28', description: 'Gas', currencyCode: 'USD', total: 50, yourPart: 25 }],
+          items: [...samInvitePreview.items, { date: '2026-11-02', description: 'Groceries', currencyCode: 'USD', total: 40, yourPart: 20, categoryName: 'Groceries', categoryIcon: 'cart' }, { date: '2026-10-28', description: 'Gas', currencyCode: 'USD', total: 50, yourPart: 25, categoryName: null, categoryIcon: null }],
           totalCount: 140,
           yourShare: [{ currencyCode: 'USD', amount: 152 }],
         }}
@@ -152,23 +152,11 @@ export const SharedWithYouList: Story = {
   ),
 }
 
-/** Where they land: the inviter's page, connected, with the welcome card on top. */
-export const Welcome: Story = {
-  decorators: [withApiData({ ...base, '/contacts': [linkedSam, ...contacts.slice(1)], [`/people/${sam.id}`]: linkedSamDetail })],
-  render: () => (
-    <div style={{ maxWidth: 720 }}>
-      <PersonDetail contactId={sam.id} onBack={noop} welcome onDismissWelcome={noop} />
-    </div>
-  ),
-}
-
-/** The welcome card on its own: connected, and what else Frugal does. */
-export const WelcomeCardOnly: Story = {
-  render: () => (
-    <div style={{ maxWidth: 640 }}>
-      <WelcomeCard inviterName="Demo User" onDismiss={noop} />
-    </div>
-  ),
+/** Where they land: the inviter's page, connected. With no accounts yet, People suggests setting one up (a NoticeBox). */
+export const Joined: Story = {
+  decorators: [withApiData({ ...base, '/accounts': [], '/contacts': [linkedSam, ...contacts.slice(1)], [`/people/${sam.id}`]: linkedSamDetail })],
+  parameters: { layout: 'fullscreen' },
+  render: () => <PeoplePage />,
 }
 
 // ── The inviter ───────────────────────────────────────────────────────────
@@ -224,6 +212,7 @@ export const AfterSplit: Story = {
             { contactId: contacts[1].id, name: 'Priya Patel', part: 30 },
           ]}
           description="Dinner at Lucia"
+          total={90}
           currencyCode="USD"
         />
       </WizardStep>
@@ -231,17 +220,7 @@ export const AfterSplit: Story = {
   ),
 }
 
-/** The link panel: "Invite link ready", Copy invite link and (with a share sheet) Share…; no raw URL. */
-export const LinkPanel: Story = {
-  decorators: [withApiData(base)],
-  render: () => (
-    <div style={{ maxWidth: 480 }}>
-      <InviteLinkPanel contactId={sam.id} name="Sam Lee" cost={{ description: 'Dinner at Lucia', part: '$30.00' }} />
-    </div>
-  ),
-}
-
-/** On the page of someone not on Frugal yet: no link until asked for. */
+/** On the page of someone not on Frugal yet: an Invite button beside Edit and Settle up (Reset invite link is in Edit once one is out). */
 export const PersonPageInvite: Story = {
   decorators: [withApiData({ ...base, [`/people/${sam.id}`]: samDetail })],
   render: () => (
@@ -251,12 +230,14 @@ export const PersonPageInvite: Story = {
   ),
 }
 
-/** The invite card once there's a link: copy or share it, or make a new one. */
-export const InviteCardWithLink: Story = {
+/** The Invite dialog from a person's page: the message as it will be sent (what they owe so far; the link a chip), then Copy invite / Share…. */
+export const InviteDialogFromPerson: Story = {
   decorators: [withApiData(base)],
-  render: () => (
-    <div style={{ maxWidth: 640 }}>
-      <InviteCard contact={invitedSam} />
-    </div>
-  ),
+  render: () => <InviteDialog contactId={sam.id} name="Sam Lee" balance={{ amount: samSummary.net, currencyCode: 'USD' }} onClose={noop} />,
+}
+
+/** The same dialog when you're all settled: no amount in the message. */
+export const InviteDialogSettled: Story = {
+  decorators: [withApiData(base)],
+  render: () => <InviteDialog contactId={invitedSam.id} name="Sam Lee" balance={{ amount: 0, currencyCode: 'USD' }} onClose={noop} />,
 }

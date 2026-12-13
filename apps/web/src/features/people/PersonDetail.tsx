@@ -1,6 +1,6 @@
 import { Fragment, useState } from 'react'
 import type { LinkedShareItem } from 'shared-types'
-import { ChevronLeftIcon, InfoIcon, LinkIcon, PencilIcon, PeopleIcon, TrashIcon } from '../../components/icons'
+import { ChevronLeftIcon, InfoIcon, InviteIcon, LinkIcon, PencilIcon, PeopleIcon, TrashIcon } from '../../components/icons'
 import { Badge } from '../../components/Badge'
 import { Card } from '../../components/Card'
 import { Alert } from '../../components/Alert'
@@ -22,17 +22,13 @@ import { SettleUpWizard } from './SettleUpWizard'
 import { RenameSheet } from './RenameSheet'
 import { LinkPersonSheet } from './AddPersonSheet'
 import { LinkedShareModal, LinkedShareRow } from './LinkedShareRow'
-import { WelcomeCard } from '../invite/WelcomeCard'
-import { InviteCard } from '../invite/InviteCard'
+import { InviteDialog } from '../invite/InviteDialog'
 import { balancesDetail, linkStatusText, personStatus } from './peopleText'
 
 interface PersonDetailProps {
   contactId: string
   /** Back to the list of people (phone widths, where the list and the person don't fit side by side). */
   onBack: () => void
-  /** Just joined from this person's invite: show the welcome card. */
-  welcome?: boolean
-  onDismissWelcome?: () => void
 }
 
 /**
@@ -42,9 +38,9 @@ interface PersonDetailProps {
  * opens the transaction as a group (who paid, how it's split). The People
  * page's right-hand panel.
  */
-export function PersonDetail({ contactId, onBack, welcome = false, onDismissWelcome }: PersonDetailProps) {
+export function PersonDetail({ contactId, onBack }: PersonDetailProps) {
   const { person, loading, error } = usePerson(contactId)
-  // The list carries each person's open invite link (the person read doesn't).
+  // The list says whether this person has an invite link out (the person read doesn't).
   const listed = useContacts().contacts.find((c) => c.id === contactId)
   const { accounts } = useAccounts()
   const { categories } = useCategories()
@@ -60,6 +56,9 @@ export function PersonDetail({ contactId, onBack, welcome = false, onDismissWelc
   const [deleting, setDeleting] = useState(false)
   const [linking, setLinking] = useState(false)
   const [unlinking, setUnlinking] = useState(false)
+  // Someone not on Frugal: the invite dialog, and replacing a link that went to the wrong person.
+  const [inviting, setInviting] = useState(false)
+  const [resettingInvite, setResettingInvite] = useState(false)
 
   const summary = person?.summary
   const name = summary?.contact.displayName ?? ''
@@ -110,7 +109,6 @@ export function PersonDetail({ contactId, onBack, welcome = false, onDismissWelc
 
       {summary && person && status && (
         <>
-          {welcome && <WelcomeCard inviterName={name} onDismiss={() => onDismissWelcome?.()} />}
           <Card className="person-hero">
             <PersonInitials name={name} size="lg" />
             <div className="person-hero-text">
@@ -131,6 +129,11 @@ export function PersonDetail({ contactId, onBack, welcome = false, onDismissWelc
               <Button variant="secondary" aria-haspopup="menu" onClick={(e) => setEditMenu(e.currentTarget)}>
                 Edit
               </Button>
+              {!link && (
+                <Button variant="secondary" onClick={() => setInviting(true)}>
+                  <InviteIcon /> Invite
+                </Button>
+              )}
               {summary.balances.length > 0 && (
                 <Button variant="primary" onClick={() => setSettling(true)}>
                   Settle up
@@ -140,7 +143,6 @@ export function PersonDetail({ contactId, onBack, welcome = false, onDismissWelc
           </Card>
 
           {linkText && <p className="person-link-note">{linkText.note}</p>}
-          {!link && listed && <InviteCard key={listed.invite?.token ?? 'none'} contact={listed} />}
 
           {entries.length === 0 ? (
             <Card>
@@ -191,6 +193,8 @@ export function PersonDetail({ contactId, onBack, welcome = false, onDismissWelc
           link
             ? { label: link.status === 'pending' ? 'Cancel request' : 'Unlink from Frugal', icon: <LinkIcon />, onSelect: () => setUnlinking(true) }
             : { label: 'Connect on Frugal', icon: <LinkIcon />, onSelect: () => setLinking(true) },
+          // Only once a link is out: in case it went to the wrong person.
+          ...(!link && listed?.invite ? [{ label: 'Reset invite link', icon: <InviteIcon />, onSelect: () => setResettingInvite(true) }] : []),
           { label: 'Delete', icon: <TrashIcon />, danger: true, onSelect: () => setDeleting(true) },
         ]}
       />
@@ -223,6 +227,27 @@ export function PersonDetail({ contactId, onBack, welcome = false, onDismissWelc
           {name} stays in your People as a plain name, with everything you recorded. You’ll stop seeing the costs they split with you, and they’ll stop seeing yours.
         </p>
       </ConfirmDialog>
+      <ConfirmDialog
+        open={resettingInvite}
+        onClose={() => setResettingInvite(false)}
+        title={`Reset ${name}’s invite link?`}
+        confirmLabel="Reset link"
+        tone="primary"
+        onConfirm={async () => {
+          await peopleApi.renewInvite(contactId)
+          setInviting(true)
+        }}
+      >
+        <p>The link you sent stops working, so no one else can use it. You’ll get a new invite to send {name}.</p>
+      </ConfirmDialog>
+      {inviting && summary && (
+        <InviteDialog
+          contactId={contactId}
+          name={name}
+          balance={{ amount: summary.net, currencyCode: summary.homeCurrencyCode }}
+          onClose={() => setInviting(false)}
+        />
+      )}
       {linking && <LinkPersonSheet contactId={contactId} name={name} onClose={() => setLinking(false)} />}
       {renaming && <RenameSheet contactId={contactId} name={name} onClose={() => setRenaming(false)} />}
       {settling && summary && <SettleUpWizard summary={summary} onClose={() => setSettling(false)} />}

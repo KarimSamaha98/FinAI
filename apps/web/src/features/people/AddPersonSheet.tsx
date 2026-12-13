@@ -8,7 +8,7 @@ import { FieldSelect } from '../../components/FieldSelect'
 import { apiErrorMessage, peopleApi, useContacts } from '../../hooks/usePeople'
 import { FrugalUserSearch } from './FrugalUserSearch'
 import { nameHint } from './peopleText'
-import { InviteLinkPanel } from '../invite/InviteLinkPanel'
+import { InviteDialog } from '../invite/InviteDialog'
 
 type Step = 'find' | 'name' | 'invite'
 
@@ -62,19 +62,13 @@ export function AddPersonSheet({ onClose, onAdded, startByName = false }: AddPer
 
   if (step === 'invite' && added) {
     return (
-      <Modal open onClose={onClose} title={`Invite ${added.displayName} to Frugal`} size="sm">
-        <div className="rename-sheet">
-          <p className="add-person-hint">
-            {added.displayName} is in your People. Send them this link: they’ll see what you split with them, and once they join, it stays in sync for both of you.
-          </p>
-          <InviteLinkPanel contactId={added.id} name={added.displayName} />
-          <div className="action-menu-confirm">
-            <Button variant="primary" onClick={onClose}>
-              Done
-            </Button>
-          </div>
-        </div>
-      </Modal>
+      <InviteDialog
+        contactId={added.id}
+        name={added.displayName}
+        title={`Invite ${added.displayName} to Frugal`}
+        description={`${added.displayName} is in your People. Send them an invite: they’ll see what you split and can join in a minute.`}
+        onClose={onClose}
+      />
     )
   }
 
@@ -134,7 +128,7 @@ export function AddPersonSheet({ onClose, onAdded, startByName = false }: AddPer
               Name
               <input type="text" value={name} maxLength={80} autoFocus onChange={(e) => setName(e.target.value)} />
             </label>
-            <p className="add-person-hint">You can split costs with them straight away. Next, you’ll get a link to invite them: they see what you split and can join in a minute.</p>
+            <p className="add-person-hint">You can split costs with them straight away, and invite them to Frugal next.</p>
           </>
         )}
         {error && <Alert variant="error">{error}</Alert>}
