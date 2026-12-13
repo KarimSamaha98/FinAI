@@ -36,7 +36,7 @@ describe('toInvitePreview', () => {
     expect(preview.items[1].total).toBe(30)
     expect(preview.totalCount).toBe(3)
     expect(preview.items[0]).toMatchObject({ categoryName: 'Dining', categoryIcon: 'utensils' })
-    expect(preview.items[1]).toMatchObject({ categoryName: null, categoryIcon: null })
+    expect(preview.items[1]).toMatchObject({ categoryName: null, categoryIcon: null, kind: 'split' })
     expect(preview.yourShare).toEqual([
       { currencyCode: 'CAD', amount: 57.01 },
       { currencyCode: 'EUR', amount: 10 },
@@ -67,6 +67,19 @@ describe('toInvitePreview', () => {
 
   it('reports the full count when there are more costs than it lists', () => {
     expect(toInvitePreview(raw({ totalCount: 140 })).totalCount).toBe(140)
+  })
+
+  it('counts reimbursements in their share (the full balance)', () => {
+    const preview = toInvitePreview(
+      raw({
+        items: [
+          { date: '2026-11-30', description: 'Dinner', currencyCode: 'USD', total: 80, yourPart: 40, kind: 'split' },
+          { date: '2026-12-02', description: 'E-transfer from Sam', currencyCode: 'USD', total: 40, yourPart: -40, kind: 'payment' },
+        ],
+      }),
+    )
+    expect(preview.items.map((i) => i.kind)).toEqual(['split', 'payment'])
+    expect(preview.yourShare).toEqual([])
   })
 
   it('copes with a deleted person', () => {

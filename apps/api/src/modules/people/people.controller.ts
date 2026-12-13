@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, Put, Query, UseGuards } from '@nestjs/common'
+import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, Put, Query, UseGuards } from '@nestjs/common'
 import { AcceptConnectionInputSchema, CreateContactInputSchema, LinkContactInputSchema, SaveSplitInputSchema, SettleUpInputSchema, UpdateContactInputSchema } from 'shared-types'
 import { SupabaseAuthGuard } from '../auth/supabase-auth.guard.js'
 import { CurrentUserId } from '../auth/current-user-id.decorator.js'
@@ -84,6 +84,19 @@ export class PeopleController {
   @Get(':contactId/settle-up/candidates')
   settleUpCandidates(@CurrentUserId() userId: string, @Param('contactId') contactId: string) {
     return this.people.settleUpCandidates(userId, contactId)
+  }
+
+  /** Their unmatched reimbursements that are the same money as one of the user's transactions (?transaction=). */
+  @Get(':contactId/payments/open')
+  openPayments(@CurrentUserId() userId: string, @Param('contactId') contactId: string, @Query('transaction') transactionId: string | undefined) {
+    if (!transactionId) throw new BadRequestException('Which transaction? (?transaction=)')
+    return this.people.openPayments(userId, contactId, transactionId)
+  }
+
+  /** The user's transactions that could be their side of one of the person's reimbursements. */
+  @Get(':contactId/payments/:shareId/candidates')
+  paymentCandidates(@CurrentUserId() userId: string, @Param('contactId') contactId: string, @Param('shareId') shareId: string) {
+    return this.people.paymentCandidates(userId, contactId, shareId)
   }
 
   @Post(':contactId/settle-up')

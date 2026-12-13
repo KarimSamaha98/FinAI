@@ -2,7 +2,7 @@ import { and, desc, eq, inArray, sql } from 'drizzle-orm'
 import type { ContactLink, PersonShare } from 'shared-types'
 import type { Db } from '../../db/client.js'
 import { connectionRequests, contacts, transactionShares, transactions } from '../../db/schema.js'
-import { linkStatus, mirrorSplits, type IncomingSplit, type SentRequestStatus } from './linked-shares.js'
+import { linkStatus, mirrorPayments, mirrorSplits, type IncomingPayment, type IncomingSplit, type SentRequestStatus } from './linked-shares.js'
 
 /**
  * Shares and balances with people, shared by the people service, reporting,
@@ -79,20 +79,37 @@ export interface PersonEvent {
 /**
  * Everything that moved the user's balances with people: each of the user's
  * shares, signed, on its transaction's date (+ their part of an expense, − a
- * payment from them), plus — for connected Frugal users — their *splits*
- * with the user, mirrored (payments stay in each user's own books; see
- * linked-shares.ts). A balance is the sum; at a date, the sum of what's
- * dated on or before it.
+ * payment from them), plus — for connected Frugal users — their splits and
+ * their *unmatched* payments with the user, mirrored (a payment both people
+ * recorded and matched counts once, as the user's own; see linked-shares.ts).
+ * A balance is the sum; at a date, the sum of what's dated on or before it.
  */
 export async function loadPersonEvents(tx: Db, contactId?: string): Promise<PersonEvent[]> {
-  const ownEvents = (await loadShares(tx, { contactId })).map(({ share, transaction }) => ({
+  const own = await loadShares(tx, { contactId })
+  const ownEvents = own.map(({ share, transaction }) => ({
     contactId: share.contactId,
     currencyCode: transaction.currencyCode,
     amount: Number(share.amount),
     date: transaction.date,
   }))
-  const mirrored = mirrorSplits(await loadIncomingSplits(tx)).filter((e) => !contactId || e.contactId === contactId)
+  const [splits, payments] = await Promise.all([loadIncomingSplits(tx), loadIncomingPayments(tx)])
+  // Matching looks at all of the user's payments (a pair is per share, whichever person page it's on).
+  const ownPayments = contactId ? await loadOwnPayments(tx) : ownPaymentsOf(own)
+  const mirrored = [...mirrorSplits(splits), ...mirrorPayments(payments, ownPayments)].filter((e) => !contactId || e.contactId === contactId)
   return [...ownEvents, ...mirrored]
+}
+
+/** The user's payment shares, for matching: id and the other person's share each points at. */
+export async function loadOwnPayments(tx: Db): Promise<{ shareId: string; counterpartShareId: string | null }[]> {
+  const rows = await tx
+    .select({ shareId: transactionShares.id, counterpartShareId: transactionShares.counterpartShareId })
+    .from(transactionShares)
+    .where(eq(transactionShares.kind, 'payment'))
+  return rows
+}
+
+function ownPaymentsOf(loaded: LoadedShare[]): { shareId: string; counterpartShareId: string | null }[] {
+  return loaded.filter((l) => l.share.kind === 'payment').map((l) => ({ shareId: l.share.id, counterpartShareId: l.share.counterpartShareId }))
 }
 
 // ── Connected people (another Frugal user as a person) ──────────────────────
@@ -133,6 +150,38 @@ export async function loadIncomingSplits(tx: Db): Promise<IncomingSplit[]> {
   }))
 }
 
+interface IncomingPaymentRow extends Record<string, unknown> {
+  share_id: string
+  my_contact_id: string
+  amount: string
+  transaction_date: string
+  currency_code: string
+  description: string
+  transaction_amount: string
+  category_name: string | null
+  category_icon: string | null
+  counterpart_share_id: string | null
+  created_at: string | Date
+}
+
+/** Payments connected users recorded with the user (their side, signed like their balance). */
+export async function loadIncomingPayments(tx: Db): Promise<IncomingPayment[]> {
+  const rows = await tx.execute<IncomingPaymentRow>(sql`select * from linked_incoming_payments()`)
+  return [...rows].map((r) => ({
+    shareId: r.share_id,
+    myContactId: r.my_contact_id,
+    amount: Number(r.amount),
+    currencyCode: r.currency_code,
+    date: String(r.transaction_date),
+    description: r.description,
+    transactionAmount: Number(r.transaction_amount),
+    categoryName: r.category_name,
+    categoryIcon: r.category_icon,
+    counterpartShareId: r.counterpart_share_id,
+    createdAt: new Date(r.created_at).toISOString(),
+  }))
+}
+
 interface LinkStatusRow extends Record<string, unknown> {
   contact_id: string
   linked_user_id: string
@@ -169,9 +218,10 @@ export async function contactLinks(tx: Db): Promise<Map<string, ContactLinkInfo>
   )
 }
 
-/** Currencies of connected users' splits with the user (to warm rates before reading balances). */
+/** Currencies of connected users' splits and payments with the user (to warm rates before reading balances). */
 export async function linkedCurrencyCodes(tx: Db): Promise<string[]> {
-  return [...new Set((await loadIncomingSplits(tx)).map((s) => s.currencyCode))]
+  const [splits, payments] = await Promise.all([loadIncomingSplits(tx), loadIncomingPayments(tx)])
+  return [...new Set([...splits, ...payments].map((s) => s.currencyCode))]
 }
 
 

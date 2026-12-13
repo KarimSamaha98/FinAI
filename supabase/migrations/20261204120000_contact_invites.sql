@@ -51,10 +51,11 @@ create policy contact_invites_all_own on contact_invites
 alter table connection_requests add column via_invite boolean not null default false;
 
 -- What the public invite page shows: who invited you, what they call you,
--- and (while the link is open) the costs they split with you: date,
--- description, category (name and icon), currency, total and your part. Splits only, newest first, at
--- most 100 (totalCount says how many there are in all). Never accounts,
--- notes, payments or anyone else on the cost.
+-- and (while the link is open) what makes your balance with them: the costs
+-- they split with you and the reimbursements between you (kind), each with
+-- date, description, category (name and icon), currency, total and your part.
+-- Newest first, at most 100 (totalCount says how many there are in all).
+-- Never accounts, notes, or anyone else on a cost.
 -- status: open | used | revoked | expired; null when there is no such invite.
 create or replace function contact_invite_preview(p_token text)
   returns jsonb
@@ -87,18 +88,18 @@ create or replace function contact_invite_preview(p_token text)
       from (
         select t.date, coalesce(nullif(t.description, ''), 'Untitled') as description, t.currency_code as "currencyCode",
                abs(t.amount) as total, s.amount as "yourPart",
-               c.name as "categoryName", c.icon as "categoryIcon"
+               c.name as "categoryName", c.icon as "categoryIcon", s.kind as kind
         from transaction_shares s
         join transactions t on t.id = s.transaction_id and t.user_id = s.user_id
         left join categories c on c.id = t.category_id
-        -- Splits are money out; money in shared with them is a payment (never shown).
-        where s.contact_id = inv.contact_id and s.user_id = inv.user_id and s.kind = 'split' and t.amount < 0
+        -- Splits (money out) and reimbursements either way: everything that makes the balance.
+        where s.contact_id = inv.contact_id and s.user_id = inv.user_id and ((s.kind = 'split' and t.amount < 0) or s.kind = 'payment')
         order by t.date desc, t.description
         limit 100
       ) x;
       select count(*) into total_count from transaction_shares s
         join transactions t on t.id = s.transaction_id and t.user_id = s.user_id
-        where s.contact_id = inv.contact_id and s.user_id = inv.user_id and s.kind = 'split' and t.amount < 0;
+        where s.contact_id = inv.contact_id and s.user_id = inv.user_id and ((s.kind = 'split' and t.amount < 0) or s.kind = 'payment');
     end if;
     return jsonb_build_object(
       'status', status,

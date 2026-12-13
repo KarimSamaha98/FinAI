@@ -220,6 +220,9 @@ export const transactionShares = pgTable('transaction_shares', {
   // split: their part of money the user paid out (syncs to a connected user);
   // payment: settle up / paid back (stays in the user's own books).
   kind: text('kind', { enum: ['split', 'payment'] }).notNull().default('split'),
+  // On a payment with a connected person: the other person's payment share
+  // for the same money (see *_shared_reimbursements.sql). A matched pair counts once.
+  counterpartShareId: uuid('counterpart_share_id'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 })
 

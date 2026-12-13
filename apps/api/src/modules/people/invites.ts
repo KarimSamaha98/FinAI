@@ -30,7 +30,7 @@ export interface RawInvitePreview {
   inviterName: string
   inviterUsername: string
   contactName: string | null
-  items: { date: string; description: string; currencyCode: string; total: number | string; yourPart: number | string; categoryName?: string | null; categoryIcon?: string | null }[]
+  items: { date: string; description: string; currencyCode: string; total: number | string; yourPart: number | string; kind?: 'split' | 'payment'; categoryName?: string | null; categoryIcon?: string | null }[]
   totalCount?: number
 }
 
@@ -44,6 +44,7 @@ export function toInvitePreview(raw: RawInvitePreview): InvitePreview {
     currencyCode: i.currencyCode,
     total: round(Number(i.total)),
     yourPart: round(Number(i.yourPart)),
+    kind: i.kind ?? 'split',
     categoryName: i.categoryName ?? null,
     categoryIcon: i.categoryIcon ?? null,
   }))
