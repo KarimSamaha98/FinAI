@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useRef, useState, type KeyboardEvent } from 'react'
 import type { FrugalUserMatch } from 'shared-types'
+import { useDebounced } from '../../hooks/useDebounced'
 import { useDropdown } from '../../hooks/useDropdown'
 import { useFloatingPanel } from '../../hooks/useFloatingPanel'
 import { isSearchable, useFrugalUserSearch } from '../../hooks/usePeople'
@@ -12,15 +13,6 @@ interface FrugalUserSearchProps {
   autoFocus?: boolean
 }
 
-/** The typed value, once typing pauses. */
-function useDebounced(value: string, delay = 250): string {
-  const [debounced, setDebounced] = useState(value)
-  useEffect(() => {
-    const id = window.setTimeout(() => setDebounced(value), delay)
-    return () => window.clearTimeout(id)
-  }, [value, delay])
-  return debounced
-}
 
 /**
  * Find a Frugal user by their email (exact) or username (as you type): the
