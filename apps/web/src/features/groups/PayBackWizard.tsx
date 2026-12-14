@@ -130,7 +130,9 @@ export function PayBackWizard({ transaction, currentContactId, onClose }: PayBac
           ) : (
             <section className="wizard-question">
               <h2>{incoming ? 'Who paid you back?' : 'Who did you pay back?'}</h2>
-              <p className="wizard-hint">All {formatCurrency(Math.abs(transaction.amount), currency)} comes off {incoming ? 'what they owe you' : 'what you owe them'}.</p>
+              <p className="wizard-hint">
+                A payback of {formatCurrency(Math.abs(transaction.amount), currency)}: pick who it {incoming ? 'came from' : 'went to'}. If they recorded it too, you’ll link to their record next.
+              </p>
               <div className="option-list" role="radiogroup" aria-label={incoming ? 'Who paid you back' : 'Who did you pay back'}>
                 {choices.map((c) => {
                   const checked = contactId === c.id
