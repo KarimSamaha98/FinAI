@@ -1,6 +1,6 @@
 import { useState, type CSSProperties } from 'react'
 import { CategoryIconKeySchema, type Category, type LinkedPaymentItem, type SettleUpCandidate } from 'shared-types'
-import { LinkIcon, MoreIcon } from '../../components/icons'
+import { MoreIcon } from '../../components/icons'
 import { CategoryIcon } from '../../components/categoryIcons'
 import { Modal } from '../../components/Modal'
 import { Button } from '../../components/Button'
@@ -33,7 +33,7 @@ interface LinkedPaymentRowProps {
 /**
  * A reimbursement a connected person recorded and the user hasn't matched,
  * in the list of transactions with them, laid out like every card there:
- * category tile, their description, the category, "Recorded by …", and the
+ * category tile, their description, the category, "Only … recorded it", and the
  * full amount (neutral). It already counts in the balance; opening it offers
  * Link a transaction.
  */
@@ -47,7 +47,7 @@ export function LinkedPaymentRow({ item, name, categories, onClick }: LinkedPaym
         type="button"
         className="txn-row"
         aria-haspopup="dialog"
-        aria-label={`${description}, ${total}, ${paymentSentence(item, name)}, recorded by ${name}, not in your accounts yet`}
+        aria-label={`${description}, ${total}, ${paymentSentence(item, name)}, only ${name} recorded it: link your transaction`}
         onClick={onClick}
       >
         <span className={`txn-category${category ? '' : ' is-empty'}`} style={category?.tint ? ({ '--category-color': category.tint } as CSSProperties) : undefined} aria-hidden="true">
@@ -59,10 +59,7 @@ export function LinkedPaymentRow({ item, name, categories, onClick }: LinkedPaym
           </span>
           <span className="txn-meta">
             <span className={`txn-meta-category${category ? '' : ' is-empty'}`}>{category?.label ?? 'Uncategorized'}</span>
-            <span className="txn-meta-note is-recorded">
-              <LinkIcon />
-              Recorded by {name}
-            </span>
+            <span className="txn-meta-note is-recorded">Only {name} recorded it</span>
           </span>
         </span>
         <span className="txn-amount">{total}</span>
@@ -109,7 +106,7 @@ export function LinkPaymentModal({ item, contactId, name, onClose }: LinkPayment
   }
 
   return (
-    <Modal open onClose={onClose} title={paymentSentence(item, name)} description={[formatDate(item.date), item.description, `Recorded by ${name}`].filter(Boolean).join(' · ')}>
+    <Modal open onClose={onClose} title={paymentSentence(item, name)} description={[formatDate(item.date), item.description, `Only ${name} recorded it`].filter(Boolean).join(' · ')}>
       <p className="add-person-hint">
         It already counts in your balance with {name}. Link it to the {theyPaid ? 'money you received' : 'money you sent'} in your accounts, so it’s in your books too. It still
         counts once.

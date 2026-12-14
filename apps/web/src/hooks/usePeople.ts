@@ -60,9 +60,9 @@ export function useSettleUpCandidates(contactId: string | null) {
 
 const NO_MATCHES_FOUND: PaymentMatch[] = []
 
-/** A connected person's unmatched reimbursements that are the same money as this transaction (null: don't load). */
-export function useOpenPayments(contactId: string | null, transactionId: string | null) {
-  const { data, loading } = useApiQuery<PaymentMatch[]>(contactId && transactionId ? `/people/${contactId}/payments/open?transaction=${transactionId}` : null, {
+/** Connected people's unmatched reimbursements that are the same money as this transaction, across everyone (null: don't load). */
+export function useOpenPayments(transactionId: string | null) {
+  const { data, loading } = useApiQuery<PaymentMatch[]>(transactionId ? `/people/payments/open?transaction=${transactionId}` : null, {
     errorMessage: 'Failed to load their payments',
   })
   return { matches: data ?? NO_MATCHES_FOUND, loading }

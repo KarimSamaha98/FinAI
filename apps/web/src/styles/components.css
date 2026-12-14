@@ -4821,11 +4821,19 @@ dialog::backdrop {
 }
 
 .person-hero {
+  position: relative;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: var(--space-3) var(--space-4);
   padding: var(--space-5);
+}
+
+/* Rename, unlink and delete: a ⋯ menu in the card's corner, apart from the actions. */
+.person-hero-more {
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-3);
 }
 
 .person-hero-text {
@@ -5986,7 +5994,7 @@ dialog::backdrop {
   color: var(--text-muted);
 }
 
-/* Invite page, step 2: back to what's shared, and a one-line summary of it. */
+/* Invite page, step 2: back to what's shared. */
 .invite-account-head {
   display: flex;
   flex-direction: column;
@@ -5998,26 +6006,6 @@ dialog::backdrop {
   align-items: center;
   gap: var(--space-1);
   align-self: flex-start;
-}
-
-.invite-summary {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-3);
-  border-radius: var(--radius-lg);
-  background: var(--bg);
-}
-
-.invite-summary-text {
-  display: flex;
-  flex-direction: column;
-  font: var(--type-callout);
-}
-
-.invite-summary-text span {
-  font: var(--type-footnote);
-  color: var(--text-muted);
 }
 
 .invite-owner {

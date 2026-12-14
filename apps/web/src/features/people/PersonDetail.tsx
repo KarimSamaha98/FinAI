@@ -1,6 +1,7 @@
 import { Fragment, useState } from 'react'
 import type { LinkedPaymentItem, LinkedShareItem } from 'shared-types'
-import { ChevronLeftIcon, InfoIcon, InviteIcon, LinkIcon, PencilIcon, PeopleIcon, TrashIcon } from '../../components/icons'
+import { ChevronLeftIcon, InfoIcon, InviteIcon, LinkIcon, MoreIcon, PencilIcon, PeopleIcon, TrashIcon } from '../../components/icons'
+import { IconButton } from '../../components/IconButton'
 import { Badge } from '../../components/Badge'
 import { Card } from '../../components/Card'
 import { Alert } from '../../components/Alert'
@@ -67,14 +68,13 @@ export function PersonDetail({ contactId, onBack }: PersonDetailProps) {
   const linkedShares = person?.linkedShares ?? []
   const linkedPayments = person?.linkedPayments ?? []
   const linkText = link ? linkStatusText(link, name) : null
-  // How each of the user's own transactions with them stands, once connected: everything syncs;
-  // a reimbursement they recorded too, and matched, says so.
+  // Once connected everything syncs, so only paybacks get a note: whether both of you have a
+  // transaction for it (confirmed) or only you do. (Theirs that only they recorded are their own cards.)
   const shareByTransaction = new Map((person?.shares ?? []).map((s) => [s.transactionId, s]))
-  const noteFor = (transactionId: string): { label: string; tone: 'sync' } | undefined => {
-    if (link?.status !== 'connected') return undefined
+  const noteFor = (transactionId: string): { label: string; tone: 'sync' | 'local' } | undefined => {
     const share = shareByTransaction.get(transactionId)
-    if (!share) return undefined
-    return { label: share.match === 'matched' ? 'Matched' : 'In sync', tone: 'sync' }
+    if (link?.status !== 'connected' || share?.kind !== 'payment') return undefined
+    return share.match === 'matched' ? { label: 'Confirmed by both', tone: 'sync' } : { label: 'Only you recorded it', tone: 'local' }
   }
   // One list, newest first, under day headers: your transactions with them and (connected) the costs they split with you.
   type Entry = { date: string; key: string } & ({ own: (typeof rows)[number] } | { theirs: LinkedShareItem } | { theirPayment: LinkedPaymentItem })
@@ -132,10 +132,15 @@ export function PersonDetail({ contactId, onBack }: PersonDetailProps) {
               {summary.net !== 0 && <PrivateAmount className="mono person-hero-amount" amount={Math.abs(summary.net)} currencyCode={summary.homeCurrencyCode} />}
               {detail && <span className="person-hero-detail">{detail}</span>}
             </div>
+            <IconButton
+              className="person-hero-more"
+              variant="plain"
+              label={`More actions for ${name}`}
+              icon={<MoreIcon />}
+              aria-haspopup="menu"
+              onClick={(e) => setEditMenu(e.currentTarget)}
+            />
             <div className="person-hero-actions">
-              <Button variant="secondary" aria-haspopup="menu" onClick={(e) => setEditMenu(e.currentTarget)}>
-                Edit
-              </Button>
               {!link && (
                 <Button variant="secondary" onClick={() => setInviting(true)}>
                   <InviteIcon /> Invite
@@ -196,12 +201,11 @@ export function PersonDetail({ contactId, onBack }: PersonDetailProps) {
         open={!!editMenu}
         anchor={editMenu}
         onClose={() => setEditMenu(null)}
-        aria-label={`Edit ${name}`}
+        aria-label={`More actions for ${name}`}
         items={[
           { label: 'Rename', icon: <PencilIcon />, onSelect: () => setRenaming(true) },
-          link
-            ? { label: link.status === 'pending' ? 'Cancel request' : 'Unlink from Frugal', icon: <LinkIcon />, onSelect: () => setUnlinking(true) }
-            : { label: 'Connect on Frugal', icon: <LinkIcon />, onSelect: () => setLinking(true) },
+          // Connecting an existing Frugal account lives in the Invite dialog ("Already on Frugal?").
+          ...(link ? [{ label: link.status === 'pending' ? 'Cancel request' : 'Unlink from Frugal', icon: <LinkIcon />, onSelect: () => setUnlinking(true) }] : []),
           { label: 'Delete', icon: <TrashIcon />, danger: true, onSelect: () => setDeleting(true) },
         ]}
       />
@@ -240,6 +244,10 @@ export function PersonDetail({ contactId, onBack }: PersonDetailProps) {
           name={name}
           balance={{ amount: summary.net, currencyCode: summary.homeCurrencyCode }}
           onClose={() => setInviting(false)}
+          onConnectExisting={() => {
+            setInviting(false)
+            setLinking(true)
+          }}
         />
       )}
       {linking && <LinkPersonSheet contactId={contactId} name={name} onClose={() => setLinking(false)} />}

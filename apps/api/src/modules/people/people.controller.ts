@@ -75,6 +75,13 @@ export class PeopleController {
     return this.people.people(userId)
   }
 
+  /** Connected people's unmatched reimbursements that are the same money as one of the user's transactions (?transaction=). */
+  @Get('payments/open')
+  openPayments(@CurrentUserId() userId: string, @Query('transaction') transactionId: string | undefined) {
+    if (!transactionId) throw new BadRequestException('Which transaction? (?transaction=)')
+    return this.people.openPayments(userId, transactionId)
+  }
+
   @Get(':contactId')
   person(@CurrentUserId() userId: string, @Param('contactId') contactId: string) {
     return this.people.person(userId, contactId)
@@ -86,12 +93,6 @@ export class PeopleController {
     return this.people.settleUpCandidates(userId, contactId)
   }
 
-  /** Their unmatched reimbursements that are the same money as one of the user's transactions (?transaction=). */
-  @Get(':contactId/payments/open')
-  openPayments(@CurrentUserId() userId: string, @Param('contactId') contactId: string, @Query('transaction') transactionId: string | undefined) {
-    if (!transactionId) throw new BadRequestException('Which transaction? (?transaction=)')
-    return this.people.openPayments(userId, contactId, transactionId)
-  }
 
   /** The user's transactions that could be their side of one of the person's reimbursements. */
   @Get(':contactId/payments/:shareId/candidates')

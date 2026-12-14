@@ -32,6 +32,8 @@ const data = withApiData({
   [`/people/${priya.id}/settle-up/candidates`]: paymentCandidates,
   [`/shares/${dinnerId}`]: dinnerSplit,
   [`/shares/${samPaymentSplit.transaction.id}`]: samPaymentSplit,
+  // No one recorded these payments on their side.
+  [`/people/payments/open?transaction=${paymentCandidates[0].id}`]: [],
 })
 
 /** A shared expense opened as a group: the total, who paid (you) and how it's split. */
@@ -58,7 +60,11 @@ export const SomeonePaidYouBack: Story = {
   render: () => <PayBackWizard transaction={{ id: paymentCandidates[0].id, description: 'E-transfer from Priya Patel', amount: 30, currencyCode: 'USD' }} onClose={() => {}} />,
 }
 
-/** Someone paid you back, with someone you're connected with who recorded it already: link to their record first (it counts once), or record a new payment. */
+/**
+ * Someone paid you back, from someone you're connected with who recorded it
+ * already: step 1 lists them as "Recorded this payment"; Continue opens step 2,
+ * Link to their record (confirmed by both, counts once) or Record as a new payment.
+ */
 export const PaidBackAlreadyRecorded: Story = {
   decorators: [
     withApiData({
@@ -66,8 +72,8 @@ export const PaidBackAlreadyRecorded: Story = {
       '/categories': categories,
       '/contacts': [linkedSam, ...contacts.slice(1)],
       '/people': peopleSummary,
-      [`/people/${linkedSam.id}/payments/open?transaction=${paymentCandidates[1].id}`]: [
-        { shareId: samRecordedPayback.shareId, date: '2026-11-28', description: 'E-transfer to Demo', currencyCode: 'USD', transactionAmount: -20, likely: true },
+      [`/people/payments/open?transaction=${paymentCandidates[1].id}`]: [
+        { shareId: samRecordedPayback.shareId, contactId: linkedSam.id, date: '2026-11-28', description: 'E-transfer to Demo', currencyCode: 'USD', transactionAmount: -20, likely: true },
       ],
     }),
   ],

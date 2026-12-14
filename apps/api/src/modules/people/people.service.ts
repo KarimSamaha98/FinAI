@@ -651,13 +651,13 @@ export class PeopleService {
   // matched — the user's share points at theirs — and count once.
 
   /**
-   * The person's unmatched reimbursements that are the same money as this
-   * transaction of the user's (same currency and amount, the other side of
-   * it), closest in date first; likely when within a week.
+   * Connected people's unmatched reimbursements that are the same money as
+   * this transaction of the user's (same currency and amount, the other side
+   * of it), across everyone, closest in date first; likely when within a
+   * week. The pay-back flow uses it to list who recorded this payment.
    */
-  async openPayments(userId: string, contactId: string, transactionId: string): Promise<PaymentMatch[]> {
+  async openPayments(userId: string, transactionId: string): Promise<PaymentMatch[]> {
     return runInTenantContext(this.db, userId, async (tx) => {
-      await this.requireContact(tx, contactId)
       const transaction = await this.requireTransaction(tx, transactionId)
       const mine = { amount: -Number(transaction.amount), currencyCode: transaction.currencyCode }
       const [payments, ownPayments, ownHere] = await Promise.all([
@@ -671,11 +671,12 @@ export class PeopleService {
         ownPayments.filter((o) => !ownHere.some((h) => h.id === o.shareId)),
       )
       return payments
-        .filter((p) => p.myContactId === contactId && canMatch(mine, p, matched.theirs.has(p.shareId)))
+        .filter((p) => canMatch(mine, p, matched.theirs.has(p.shareId)))
         .map((p) => ({ payment: p, days: daysBetween(p.date, transaction.date) }))
         .sort((a, b) => a.days - b.days)
         .map(({ payment: p, days }) => ({
           shareId: p.shareId,
+          contactId: p.myContactId,
           date: p.date,
           description: p.description || 'Untitled',
           currencyCode: p.currencyCode,

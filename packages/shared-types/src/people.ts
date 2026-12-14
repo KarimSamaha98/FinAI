@@ -250,7 +250,7 @@ export const SaveSplitInputSchema = z.object({
   kind: ShareKindSchema.optional(),
   /**
    * Only for a payment with a connected person: their reimbursement of the
-   * same money (from GET /people/:id/payments/open) — the two are matched and
+   * same money (from GET /people/payments/open) — the two are matched and
    * count once.
    */
   counterpartShareId: z.string().uuid().optional(),
@@ -349,12 +349,14 @@ export const LinkedPaymentItemSchema = z.object({
 export type LinkedPaymentItem = z.infer<typeof LinkedPaymentItemSchema>;
 
 /**
- * One of a connected person's unmatched reimbursements that fits one of the
- * user's transactions (GET /people/:id/payments/open?transaction=): the same
- * money from their side. likely: dated within a week of it.
+ * A connected person's unmatched reimbursement that fits one of the user's
+ * transactions (GET /people/payments/open?transaction=): the same money from
+ * their side. likely: dated within a week of it.
  */
 export const PaymentMatchSchema = z.object({
   shareId: z.string().uuid(),
+  /** The user's contact for the person who recorded it. */
+  contactId: z.string().uuid(),
   date: z.string().date(),
   description: z.string(),
   currencyCode: CurrencyCodeSchema,

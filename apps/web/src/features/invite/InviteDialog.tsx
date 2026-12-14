@@ -52,15 +52,19 @@ interface InviteDialogProps extends InviteMessageInput {
   title?: string
   /** One line under the title. */
   description?: string
+  /** They're on Frugal already: connect their account instead (opens the search). Omitted: not offered. */
+  onConnectExisting?: () => void
 }
 
 /**
  * Invite someone who isn't on Frugal: the message as it will be sent (the
  * link shown as a chip, never the raw URL), then Copy invite, and Share…
  * where the device has a share sheet. Opened from the person page's Invite
- * button, and the last step of Add person.
+ * button (which also offers connecting an existing Frugal account), and the
+ * last step of Add person. Its size never changes: "Copied" shows in the
+ * button, and only a browser that refuses to copy adds the link field.
  */
-export function InviteDialog({ contactId, onClose, title, description, ...message }: InviteDialogProps) {
+export function InviteDialog({ contactId, onClose, title, description, onConnectExisting, ...message }: InviteDialogProps) {
   const text = inviteMessage(message)
   const send = useSendInvite(contactId, text)
   return (
@@ -73,13 +77,16 @@ export function InviteDialog({ contactId, onClose, title, description, ...messag
         ) : (
           <MessagePreview text={text} />
         )}
-        {send.copied && (
-          <Alert variant="success" role="status">
-            Copied. Paste it in a message to {message.name.trim().split(/\s+/)[0]}.
-          </Alert>
-        )}
         {send.manual && <ManualCopy url={send.manual} name={message.name} />}
         <p className="add-person-hint">The link works once, for 30 days. Joining with it connects you with them.</p>
+        {onConnectExisting && (
+          <p className="add-person-hint">
+            Already on Frugal?{' '}
+            <button type="button" className="text-button" onClick={onConnectExisting}>
+              Connect their account
+            </button>
+          </p>
+        )}
       </div>
       <div className="sheet-actions">
         {canShare() && (

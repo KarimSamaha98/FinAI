@@ -50,10 +50,6 @@ function shareText(preview: InvitePreview): string {
   return preview.yourShare.map((s) => formatCurrency(Math.abs(s.amount), s.currencyCode)).join(' + ')
 }
 
-function costsText(count: number): string {
-  return count === 1 ? 'a cost' : `${count} costs`
-}
-
 /**
  * The invite page, in two steps.
  *
@@ -180,9 +176,8 @@ function AccountStep({
   onBack,
 }: InviteLandingProps & { mode: AuthMode; onBack: () => void }) {
   const country = browserCountry()
-  const { inviterName, totalCount } = preview
+  const { inviterName } = preview
   const isSignup = mode === 'signup'
-  const status = balanceStatus(preview)
 
   return (
     <>
@@ -190,13 +185,6 @@ function AccountStep({
         <button type="button" className="text-button invite-back" onClick={onBack} disabled={redeeming}>
           <ChevronLeftIcon /> What’s shared
         </button>
-        <div className="invite-summary">
-          <PersonInitials name={inviterName} />
-          <span className="invite-summary-text">
-            <strong>{totalCount > 0 ? `${costsText(totalCount)} from ${inviterName}` : `Invited by ${inviterName}`}</strong>
-            {status && <span>{status.tone === 'settled' ? status.label : `${status.label} ${shareText(preview)}`}</span>}
-          </span>
-        </div>
       </div>
 
       {redeeming ? (

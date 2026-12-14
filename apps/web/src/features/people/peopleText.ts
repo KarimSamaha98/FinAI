@@ -30,7 +30,7 @@ export function linkStatusText(link: ContactLink, name: string): { badge: string
     case 'connected':
       return {
         badge: 'Connected',
-        note: `Costs and paybacks either of you record show for both of you, so your balances agree. When you both record the same payback, link them: it counts once.`,
+        note: `Costs and paybacks either of you record show for both of you, so your balances agree. A payback is confirmed once you each have a transaction for it.`,
       }
     case 'pending':
       return { badge: 'Request sent', note: `Waiting for ${name} to accept. You can split costs with them meanwhile; they’ll be in sync once ${name} accepts.` }

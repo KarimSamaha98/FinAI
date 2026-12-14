@@ -74,10 +74,12 @@ export const NothingYet: Story = {
 
 /**
  * Sam is a connected Frugal user: "Connected" badge and @username, and one
- * list like Transactions. Everything syncs: the user's splits say "In sync";
- * the e-transfer from Sam says "Matched" (Sam recorded it too, and they're
- * linked: it counts once); and a $2 payback Sam recorded says "Recorded by
- * Sam" until the user links it to their own transaction (it counts already).
+ * list like Transactions. Everything syncs, so only paybacks carry a note:
+ * the e-transfer from Sam is "Confirmed by both" (each has a transaction for
+ * it; it counts once), and a $2 payback only Sam recorded says "Only Sam
+ * recorded it" until the user links their own transaction (it counts already).
+ * The header's actions: Settle up when there's a balance, Invite for someone
+ * not on Frugal, and ⋯ for Rename / Unlink / Delete.
  */
 export const ConnectedPerson: Story = {
   decorators: [withApiData({ ...base, '/contacts': [linkedSam, ...contacts.slice(1)], [`/people/${sam.id}`]: linkedSamDetail })],
