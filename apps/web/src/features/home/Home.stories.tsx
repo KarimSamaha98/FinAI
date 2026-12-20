@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
+import { eachDayOfInterval, format, parseISO } from 'date-fns'
 import type { NetWorth, NetWorthSeries } from 'shared-types'
 import { HomeScreen } from './HomeScreen'
 import { withApiData } from '../../stories/apiData'
@@ -26,11 +27,17 @@ const netWorth: NetWorth = {
 }
 
 const range = getPresetRange('6m')
-const months = ['Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov']
+// Daily points, like the API returns for six months: paydays twice a month, rent on the 1st, small spending between.
 const series: NetWorthSeries = {
-  granularity: 'monthly',
+  granularity: 'daily',
   homeCurrencyCode: 'USD',
-  points: months.map((m, i) => ({ bucketStart: `2026-${String(i + 6).padStart(2, '0')}-01`, bucketLabel: m, total: 29000 + i * 800 + (i % 2) * 400 })),
+  points: eachDayOfInterval({ start: parseISO(range.from!), end: parseISO(range.to!) }).reduce<NetWorthSeries['points']>((points, day) => {
+    const previous = points.at(-1)?.total ?? 29000
+    const date = day.getDate()
+    const change = (date === 1 ? -1800 : 0) + (date === 15 || date === 28 ? 2100 : 0) - 35 - (date % 7) * 9
+    points.push({ bucketStart: format(day, 'yyyy-MM-dd'), bucketLabel: format(day, 'MMM d, yyyy'), total: Math.round((previous + change) * 100) / 100 })
+    return points
+  }, []),
 }
 
 export const Default: Story = {
