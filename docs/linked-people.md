@@ -80,7 +80,7 @@ mirror is in `apps/api/src/db/schema.ts`.
 | `profiles.username` | Not null and unique; `^[a-z0-9_.]{3,20}$`. Existing users are backfilled from their email's local part (`free_username` adds `2`, `3`… on a clash). New users get one from the `profiles_assign_username` before-insert trigger, which leaves `handle_new_user` untouched. Editable via `PATCH /users/me`; a taken name returns 409. |
 | `contacts.linked_user_id` | The Frugal user this person is. `null` means just a name. Unique per owner, and can't be yourself. **Connected** = both users' contacts link each other. |
 | `transaction_shares.kind` | `split` (their part of money you paid out) or `payment` (a reimbursement). Both sync (§11). Money in is always a payment. Money out is a split unless saved with `kind: 'payment'`: "You paid someone back" (one person, the whole amount) or Settle up. |
-| `transaction_shares.counterpart_share_id` | On a payment with a connected person: the **other person's** payment share for the same money (unique). A matched pair counts once. Migration `20261213120000_shared_reimbursements.sql`. |
+| `transaction_shares.counterpart_share_id` | On a payment with a connected person: the **other person's** payment share for the same money (unique). A matched pair counts once. Migration `20261220120100_shared_reimbursements.sql`. |
 | `connection_requests` | `from_user_id`, `to_user_id`, `status` (`pending` / `accepted` / `declined` / `cancelled`), `responded_at`, `sender_dismissed_at`. At most one pending request per direction. |
 
 **Each user only writes their own rows.** Sending a request links *your*
@@ -281,7 +281,7 @@ by hand.
 
 ### Data and security
 
-Migration `supabase/migrations/20261204120000_contact_invites.sql`; drizzle
+Migration `supabase/migrations/20261220120000_contact_invites.sql`; drizzle
 `contactInvites` plus `connectionRequests.viaInvite`.
 
 | Column / table | Meaning |
