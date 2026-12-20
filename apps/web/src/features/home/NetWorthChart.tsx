@@ -1,3 +1,4 @@
+import { format, parseISO } from 'date-fns'
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import type { BucketGranularity, NetWorthSeriesPoint } from 'shared-types'
 import { formatCurrency, maskedCurrency } from '../../lib/formatCurrency'
@@ -15,23 +16,23 @@ interface NetWorthChartProps {
 function NetWorthTooltip({
   active,
   payload,
-  label,
   currencyCode,
   hidden,
 }: {
   active?: boolean
-  payload?: { value: number }[]
-  label?: string
+  payload?: { value: number; payload: NetWorthSeriesPoint }[]
   currencyCode: string
   hidden: boolean
 }) {
   if (!active || !payload?.length) return null
-  return <ChartTooltip title={label} rows={[{ value: hidden ? maskedCurrency(currencyCode) : formatCurrency(payload[0].value, currencyCode) }]} />
+  return <ChartTooltip title={payload[0].payload.bucketLabel} rows={[{ value: hidden ? maskedCurrency(currencyCode) : formatCurrency(payload[0].value, currencyCode) }]} />
 }
 
 /**
  * Net worth over time: one metric, so one hue (the brand), drawn as an area
- * so the trend reads at a glance. The value axis fits the data rather than
+ * so the trend reads at a glance. Points are dense (daily up to ~6 months, see
+ * the API's `netWorthSamples`) and joined with straight lines, so hovering
+ * anywhere reads that day's actual balance rather than an interpolated curve. The value axis fits the data rather than
  * starting at zero: net worth is a level, and the change is the story. In
  * privacy mode the trend stays; the axis labels read "—" and the tooltip is masked.
  */
@@ -59,7 +60,8 @@ export function NetWorthChart({ points, granularity, currencyCode, height = 260 
         </defs>
         <CartesianGrid stroke="var(--separator)" strokeDasharray="2 4" vertical={false} />
         <XAxis
-          dataKey="bucketLabel"
+          dataKey="bucketStart"
+          tickFormatter={(start: string) => format(parseISO(start), granularity === 'monthly' ? 'MMM yyyy' : 'MMM d')}
           axisLine={false}
           tickLine={false}
           tick={{ fill: 'var(--text-muted)', fontSize: 12 }}
@@ -78,10 +80,11 @@ export function NetWorthChart({ points, granularity, currencyCode, height = 260 
         <Area
           dataKey="total"
           name={`Net worth (${granularity})`}
-          type="monotone"
+          type="linear"
           stroke="var(--series-1)"
           strokeWidth={2.25}
           fill="url(#net-worth-fill)"
+          dot={false}
           activeDot={{ r: 4, strokeWidth: 2, stroke: 'var(--surface)' }}
           isAnimationActive={false}
         />
