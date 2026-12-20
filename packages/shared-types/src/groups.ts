@@ -65,6 +65,7 @@ export const GroupCandidateSchema = z.object({
   currencyCode: CurrencyCodeSchema,
   accountId: z.string().uuid().nullable(),
   accountName: z.string().nullable(),
+  categoryId: z.string().uuid().nullable(),
 });
 export type GroupCandidate = z.infer<typeof GroupCandidateSchema>;
 
