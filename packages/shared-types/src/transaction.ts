@@ -66,7 +66,8 @@ export const CategorizeTransactionsInputSchema = z.object({
     .array(
       z.object({
         transactionId: z.string().uuid(),
-        categoryId: z.string().uuid(),
+        // null clears the category (used to undo a bulk categorize).
+        categoryId: z.string().uuid().nullable(),
       }),
     )
     .min(1)

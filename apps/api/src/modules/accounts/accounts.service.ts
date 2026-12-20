@@ -13,19 +13,11 @@ import { mapPostgresError } from '../../common/postgres-error.js'
 import { ACCOUNT_CARDS_BUCKET, StorageService } from '../../storage/storage.module.js'
 import { ExchangeRatesService } from '../exchange-rates/exchange-rates.service.js'
 import { roundMoney } from '../exchange-rates/conversion.js'
-import { FxUnavailableError } from '../exchange-rates/fx-unavailable.error.js'
 import { buildBuckets, resolveGranularity } from '../reporting/buckets.js'
 import { linkedCurrencyCodes, loadPeopleBalances } from '../people/people-store.js'
+import { countingTransactions, homeBalanceAt, isMultiCurrency, ownBalanceAt, type CountingTx } from './balance.js'
 
 type AccountRow = typeof accounts.$inferSelect
-
-/** A counting transaction (dated after balance_as_of) with its materialized home value. */
-interface CountingTx {
-  date: string
-  amount: number
-  currencyCode: string
-  convertedValue: number | null
-}
 
 const CARD_IMAGE_EXTENSIONS: Record<string, string> = {
   'image/png': 'png',
@@ -59,45 +51,6 @@ function toAccount(row: AccountRow, cardImageUrl: string | null): Account {
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   }
-}
-
-/** An account is multi-currency when any counting transaction is in a currency other than the account's. */
-function isMultiCurrency(row: AccountRow, counting: CountingTx[]): boolean {
-  return counting.some((t) => t.currencyCode !== row.currencyCode)
-}
-
-/** Balance in the account's own currency: starting_balance + counting amounts (≤ cutoff). 0 before balance_as_of. */
-function ownBalanceAt(row: AccountRow, counting: CountingTx[], cutoff?: string): number {
-  if (cutoff && cutoff < row.balanceAsOf) return 0
-  let balance = Number(row.startingBalance)
-  for (const t of counting) {
-    if (cutoff && t.date > cutoff) continue
-    balance += t.amount
-  }
-  return balance
-}
-
-/**
- * Balance in the HOME currency for a multi-currency account: the starting
- * balance converted once (startRate) plus each counting transaction's stored
- * converted_value. A counting row with no materialized value means a past
- * conversion failed — surfaced as FX_UNAVAILABLE rather than silently dropped.
- */
-function homeBalanceAt(
-  row: AccountRow,
-  counting: CountingTx[],
-  startRate: number,
-  homeCurrencyCode: string,
-  cutoff?: string,
-): number {
-  if (cutoff && cutoff < row.balanceAsOf) return 0
-  let balance = Number(row.startingBalance) * startRate
-  for (const t of counting) {
-    if (cutoff && t.date > cutoff) continue
-    if (t.convertedValue == null) throw FxUnavailableError.pair(t.currencyCode, homeCurrencyCode, t.date)
-    balance += t.convertedValue
-  }
-  return roundMoney(balance)
 }
 
 @Injectable()
@@ -398,15 +351,10 @@ export class AccountsService {
     for (const account of accountRows) {
       byAccount.set(
         account.id,
-        txRows
-          .filter((t) => t.accountId === account.id && t.date > account.balanceAsOf)
-          .map((t) => ({
-            date: t.date,
-            amount: Number(t.amount),
-            currencyCode: t.currencyCode,
-            convertedValue: t.convertedValue != null ? Number(t.convertedValue) : null,
-          }))
-          .sort((a, b) => a.date.localeCompare(b.date)),
+        countingTransactions(
+          account,
+          txRows.filter((t) => t.accountId === account.id).map(toCountingTx),
+        ),
       )
     }
     return byAccount
@@ -430,14 +378,9 @@ export class AccountsService {
       .from(transactions)
       .where(eq(transactions.accountId, row.id))
 
-    const counting = txRows
-      .filter((t) => t.date > row.balanceAsOf)
-      .map((t) => ({
-        date: t.date,
-        amount: Number(t.amount),
-        currencyCode: t.currencyCode,
-        convertedValue: t.convertedValue != null ? Number(t.convertedValue) : null,
-      }))
+    // Nominal: the account's own transaction rows, as imported/entered. Links,
+    // transfers, shares and month-splits never feed in (see balance.ts).
+    const counting = countingTransactions(row, txRows.map(toCountingTx))
 
     let balance: number
     let balanceCurrencyCode: string
@@ -476,6 +419,15 @@ export class AccountsService {
       lastTransactionUpdatedAt,
       lastBalanceUpdatedAt: row.balanceUpdatedAt.toISOString(),
     }
+  }
+}
+
+function toCountingTx(t: { date: string; amount: string; currencyCode: string; convertedValue: string | null }): CountingTx {
+  return {
+    date: t.date,
+    amount: Number(t.amount),
+    currencyCode: t.currencyCode,
+    convertedValue: t.convertedValue != null ? Number(t.convertedValue) : null,
   }
 }
 

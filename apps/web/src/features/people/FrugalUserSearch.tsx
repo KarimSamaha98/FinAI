@@ -1,7 +1,7 @@
 import { useRef, useState, type KeyboardEvent } from 'react'
+import type { FrugalUserMatch } from 'shared-types'
 import { useDebounced } from '../../hooks/useDebounced'
 import { nameHint } from './peopleText'
-import type { FrugalUserMatch } from 'shared-types'
 import { useDropdown } from '../../hooks/useDropdown'
 import { useFloatingPanel } from '../../hooks/useFloatingPanel'
 import { isSearchable, useFrugalUserSearch } from '../../hooks/usePeople'

@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common'
 import { randomUUID } from 'node:crypto'
 import { and, desc, eq, gte, isNotNull, lte } from 'drizzle-orm'
-import type { CommitImportRunInput, CommitImportRunResult, ParseWithProfileResult } from 'shared-types'
+import { splitProfileRows, type CommitImportRunInput, type CommitImportRunResult, type ParseWithProfileResult } from 'shared-types'
 import { DB } from '../../db/db.module.js'
 import type { Db } from '../../db/client.js'
 import { runInTenantContext } from '../../db/tenant-context.js'
@@ -81,8 +81,7 @@ export class ImportRunsService {
 
     const buffer = await this.storage.download(file.storagePath)
     const rawRows = parseRawRows(buffer, file.originalFilename, profile.delimiter)
-    const headerRow = profile.hasHeader ? rawRows[0] : null
-    const dataRows = profile.hasHeader ? rawRows.slice(1) : rawRows
+    const { headerRow, dataRows } = splitProfileRows(rawRows, profile.skipRows, profile.hasHeader)
 
     const parsedByIndex = new Map<number, ParsedRow>()
     dataRows.forEach((row, rowIndex) => {

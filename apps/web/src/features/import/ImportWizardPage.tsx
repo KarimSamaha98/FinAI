@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { type CommitImportRunResult, type CreateImportProfileInput, type ParseWithProfileResult } from 'shared-types'
 import { apiClient } from '../../lib/apiClient'
+import { invalidateApi } from '../../lib/queryClient'
 import { useCategories } from '../../hooks/useCategories'
 import { useImportProfiles } from '../../hooks/useImportProfiles'
 import { useAccounts } from '../../hooks/useAccounts'
@@ -145,6 +146,9 @@ export function ImportWizardPage() {
     try {
       const rows = parseResult.rows.map((row) => ({ rowIndex: row.rowIndex, categoryId: choices[row.rowIndex] ?? null }))
       const result = await apiClient.post<CommitImportRunResult>('/import-runs/commit', { importRunId: parseResult.importRunId, rows })
+      // New transactions move balances, net worth, Insights and the ledger:
+      // refresh every cached read so the account page shows them straight away.
+      await invalidateApi()
       if (result.warnings.length > 0) {
         const total = result.warnings.reduce((sum, warning) => sum + warning.rowCount, 0)
         const detail = result.warnings.map((warning) => `${warning.rowCount} in ${warning.currencyCode}`).join(', ')
