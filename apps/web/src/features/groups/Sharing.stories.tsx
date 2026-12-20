@@ -4,7 +4,7 @@ import { SplitWizard } from './SplitWizard'
 import { PayBackWizard } from './PayBackWizard'
 import { SettleUpWizard } from '../people/SettleUpWizard'
 import { withApiData } from '../../stories/apiData'
-import { accounts, accountSummaries, categories, contacts, dinnerSplit, linkedSam, paymentCandidates, peopleSummary, priyaSummary, samPaymentSplit, samRecordedPayback } from '../../stories/fixtures'
+import { accounts, accountSummaries, categories, contacts, dinnerSplit, linkedSam, paidSamBack, paymentCandidates, peopleSummary, priyaSummary, samPaymentConfirmed, samPaymentSplit, samRecordedPayback } from '../../stories/fixtures'
 
 /**
  * Sharing money you paid out with people, and reimbursements. Money out is
@@ -42,10 +42,26 @@ export const SharedTransaction: Story = {
   render: () => <SharedModal transactionId={dinnerId} accounts={accounts} onClose={() => {}} />,
 }
 
-/** Someone paying you back, opened as a group: they paid, and it's all theirs. */
+/**
+ * A payback opens the payback view, the same for the payer and the payee:
+ * who paid whom back, the date, and "Recorded by" (your record, and theirs).
+ * Here Sam isn't on Frugal, so only your record counts.
+ */
 export const Payback: Story = {
   decorators: [data],
   render: () => <SharedModal transactionId={samPaymentSplit.transaction.id} accounts={accounts} onClose={() => {}} />,
+}
+
+/** The payee's view of a payback both people recorded and linked: "Confirmed by both", both records shown. */
+export const PaybackConfirmedByBoth: Story = {
+  decorators: [withApiData({ '/accounts': accountSummaries, '/categories': categories, [`/shares/${samPaymentConfirmed.transaction.id}`]: samPaymentConfirmed })],
+  render: () => <SharedModal transactionId={samPaymentConfirmed.transaction.id} accounts={accounts} onClose={() => {}} />,
+}
+
+/** The payer's view, the same layout: you paid Sam back; Sam hasn't recorded it yet ("Only you recorded it"). */
+export const PaybackPayerOnlyYou: Story = {
+  decorators: [withApiData({ '/accounts': accountSummaries, '/categories': categories, [`/shares/${paidSamBack.transaction.id}`]: paidSamBack })],
+  render: () => <SharedModal transactionId={paidSamBack.transaction.id} accounts={accounts} onClose={() => {}} />,
 }
 
 /** "Split with people" on an expense: who's in on it, then how it's split (Equal / Amount / %). Editing opens the same wizard. */

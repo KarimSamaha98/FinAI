@@ -225,6 +225,17 @@ export const SplitGroupSchema = z.object({
   /** The user's part, signed like the transaction: amount + Σ shares. */
   myShare: z.number(),
   shares: z.array(PersonShareSchema),
+  /**
+   * A payback (one payment share): whether the person is connected, and their
+   * record of the same money when the two are matched (null: not matched, or
+   * not connected). null when this isn't a payback.
+   */
+  payback: z
+    .object({
+      connected: z.boolean(),
+      theirs: z.object({ date: z.string().date(), description: z.string(), transactionAmount: z.number() }).nullable(),
+    })
+    .nullable(),
 });
 export type SplitGroup = z.infer<typeof SplitGroupSchema>;
 

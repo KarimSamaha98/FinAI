@@ -194,13 +194,29 @@ export const dinnerSplit: SplitGroup = {
     { shareId: id(602), contactId: sam.id, contactName: sam.displayName, amount: 30, kind: 'split' },
     { shareId: id(604), contactId: priya.id, contactName: priya.displayName, amount: 30, kind: 'split' },
   ],
+  payback: null,
 }
 
-/** Sam's e-transfer as a group: Sam paid, all of it is Sam's. */
+/** Sam's e-transfer: Sam paid the user back. Sam isn't on Frugal, so only the user's record counts. */
 export const samPaymentSplit: SplitGroup = {
   transaction: { id: id(312), date: samPayment.date, description: samPayment.description, amount: 75, currencyCode: 'USD', accountId: accounts[0].id, categoryId: null },
   myShare: 0,
   shares: [{ shareId: id(605), contactId: sam.id, contactName: sam.displayName, amount: -75, kind: 'payment' }],
+  payback: { connected: false, theirs: null },
+}
+
+/** The same e-transfer with Sam connected, and Sam's record of it linked: confirmed by both. */
+export const samPaymentConfirmed: SplitGroup = {
+  ...samPaymentSplit,
+  payback: { connected: true, theirs: { date: samPayment.date, description: 'Interac e-Transfer to Demo', transactionAmount: -75 } },
+}
+
+/** The user paying Sam back $30; Sam is connected but hasn't recorded it yet: only you recorded it. */
+export const paidSamBack: SplitGroup = {
+  transaction: { id: id(313), date: '2026-11-29', description: 'E-transfer to Sam Lee', amount: -30, currencyCode: 'USD', accountId: accounts[0].id, categoryId: null },
+  myShare: -30,
+  shares: [{ shareId: id(606), contactId: sam.id, contactName: sam.displayName, amount: 30, kind: 'payment' }],
+  payback: { connected: true, theirs: null },
 }
 
 export const paymentCandidates: SettleUpCandidate[] = [

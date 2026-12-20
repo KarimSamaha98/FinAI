@@ -2,7 +2,6 @@ import { useState, type CSSProperties } from 'react'
 import { CategoryIconKeySchema, type Category, type LinkedPaymentItem, type SettleUpCandidate } from 'shared-types'
 import { MoreIcon } from '../../components/icons'
 import { CategoryIcon } from '../../components/categoryIcons'
-import { Modal } from '../../components/Modal'
 import { Button } from '../../components/Button'
 import { Alert } from '../../components/Alert'
 import { categoryColor } from '../../lib/categoryColor'
@@ -12,6 +11,7 @@ import { EmptyState } from '../../components/EmptyState'
 import { SkeletonList } from '../../components/Skeleton'
 import { apiErrorMessage, peopleApi, usePaymentCandidates } from '../../hooks/usePeople'
 import { paymentSentence } from './peopleText'
+import { PaybackSheet } from './PaybackSheet'
 
 /** Their category as the user sees it: the user's own of the same name, else their icon in grey. */
 function categoryFor(item: LinkedPaymentItem, categories: Category[]) {
@@ -105,16 +105,33 @@ export function LinkPaymentModal({ item, contactId, name, onClose }: LinkPayment
     }
   }
 
+  // The same payback view as everywhere (PaybackSheet), with your side still to link.
   return (
-    <Modal open onClose={onClose} title={paymentSentence(item, name)} description={[formatDate(item.date), item.description, `Only ${name} recorded it`].filter(Boolean).join(' · ')}>
-      <p className="add-person-hint">
-        It already counts in your balance with {name}. Link it to the {theyPaid ? 'money you received' : 'money you sent'} in your accounts, so it’s in your books too. It still
-        counts once.
-      </p>
+    <PaybackSheet
+      onClose={onClose}
+      theyPaid={theyPaid}
+      name={name}
+      date={item.date}
+      currencyCode={item.currencyCode}
+      connected
+      you={{ who: 'You', meta: 'Not in your accounts yet', amount: null }}
+      them={{ who: name, meta: [item.description, formatDate(item.date)].filter(Boolean).join(' · '), amount: Math.abs(item.transactionAmount) }}
+      actions={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            Not now
+          </Button>
+          <Button variant="primary" disabled={!picked} loading={saving} onClick={() => void link()}>
+            Link transaction
+          </Button>
+        </>
+      }
+    >
       <section className="sheet-section" aria-labelledby="link-payment-title">
         <h3 id="link-payment-title" className="sheet-section-title">
-          {theyPaid ? `Money you received, ${amount}` : `Money you sent, ${amount}`}
+          Link your transaction
         </h3>
+        <p className="add-person-hint">It already counts in your balance. Pick the {theyPaid ? 'money you received' : 'money you sent'}, so it’s confirmed by both.</p>
         {error ? (
           <Alert variant="error">{error}</Alert>
         ) : loading ? (
@@ -145,14 +162,6 @@ export function LinkPaymentModal({ item, contactId, name, onClose }: LinkPayment
         )}
       </section>
       {saveError && <Alert variant="error">{saveError}</Alert>}
-      <div className="sheet-actions">
-        <Button variant="secondary" onClick={onClose}>
-          Not now
-        </Button>
-        <Button variant="primary" disabled={!picked} loading={saving} onClick={() => void link()}>
-          Link transaction
-        </Button>
-      </div>
-    </Modal>
+    </PaybackSheet>
   )
 }

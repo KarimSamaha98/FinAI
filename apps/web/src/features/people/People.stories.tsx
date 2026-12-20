@@ -90,7 +90,7 @@ export const ConnectedPerson: Story = {
   ),
 }
 
-/** A payback Sam recorded: it already counts; Link a transaction puts it in the user's books (their side of the same money, closest date first). */
+/** A payback only Sam recorded: the same payback view, your row "Not in your accounts yet", and Link your transaction (closest date first). */
 export const LinkSamsPayback: Story = {
   decorators: [
     withApiData({

@@ -16,6 +16,7 @@ import {
   type LinkedShareItem,
   type PaymentMatch,
   type PeopleSummary,
+  type PersonShare,
   type PersonDetail,
   type PersonShareItem,
   type PersonSummary,
@@ -545,6 +546,24 @@ export class PeopleService {
       },
       myShare: userPart(amount, shares),
       shares,
+      payback: await this.paybackSides(tx, shares),
+    }
+  }
+
+  /** For a payback (one payment share): is the person connected, and their matched record of the same money. */
+  private async paybackSides(tx: Db, shares: PersonShare[]): Promise<SplitGroup['payback']> {
+    if (shares.length !== 1 || shares[0].kind !== 'payment') return null
+    const share = shares[0]
+    if ((await contactLinks(tx)).get(share.contactId)?.status !== 'connected') return { connected: false, theirs: null }
+    const [payments, [own]] = await Promise.all([
+      loadIncomingPayments(tx),
+      tx.select({ counterpartShareId: transactionShares.counterpartShareId }).from(transactionShares).where(eq(transactionShares.id, share.shareId)),
+    ])
+    // Matched either way: the user's share points at theirs, or theirs at the user's.
+    const theirs = payments.find((p) => p.myContactId === share.contactId && (p.shareId === own?.counterpartShareId || p.counterpartShareId === share.shareId))
+    return {
+      connected: true,
+      theirs: theirs ? { date: theirs.date, description: theirs.description || 'Untitled', transactionAmount: theirs.transactionAmount } : null,
     }
   }
 

@@ -60,3 +60,20 @@ export function balanceWith(name: string, amount: number, currencyCode: string):
   if (amount < 0) return `you owe ${name} ${formatCurrency(-amount, currencyCode)}`
   return `you’re settled up with ${name}`
 }
+
+/** "Alex paid you back" / "You paid Alex back": the same sentence for both people, from each one's side. */
+export function paybackTitle(theyPaid: boolean, name: string): string {
+  return theyPaid ? `${name} paid you back` : `You paid ${name} back`
+}
+
+/** Confirmed by both / Only you recorded it / Only Alex recorded it (connected people only). */
+export function paybackStatus(connected: boolean, you: boolean, them: boolean, name: string): string | null {
+  if (!connected) return null
+  if (you && them) return 'Confirmed by both'
+  return you ? 'Only you recorded it' : `Only ${name} recorded it`
+}
+
+/** The other side's row when they're not connected, or haven't recorded it. */
+export function missingThem(connected: boolean): { meta: string; amount: null } {
+  return connected ? { meta: 'Not recorded yet', amount: null } : { meta: 'Not on Frugal: only your record counts', amount: null }
+}
