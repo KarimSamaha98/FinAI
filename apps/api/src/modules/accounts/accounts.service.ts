@@ -13,7 +13,7 @@ import { mapPostgresError } from '../../common/postgres-error.js'
 import { ACCOUNT_CARDS_BUCKET, StorageService } from '../../storage/storage.module.js'
 import { ExchangeRatesService } from '../exchange-rates/exchange-rates.service.js'
 import { roundMoney } from '../exchange-rates/conversion.js'
-import { buildBuckets, resolveGranularity } from '../reporting/buckets.js'
+import { netWorthSamples } from '../reporting/buckets.js'
 import { linkedCurrencyCodes, loadPeopleBalances } from '../people/people-store.js'
 import { countingTransactions, homeBalanceAt, isMultiCurrency, ownBalanceAt, type CountingTx } from './balance.js'
 
@@ -242,11 +242,13 @@ export class AccountsService {
   }
 
   /**
-   * Net worth over time: one point per bucket at adaptive granularity, each
-   * point the summed balances of every non-archived account at that bucket's
-   * end, in home currency. Account balances are converted once per bucket (at
-   * the bucket-end rate) — a running balance sampled at bucket ends, so it
-   * starts from the historical balance at `from`, not from zero.
+   * Net worth over time: one point per bucket (daily up to ~6 months, then
+   * weekly, then monthly; see `netWorthSamples`), each point the summed
+   * balances of every non-archived account on that bucket's last day (never
+   * past `to`), in home currency. Account balances are converted once per
+   * point (at that day's rate) — a running balance sampled at bucket ends, so it
+   * starts from the historical balance at `from`, not from zero. Days after
+   * today aren't sampled.
    */
   async netWorthSeries(userId: string, from: string, to: string): Promise<NetWorthSeries> {
     const homeCurrencyCode = await this.warmUserCurrencies(userId)
@@ -254,28 +256,30 @@ export class AccountsService {
       const accountRows = await tx.select().from(accounts).where(eq(accounts.isArchived, false)).orderBy(accounts.name)
       const counting = await this.countingByAccount(tx, accountRows)
 
-      const granularity = resolveGranularity(from, to)
-      const buckets = buildBuckets(from, to, granularity)
-      const totalsByBucket = new Map(buckets.map((b) => [b.key, 0]))
+      // Net worth on a future day isn't known yet: the series stops today.
+      const today = todayISO()
+      const end = to < today ? to : today
+      const { granularity, samples } = from <= end ? netWorthSamples(from, end) : { granularity: 'daily' as const, samples: [] }
+      const totalsByBucket = new Map(samples.map((s) => [s.start, 0]))
 
       for (const account of accountRows) {
         const rows = counting.get(account.id) ?? []
         const multi = isMultiCurrency(account, rows)
         const startRateFixed = multi && account.currencyCode === homeCurrencyCode ? 1 : null
-        for (const bucket of buckets) {
-          const cutoff = format(bucket.end, 'yyyy-MM-dd')
+        for (const sample of samples) {
+          const cutoff = sample.date
           if (multi) {
             const startRate =
               startRateFixed ?? (await this.exchangeRates.requireRate(account.currencyCode, homeCurrencyCode, cutoff))
             const home = homeBalanceAt(account, rows, startRate, homeCurrencyCode, cutoff)
-            totalsByBucket.set(bucket.key, totalsByBucket.get(bucket.key)! + home)
+            totalsByBucket.set(sample.start, totalsByBucket.get(sample.start)! + home)
           } else {
             const own = ownBalanceAt(account, rows, cutoff)
             if (account.currencyCode === homeCurrencyCode) {
-              totalsByBucket.set(bucket.key, totalsByBucket.get(bucket.key)! + own)
+              totalsByBucket.set(sample.start, totalsByBucket.get(sample.start)! + own)
             } else {
               const rate = await this.exchangeRates.requireRate(account.currencyCode, homeCurrencyCode, cutoff)
-              totalsByBucket.set(bucket.key, totalsByBucket.get(bucket.key)! + own * rate)
+              totalsByBucket.set(sample.start, totalsByBucket.get(sample.start)! + own * rate)
             }
           }
         }
@@ -284,12 +288,12 @@ export class AccountsService {
       // Balances with people at each bucket's end, at that day's rate.
       {
         for (const balance of await loadPeopleBalances(tx)) {
-          for (const bucket of buckets) {
-            const cutoff = format(bucket.end, 'yyyy-MM-dd')
+          for (const sample of samples) {
+            const cutoff = sample.date
             const outstanding = balance.at(cutoff)
             if (outstanding === 0) continue
             const rate = balance.currencyCode === homeCurrencyCode ? 1 : await this.exchangeRates.requireRate(balance.currencyCode, homeCurrencyCode, cutoff)
-            totalsByBucket.set(bucket.key, totalsByBucket.get(bucket.key)! + outstanding * rate)
+            totalsByBucket.set(sample.start, totalsByBucket.get(sample.start)! + outstanding * rate)
           }
         }
       }
@@ -297,10 +301,10 @@ export class AccountsService {
       return {
         granularity,
         homeCurrencyCode,
-        points: buckets.map((b) => ({
-          bucketStart: format(b.start, 'yyyy-MM-dd'),
-          bucketLabel: b.label,
-          total: roundMoney(totalsByBucket.get(b.key)!),
+        points: samples.map((s) => ({
+          bucketStart: s.start,
+          bucketLabel: s.label,
+          total: roundMoney(totalsByBucket.get(s.start)!),
         })),
       }
     })
