@@ -18,6 +18,7 @@ import { CurrenciesModule } from './modules/currencies/currencies.module.js'
 import { FxSyncModule } from './modules/fx-sync/fx-sync.module.js'
 import { ExchangeRatesModule } from './modules/exchange-rates/exchange-rates.module.js'
 import { PeopleModule } from './modules/people/people.module.js'
+import { ExpenseGroupsModule } from './modules/expense-groups/expense-groups.module.js'
 
 @Module({
   imports: [
@@ -41,6 +42,7 @@ import { PeopleModule } from './modules/people/people.module.js'
     FxSyncModule,
     ExchangeRatesModule,
     PeopleModule,
+    ExpenseGroupsModule,
   ],
   controllers: [HealthController],
 })

@@ -2,6 +2,7 @@ import { and, desc, eq, inArray, sql } from 'drizzle-orm'
 import type { ContactLink, PersonShare } from 'shared-types'
 import type { Db } from '../../db/client.js'
 import { connectionRequests, contacts, transactionShares, transactions } from '../../db/schema.js'
+import { groupCurrencyCodes, groupLinkedTransactionIds, loadGroupEvents } from '../expense-groups/expense-group-store.js'
 import { linkStatus, mirrorPayments, mirrorSplits, type IncomingPayment, type IncomingSplit, type SentRequestStatus } from './linked-shares.js'
 
 /**
@@ -38,14 +39,21 @@ export async function loadShares(tx: Db, filter: { transactionIds?: string[]; co
     )
 }
 
-/** Which of these transactions are shared with people. */
+/**
+ * Which of these transactions are shared with people: shares, or attached to
+ * an entry in a group (a trip, an event). Either way it can't also be linked,
+ * in a transfer, split across months or shared again.
+ */
 export async function sharedTransactionIds(tx: Db, transactionIds?: string[]): Promise<Set<string>> {
   if (transactionIds?.length === 0) return new Set()
-  const rows = await tx
-    .selectDistinct({ id: transactionShares.transactionId })
-    .from(transactionShares)
-    .where(transactionIds ? inArray(transactionShares.transactionId, transactionIds) : undefined)
-  return new Set(rows.map((r) => r.id))
+  const [rows, inGroups] = await Promise.all([
+    tx
+      .selectDistinct({ id: transactionShares.transactionId })
+      .from(transactionShares)
+      .where(transactionIds ? inArray(transactionShares.transactionId, transactionIds) : undefined),
+    groupLinkedTransactionIds(tx, transactionIds),
+  ])
+  return new Set([...rows.map((r) => r.id), ...inGroups])
 }
 
 /** Display names by contact id. */
@@ -218,10 +226,13 @@ export async function contactLinks(tx: Db): Promise<Map<string, ContactLinkInfo>
   )
 }
 
-/** Currencies of connected users' splits and payments with the user (to warm rates before reading balances). */
+/**
+ * Currencies of connected users' splits and payments with the user, and of
+ * the user's groups (to warm rates before reading balances).
+ */
 export async function linkedCurrencyCodes(tx: Db): Promise<string[]> {
-  const [splits, payments] = await Promise.all([loadIncomingSplits(tx), loadIncomingPayments(tx)])
-  return [...new Set([...splits, ...payments].map((s) => s.currencyCode))]
+  const [splits, payments, groups] = await Promise.all([loadIncomingSplits(tx), loadIncomingPayments(tx), groupCurrencyCodes(tx)])
+  return [...new Set([...[...splits, ...payments].map((s) => s.currencyCode), ...groups])]
 }
 
 
@@ -241,10 +252,15 @@ export interface PeopleBalanceHistory {
   at: (cutoff: string) => number
 }
 
-/** The user's balances with people per currency, now and at any date (for net worth). */
+/**
+ * The user's balances with people per currency, now and at any date (for net
+ * worth): with each person, and their net in each group they're in.
+ */
 export async function loadPeopleBalances(tx: Db): Promise<PeopleBalanceHistory[]> {
   const byCurrency = new Map<string, { cents: number; date: string }[]>()
-  for (const e of await loadPersonEvents(tx)) {
+  const userId = String([...(await tx.execute<{ id: string }>(sql`select current_app_user_id() as id`))][0]?.id ?? '')
+  const [people, groups] = await Promise.all([loadPersonEvents(tx), userId ? loadGroupEvents(tx, userId) : []])
+  for (const e of [...people, ...groups]) {
     const list = byCurrency.get(e.currencyCode) ?? []
     list.push({ cents: Math.round(e.amount * 100), date: e.date })
     byCurrency.set(e.currencyCode, list)

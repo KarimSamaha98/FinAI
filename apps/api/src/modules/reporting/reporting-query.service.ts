@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common'
 import { and, desc, eq, gte, inArray, lte } from 'drizzle-orm'
-import { userPart, type DateRangeFilter, type DisplayRow, type DisplayRowPeople, type TransactionView } from 'shared-types'
+import { entryUserPart, userPart, type DateRangeFilter, type DisplayRow, type DisplayRowPeople, type TransactionView } from 'shared-types'
 import { DB } from '../../db/db.module.js'
 import type { Db } from '../../db/client.js'
 import { runInTenantContext } from '../../db/tenant-context.js'
@@ -8,6 +8,7 @@ import { monthSplits, transactionGroupMembers, transactions } from '../../db/sch
 import { roundMoney } from '../exchange-rates/conversion.js'
 import { anchorOf, linkNet, loadGroups, transferNet, transferSides } from '../groups/group-store.js'
 import { contactNames, loadShares, toPersonShare } from '../people/people-store.js'
+import { loadMyLinks } from '../expense-groups/expense-group-store.js'
 
 type TransactionRow = typeof transactions.$inferSelect
 
@@ -33,6 +34,7 @@ function toPlainDisplayRow(
     flagged: row.flaggedAt != null,
     people: null,
     transfer: null,
+    group: null,
   }
 }
 
@@ -130,9 +132,23 @@ export class ReportingQueryService {
       // money in from them).
       const sharedLoaded = windowIds.length ? await loadShares(tx, { transactionIds: windowIds }) : []
       const names = sharedLoaded.length ? await contactNames(tx) : new Map<string, string>()
+      // Groups (trips, events): the user's transactions attached to a group entry.
+      const groupLinks = new Map((windowIds.length ? await loadMyLinks(tx, windowIds) : []).map((l) => [l.transactionId, l]))
 
-      /** A row's people and, in the real view, its amount: the user's part (a reimbursement nets to 0 and is hidden). */
+      /**
+       * A row's people (or group) and, in the real view, its amount: the
+       * user's part (a reimbursement nets to 0 and is hidden).
+       */
       const withPeople = (row: TransactionRow, display: DisplayRow): DisplayRow | null => {
+        const link = groupLinks.get(row.id)
+        if (link) {
+          const group = { groupId: link.groupId, groupName: link.groupName, entryId: link.entry.row.id, entryKind: link.entry.kind }
+          if (view === 'nominal') return { ...display, group }
+          // Their own part of an expense they paid; all of a payment they made; nothing of one they received.
+          const amount = Number(row.amount)
+          const mine = entryUserPart(amount, link.entry, link.memberId)
+          return Math.abs(mine) < 0.005 ? null : { ...withAmount(display, mine, amount), group }
+        }
         const shares = sharedLoaded.filter((l) => l.transaction.id === row.id).map((l) => toPersonShare(l, names))
         if (!shares.length) return display
         const amount = Number(row.amount)
@@ -185,6 +201,7 @@ export class ReportingQueryService {
           rateSource: 'auto' as const,
           flagged: loaded.members.some((t) => t.flaggedAt != null),
           people: null,
+          group: null,
         }
 
         // A transfer only moved money between the user's accounts: what's
@@ -247,6 +264,7 @@ export class ReportingQueryService {
             flagged: original.flaggedAt != null,
             people: null,
             transfer: null,
+            group: null,
           })
         }
       }

@@ -12,6 +12,7 @@ import { ExchangeRatesService } from '../exchange-rates/exchange-rates.service.j
 import { type TransactionConversion } from '../exchange-rates/conversion.js'
 import { groupIdsOf, loadGroups, pruneGroups } from '../groups/group-store.js'
 import { loadShares } from '../people/people-store.js'
+import { groupLinkedTransactionIds } from '../expense-groups/expense-group-store.js'
 
 type TransactionRow = typeof transactions.$inferSelect
 
@@ -141,6 +142,10 @@ export class TransactionsService {
         if (signFlips && groups.some((g) => g.group.kind === 'transfer')) {
           throw new ConflictException('This transaction is one side of a transfer. Unmatch it before changing money out to money in.')
         }
+        // In a group (a trip, an event), the transaction is the user's side of an entry: same money.
+        if ((await groupLinkedTransactionIds(tx, [id])).size) {
+          throw new ConflictException('This transaction is in a group. Unlink it there before changing its amount or currency.')
+        }
         if (shares.length && sharesProblem(nextAmount, shares.map((s) => Number(s.share.amount)))) {
           throw new ConflictException('People’s shares wouldn’t fit in that amount. Change the split first.')
         }
@@ -257,6 +262,7 @@ export class TransactionsService {
         const grouped = await tx.select({ id: transactionGroupMembers.transactionId }).from(transactionGroupMembers).where(inArray(transactionGroupMembers.transactionId, chunk))
         const shared = await tx.selectDistinct({ id: transactionShares.transactionId }).from(transactionShares).where(inArray(transactionShares.transactionId, chunk))
         for (const { id } of [...grouped, ...shared]) linked.add(id)
+        for (const id of await groupLinkedTransactionIds(tx, chunk)) linked.add(id)
       }
 
       const keepFirst = (a: TransactionRow, b: TransactionRow) =>
