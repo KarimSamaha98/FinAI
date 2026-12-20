@@ -19,12 +19,17 @@ import { PersonInitials } from './PersonInitials'
 import { PersonDetail } from './PersonDetail'
 import { personStatus } from './peopleText'
 import { AddPersonSheet } from './AddPersonSheet'
+import { useExpenseGroups } from '../../hooks/useExpenseGroups'
+import { GroupsList } from '../expense-groups/GroupsList'
+import { GroupDetail } from '../expense-groups/GroupDetail'
+import { NewGroupSheet } from '../expense-groups/NewGroupSheet'
 
 /**
- * People: everyone the user has added, with their balance, and the selected
- * person's balance and activity beside them (?selected=id, like Transactions'
- * ?selected= for accounts). Home's People rows link here with one selected.
- * On a phone the list and the person take turns.
+ * People: the user's groups (trips, events) and everyone they've added, each
+ * with their balance, and the selected person's (?selected=id, like
+ * Transactions' ?selected= for accounts) or group's (?group=id) balance and
+ * activity beside them. Home's People rows link here with one selected.
+ * On a phone the list and the selection take turns.
  */
 export function PeoplePage() {
   const [params, updateParams] = useUrlState()
@@ -38,7 +43,12 @@ export function PeoplePage() {
     (a, b) =>
       Math.abs(balanceById.get(b.id)?.net ?? 0) - Math.abs(balanceById.get(a.id)?.net ?? 0) || a.displayName.localeCompare(b.displayName),
   )
-  const selected = selectedId && contacts.some((c) => c.id === selectedId) ? selectedId : null
+  const { groups, loading: groupsLoading } = useExpenseGroups()
+  const groupParam = params.get('group')
+  const selectedGroup = groupParam && groups.some((g) => g.id === groupParam) ? groupParam : null
+  const selected = !selectedGroup && selectedId && contacts.some((c) => c.id === selectedId) ? selectedId : null
+  const hasSelection = !!selected || !!selectedGroup
+  const [creatingGroup, setCreatingGroup] = useState(false)
   const currency = people?.homeCurrencyCode
   const [adding, setAdding] = useState(false)
   const navigate = useNavigate()
@@ -48,10 +58,13 @@ export function PeoplePage() {
   const needsAccount = !accountsLoading && accounts.length === 0
 
   return (
-    <Page width="wide" className={`people-page-wrap${selected ? ' has-selection' : ''}`}>
-      <PageHeader title="People" description="Everyone you share costs with, and your balance with each of them." actions={
+    <Page width="wide" className={`people-page-wrap${hasSelection ? ' has-selection' : ''}`}>
+      <PageHeader title="People" description="Everyone you share costs with, your groups for trips and events, and your balance with each." actions={
           <>
             <PrivacyToggle variant="filled" size="regular" />
+            <Button variant="secondary" onClick={() => setCreatingGroup(true)}>
+              <PlusIcon /> New group
+            </Button>
             <Button variant="primary" onClick={() => setAdding(true)}>
               <PlusIcon /> Add person
             </Button>
@@ -77,9 +90,9 @@ export function PeoplePage() {
           onClick={() => navigate('/accounts?add=account')}
         />
       )}
-      {contactsLoading || peopleLoading ? (
+      {contactsLoading || peopleLoading || groupsLoading ? (
         <Skeleton shape="block" width="100%" height="16rem" />
-      ) : rows.length === 0 ? (
+      ) : rows.length === 0 && groups.length === 0 ? (
         <Card>
           <EmptyState
             icon={<PeopleIcon />}
@@ -93,7 +106,10 @@ export function PeoplePage() {
           />
         </Card>
       ) : (
-        <div className={`people-page${selected ? ' has-selection' : ''}`}>
+        <div className={`people-page${hasSelection ? ' has-selection' : ''}`}>
+          <div className="people-sidebar">
+          <GroupsList groups={groups} selectedId={selectedGroup} onSelect={(id) => updateParams({ group: id, selected: null })} onCreate={() => setCreatingGroup(true)} />
+          {rows.length > 0 && (
           <Card className="people-list">
             <ul aria-label="People">
               {rows.map((contact) => {
@@ -105,7 +121,7 @@ export function PeoplePage() {
                       type="button"
                       className={`people-list-row${contact.id === selected ? ' is-selected' : ''}`}
                       aria-current={contact.id === selected ? 'true' : undefined}
-                      onClick={() => updateParams({ selected: contact.id })}
+                      onClick={() => updateParams({ selected: contact.id, group: null })}
                     >
                       <PersonInitials name={contact.displayName} />
                       <span className="people-list-name">
@@ -130,15 +146,20 @@ export function PeoplePage() {
               })}
             </ul>
           </Card>
-          {selected ? (
+          )}
+          </div>
+          {selectedGroup ? (
+            <GroupDetail key={selectedGroup} groupId={selectedGroup} onBack={() => updateParams({ group: null })} />
+          ) : selected ? (
             <PersonDetail key={selected} contactId={selected} onBack={() => updateParams({ selected: null })} />
           ) : (
             <Card className="people-page-placeholder">
-              <EmptyState icon={<PeopleIcon />} title="Pick someone" description="See your balance and everything you share with them." />
+              <EmptyState icon={<PeopleIcon />} title="Pick someone or a group" description="See your balance and everything you share." />
             </Card>
           )}
         </div>
       )}
+      {creatingGroup && <NewGroupSheet onClose={() => setCreatingGroup(false)} onCreated={(id) => updateParams({ group: id, selected: null })} />}
       {adding && <AddPersonSheet onClose={() => setAdding(false)} onAdded={(contact) => updateParams({ selected: contact.id })} />}
     </Page>
   )

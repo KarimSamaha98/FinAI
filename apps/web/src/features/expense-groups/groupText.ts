@@ -61,3 +61,13 @@ export function entryForYou(entry: ExpenseGroupEntry, members: GroupMembers): { 
   if (effect < 0) return { text: `You borrowed ${formatCurrency(-effect, entry.currencyCode)}`, tone: 'owe' }
   return paid || mine ? { text: 'Your own part', tone: 'settled' } : { text: 'Not involved', tone: 'none' }
 }
+
+/** A group's join link: /join/<token> on this site. */
+export function groupJoinUrl(token: string): string {
+  return `${window.location.origin}/join/${token}`
+}
+
+/** The words sent with a group's link. */
+export function groupInviteMessage(groupName: string): string {
+  return `I’m keeping track of what we spend for ${groupName} on Frugal. Join to add your expenses and see who owes what:`
+}

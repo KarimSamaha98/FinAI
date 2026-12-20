@@ -7,18 +7,9 @@ import { CheckIcon, CopyIcon, ShareIcon } from '../../components/icons'
 import { copyText } from '../../lib/clipboard'
 import { useGroupInviteLink } from '../../hooks/useExpenseGroups'
 import { MessagePreview } from '../invite/InviteDialog'
+import { groupInviteMessage, groupJoinUrl } from './groupText'
 
 const canShare = () => typeof navigator !== 'undefined' && typeof navigator.share === 'function'
-
-/** The link to share: /join/<token> on this site. */
-export function groupJoinUrl(token: string): string {
-  return `${window.location.origin}/join/${token}`
-}
-
-/** The words sent with the group's link. */
-export function groupInviteMessage(groupName: string): string {
-  return `I’m keeping track of what we spend for ${groupName} on Frugal. Join to add your expenses and see who owes what:`
-}
 
 /**
  * Invite people to a group: one link for the whole group, like Tricount.

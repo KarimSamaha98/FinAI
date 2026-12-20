@@ -75,7 +75,7 @@ function shortDate(iso: string): string {
  * category, matching Insights) with its name spelled out in the meta line;
  * uncategorized rows get a yellow dashed tile and say so. The account shows as
  * its type icon + name when several accounts are in view. Linked, split
- * (across months), transfer, shared-with-people and payback (Payment) rows
+ * (across months), transfer, shared-with-people, payback (Payment) and group (its name) rows
  * carry an inline badge; the badge is the only hint on the card (who, where
  * and which month stay in the accessible label). A flagged row shows a flag
  * ("needs attention"). Income is teal, expenses use the text colour.
@@ -96,7 +96,7 @@ export function TransactionRow({ row, categories, accounts, splitByTransactionId
       : 'Split across months'
     : null
 
-  const peopleText = row.people ? peopleMeta(row.people, row.amount) : null
+  const peopleText = row.people ? peopleMeta(row.people, row.amount) : row.group ? `In ${row.group.groupName}` : null
   const transferText = row.transfer ? transferMeta(row.transfer, accounts) : null
 
   const description = row.description || 'No description'
@@ -106,6 +106,8 @@ export function TransactionRow({ row, categories, accounts, splitByTransactionId
       ? { label: 'Transfer', icon: <TransferIcon /> }
       : row.people
         ? { label: row.people.role === 'payment' ? 'Payment' : 'Shared', icon: <PeopleIcon /> }
+        : row.group
+          ? { label: row.group.groupName, icon: <PeopleIcon /> }
         : isGroup
           ? { label: 'Linked', icon: <LinkIcon /> }
           : null

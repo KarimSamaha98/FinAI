@@ -12,11 +12,14 @@ import { SettingsPage } from '../features/settings/SettingsPage'
 import { PeoplePage, PersonRedirect } from '../features/people/PeoplePage'
 import { InboxPage } from '../features/inbox/InboxPage'
 import { InvitePage } from '../features/invite/InvitePage'
+import { JoinGroupPage } from '../features/expense-groups/JoinGroupPage'
 
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
   // Public: someone invited through a shared cost lands here, signs up and is connected.
   { path: '/invite/:token', element: <InvitePage /> },
+  // Public: someone with a group's link (a trip, an event) picks who they are, signs up and joins.
+  { path: '/join/:token', element: <JoinGroupPage /> },
   {
     path: '/',
     element: <ProtectedRoute />,
