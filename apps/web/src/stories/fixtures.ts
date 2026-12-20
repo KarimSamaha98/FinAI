@@ -76,6 +76,7 @@ function row(n: number, date: string, description: string, amount: number, categ
     flagged: false,
     people: null,
     transfer: null,
+    group: null,
     ...extra,
   }
 }
