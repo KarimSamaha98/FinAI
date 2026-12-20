@@ -250,8 +250,8 @@ function EntryRow({ entry, group, onClick }: { entry: ExpenseGroupEntry; group: 
   return (
     <li className="txn-item">
       <button type="button" className="txn-row" aria-haspopup="dialog" aria-label={`${title}, ${total}, ${subline}. ${forYou.text}`} onClick={onClick}>
-        <span className="txn-category is-empty" aria-hidden="true">
-          {isCost ? <SplitIcon /> : <TransferIcon />}
+        <span className="txn-category group-entry-tile" aria-hidden="true">
+          {isCost ? <PeopleIcon /> : <TransferIcon />}
         </span>
         <span className="txn-main">
           <span className="txn-title">

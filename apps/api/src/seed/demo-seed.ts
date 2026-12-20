@@ -28,6 +28,7 @@ import { FrankfurterProvider } from '../modules/exchange-rates/frankfurter.provi
 import { TransactionsService } from '../modules/transactions/transactions.service.js'
 import { buildDemoDataset, REQUIRED_PRESET_CATEGORIES, type DemoTransaction } from './demo-data.js'
 import { DEFAULT_FRIEND_EMAIL, DEFAULT_REQUESTER_EMAIL, FRIEND_NAME, REQUESTER_NAME, seedDemoFriends } from './demo-friend.js'
+import { seedDemoGroup } from './demo-group.js'
 
 const RESET = process.argv.includes('--reset')
 const DEFAULT_EMAIL = 'demo@finai.test'
@@ -221,6 +222,8 @@ async function main(): Promise<void> {
 
     const demoChecking = dataset.accounts.find((a) => a.name === 'Everyday Checking') ?? dataset.accounts[0]
     await seedDemoFriends({ db, demoUserId: userId, demoName: dataset.displayName, demoAccountId: demoChecking.id, friendUserId, requesterUserId })
+    // A group (a trip) with Riley and two people not on Frugal yet.
+    await seedDemoGroup({ db, demoUserId: userId, demoName: dataset.displayName, friendUserId, friendName: FRIEND_NAME })
 
     // Materialize each transaction's home-currency value from the automatic
     // rates (fetches from the provider; needs network).
@@ -240,6 +243,7 @@ async function main(): Promise<void> {
   console.log(`  tx count:  ${dataset.transactions.length}`)
   console.log(`  friends:   ${friendEmail} / ${demoPassword} — ${FRIEND_NAME}, connected (demo owes Riley 45)`)
   console.log(`             ${requesterEmail} / ${demoPassword} — ${REQUESTER_NAME}, waiting in the demo user's Inbox`)
+  console.log(`  group:     Lisbon trip (EUR) with ${FRIEND_NAME}, Sam and Priya (not on Frugal)`)
   console.log(`  groups:    ${dataset.groups.length}, shared with people: ${new Set(dataset.shares.map((s) => s.transactionId)).size}, month splits: ${dataset.monthSplits.length}`)
   console.log('  note:      foreign balances convert to home automatically via Frankfurter; per-transaction rates can be overridden in the form.')
 }

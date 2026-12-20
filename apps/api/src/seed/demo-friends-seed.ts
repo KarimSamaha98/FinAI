@@ -23,7 +23,8 @@ import { accounts, connectionRequests, contacts, profiles } from '../db/schema.j
 import { ExchangeRatesService } from '../modules/exchange-rates/exchange-rates.service.js'
 import { FrankfurterProvider } from '../modules/exchange-rates/frankfurter.provider.js'
 import { TransactionsService } from '../modules/transactions/transactions.service.js'
-import { DEFAULT_FRIEND_EMAIL, DEFAULT_REQUESTER_EMAIL, seedConnectedFriend, seedPendingRequest } from './demo-friend.js'
+import { DEFAULT_FRIEND_EMAIL, DEFAULT_REQUESTER_EMAIL, FRIEND_NAME, seedConnectedFriend, seedPendingRequest } from './demo-friend.js'
+import { demoHasGroup, seedDemoGroup } from './demo-group.js'
 
 const DEFAULT_EMAIL = 'demo@finai.test'
 const DEFAULT_PASSWORD = 'demo-password-123'
@@ -107,6 +108,10 @@ async function main(): Promise<void> {
     if (!demo.hasRiley) {
       await seedConnectedFriend({ db, demoUserId, demoName: demo.name, demoAccountId: demo.accountId, friendUserId })
       added.push('Riley, connected (the demo user owes Riley 45)')
+    }
+    if (!(await demoHasGroup(db, demoUserId))) {
+      await seedDemoGroup({ db, demoUserId, demoName: demo.name, friendUserId, friendName: FRIEND_NAME })
+      added.push('the Lisbon trip group (with Riley, Sam and Priya)')
     }
     if (!morganHasDemo) {
       await seedPendingRequest({ db, demoUserId, demoName: demo.name, requesterUserId })

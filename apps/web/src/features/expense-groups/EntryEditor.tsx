@@ -219,7 +219,7 @@ export function EntryEditor({ group, kind, entry, prefill = {}, onClose, onSaved
               {members.map((m, i) => {
                 const on = mode === 'equal' ? Number(values[m.id]) > 0 : true
                 return (
-                  <li key={m.id} className={`group-split-row${split.amounts[i] > 0 ? '' : ' is-out'}`}>
+                  <li key={m.id} className={`group-split-row${(mode === 'equal' ? on : Number(values[m.id]) > 0) ? '' : ' is-out'}`}>
                     {mode === 'equal' ? (
                       <input
                         type="checkbox"

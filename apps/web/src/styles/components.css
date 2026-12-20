@@ -6682,15 +6682,23 @@ label.cleanup-check {
   margin-bottom: var(--space-3);
 }
 
-.join-choice-row {
+label.join-choice-row {
   display: flex;
+  flex-direction: row;
   align-items: center;
+  text-align: left;
   gap: var(--space-3);
   min-height: var(--hit-min);
   padding: 0.5rem 0.75rem;
   border: 1px solid var(--separator);
   border-radius: var(--radius-md);
   cursor: pointer;
+}
+
+label.join-choice-row > input[type='radio'] {
+  flex: none;
+  width: auto;
+  margin: 0;
 }
 
 .join-choice-row:has(input:checked) {
@@ -6705,8 +6713,39 @@ label.cleanup-check {
 
 .join-choice-name {
   display: flex;
+  align-items: stretch;
   flex: 1 1 auto;
   flex-direction: column;
   gap: var(--space-1);
   font-weight: 500;
+}
+
+/* An entry's tile: neutral (entries have no category of their own). */
+.txn-category.group-entry-tile {
+  border: 0;
+  background: var(--fill-tertiary);
+  color: var(--text-muted);
+}
+
+.txn-category.group-entry-tile svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.group-entry-for-you.is-settled {
+  color: var(--text-muted);
+}
+
+.group-list .people-list-status {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+label.join-choice-row > input[type='radio'] {
+  height: auto;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  background: none;
 }

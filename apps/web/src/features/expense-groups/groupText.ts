@@ -53,8 +53,9 @@ export function entryForYou(entry: ExpenseGroupEntry, members: GroupMembers): { 
   const mine = entry.parts.filter((p) => p.memberId === me).reduce((s, p) => s + p.amount, 0)
   const effect = Math.round((paid - mine) * 100) / 100
   if (entry.kind === 'payment') {
-    if (effect > 0) return { text: `You paid ${formatCurrency(effect, entry.currencyCode)}`, tone: 'owed' }
-    if (effect < 0) return { text: `You received ${formatCurrency(-effect, entry.currencyCode)}`, tone: 'owe' }
+    // A payment only squares things up: neither good nor bad news.
+    if (effect > 0) return { text: `You paid ${formatCurrency(effect, entry.currencyCode)}`, tone: 'settled' }
+    if (effect < 0) return { text: `You received ${formatCurrency(-effect, entry.currencyCode)}`, tone: 'settled' }
     return { text: 'Not involved', tone: 'none' }
   }
   if (effect > 0) return { text: `You lent ${formatCurrency(effect, entry.currencyCode)}`, tone: 'owed' }
