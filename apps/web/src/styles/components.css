@@ -6387,3 +6387,326 @@ label.cleanup-check {
     transition: none;
   }
 }
+
+/* ── Groups (trips, events): People page list, group pane, forms, join page ── */
+
+/* The People page's left column: groups, then people. */
+.people-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+@media (max-width: 767px) {
+  .people-page.has-selection .people-sidebar {
+    display: none;
+  }
+}
+
+/* A group's tile: like a person's initials, with the people glyph. */
+.group-tile svg {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+
+.group-list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-2) 0.6rem var(--space-1);
+}
+
+.group-list-title {
+  margin: 0;
+  font: var(--type-headline);
+}
+
+.group-list-new,
+.group-list-archived {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+}
+
+.group-list-new svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.group-list-archived {
+  margin: var(--space-1) 0.6rem var(--space-2);
+}
+
+.group-list-empty {
+  margin: 0;
+  padding: 0 0.6rem var(--space-2);
+}
+
+.group-list-names {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.people-list-row.is-archived {
+  opacity: 0.7;
+}
+
+.group-pick-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Group pane: balances beside the settle-up suggestions. */
+.group-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.group-balance-list,
+.group-settle-list,
+.group-split-list,
+.group-member-list,
+.join-choice-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.group-balance-row,
+.group-settle-row,
+.group-member-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--hit-min);
+}
+
+.group-balance-name,
+.group-settle-text,
+.group-member-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.group-balance-amount {
+  white-space: normal;
+  text-align: right;
+}
+
+.group-settle-row {
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-md);
+}
+
+.group-settle-row.is-mine {
+  background: var(--tint-soft);
+  border-color: transparent;
+}
+
+.group-settle-amount {
+  font: var(--type-headline);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* An entry's line in the activity list: what it means for the user. */
+.group-entry-for-you {
+  font-weight: 500;
+}
+
+.group-entry-for-you.is-owed {
+  color: var(--accent-text);
+}
+
+.group-entry-for-you.is-owe {
+  color: var(--outflow);
+}
+
+/* Expense / payment editor */
+.group-entry-form,
+.group-new-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.group-split {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.group-split-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.group-split-head h3,
+.group-entry-heading {
+  margin: 0;
+  font: var(--type-headline);
+}
+
+.group-split-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.group-split-row.is-out {
+  opacity: 0.6;
+}
+
+.group-split-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.group-split-amount {
+  min-width: 5.5rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Entry view */
+.group-entry-view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.group-entry-total {
+  margin: 0;
+  font: var(--type-title-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.group-entry-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+  font: var(--type-subhead);
+}
+
+.group-entry-facts dt {
+  color: var(--text-muted);
+}
+
+.group-entry-facts dd {
+  margin: 0;
+}
+
+.group-entry-mine {
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--fill-tertiary);
+}
+
+.group-entry-linked {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.group-entry-linked svg {
+  width: 1rem;
+  height: 1rem;
+  color: var(--accent-text);
+}
+
+/* Members sheet */
+.group-member-list {
+  margin-bottom: var(--space-4);
+}
+
+.group-member-name {
+  display: flex;
+  flex-direction: column;
+  font-weight: 500;
+}
+
+.group-member-meta {
+  color: var(--text-muted);
+  font: var(--type-footnote);
+  font-weight: 400;
+}
+
+.group-member-actions {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.group-member-rename {
+  display: flex;
+  flex: 1 1 auto;
+  gap: var(--space-2);
+}
+
+.group-member-rename input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* Join page: which member you are */
+.join-choice {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.join-choice legend {
+  margin-bottom: var(--space-3);
+}
+
+.join-choice-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--hit-min);
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+
+.join-choice-row:has(input:checked) {
+  border-color: var(--accent);
+  background: var(--tint-soft);
+}
+
+.join-choice-row.is-taken {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.join-choice-name {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-weight: 500;
+}
