@@ -1,4 +1,4 @@
-import type { AcceptConnectionInput, Contact, FrugalUserMatch, InboxItem, PeopleSummary, PersonDetail, SaveSplitInput, SettleUpCandidate, SettleUpInput, SplitGroup } from 'shared-types'
+import type { AcceptConnectionInput, AcceptInviteInput, AcceptInviteResult, Contact, ContactInvite, PaymentMatch, FrugalUserMatch, InboxItem, PeopleSummary, PersonDetail, SaveSplitInput, SettleUpCandidate, SettleUpInput, SplitGroup } from 'shared-types'
 import { apiClient } from '../lib/apiClient'
 import { invalidateApi } from '../lib/queryClient'
 import { useApiQuery } from './useApiQuery'
@@ -58,6 +58,24 @@ export function useSettleUpCandidates(contactId: string | null) {
   return { candidates: data ?? NO_CANDIDATES, loading, error }
 }
 
+const NO_MATCHES_FOUND: PaymentMatch[] = []
+
+/** Connected people's unmatched reimbursements that are the same money as this transaction, across everyone (null: don't load). */
+export function useOpenPayments(transactionId: string | null) {
+  const { data, loading } = useApiQuery<PaymentMatch[]>(transactionId ? `/people/payments/open?transaction=${transactionId}` : null, {
+    errorMessage: 'Failed to load their payments',
+  })
+  return { matches: data ?? NO_MATCHES_FOUND, loading }
+}
+
+/** The user's transactions that could be their side of a connected person's reimbursement (null: don't load). */
+export function usePaymentCandidates(contactId: string | null, shareId: string | null) {
+  const { data, loading, error } = useApiQuery<SettleUpCandidate[]>(contactId && shareId ? `/people/${contactId}/payments/${shareId}/candidates` : null, {
+    errorMessage: 'Failed to load transactions',
+  })
+  return { candidates: data ?? NO_CANDIDATES, loading, error }
+}
+
 /** A transaction and the people it's shared with, shown as a group (null id: don't load yet). */
 export function useSplitGroup(transactionId: string | null) {
   const { data, loading, error } = useApiQuery<SplitGroup>(transactionId ? `/shares/${transactionId}` : null, { errorMessage: 'Failed to load this transaction' })
@@ -86,6 +104,10 @@ export const peopleApi = {
   declineRequest: (requestId: string) => mutate(apiClient.post<void>(`/connections/requests/${requestId}/decline`, {})),
   /** Clears an answer to one of your requests from the inbox. */
   dismissAnswer: (requestId: string) => mutate(apiClient.post<void>(`/connections/requests/${requestId}/dismiss`, {})),
+  /** The person's invite link to Frugal (made the first time; the same link after that). */
+  invite: (contactId: string) => mutate(apiClient.post<ContactInvite>(`/contacts/${contactId}/invite`)),
+  /** Redeems an invite as the signed-in user: connects them with whoever sent it. */
+  acceptInvite: (token: string, input: AcceptInviteInput = {}) => mutate(apiClient.post<AcceptInviteResult>(`/invites/${token}/accept`, input)),
   settleUp: (contactId: string, input: SettleUpInput) => mutate(apiClient.post<void>(`/people/${contactId}/settle-up`, input)),
   /** Replaces who a transaction is shared with (no shares: not shared). Money in shared wholly with one person: they paid you back. */
   saveSplit: (transactionId: string, input: SaveSplitInput) => mutate(apiClient.put<SplitGroup>(`/shares/${transactionId}`, input)),

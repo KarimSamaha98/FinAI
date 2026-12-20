@@ -4,14 +4,15 @@ import { SplitWizard } from './SplitWizard'
 import { PayBackWizard } from './PayBackWizard'
 import { SettleUpWizard } from '../people/SettleUpWizard'
 import { withApiData } from '../../stories/apiData'
-import { accounts, accountSummaries, categories, contacts, dinnerSplit, paymentCandidates, peopleSummary, priyaSummary, samPaymentSplit } from '../../stories/fixtures'
+import { accounts, accountSummaries, categories, contacts, dinnerSplit, linkedSam, paidSamBack, paymentCandidates, peopleSummary, priyaSummary, samPaymentConfirmed, samPaymentSplit, samRecordedPayback } from '../../stories/fixtures'
 
 /**
  * Sharing money you paid out with people, and reimbursements. Money out is
  * split ("Split with people") or pays someone back ("You paid someone
  * back"); money in only ever means someone paying you back ("Someone paid
  * you back"): it's all theirs. Nothing links a payment to an expense; the
- * balance with a person is the sum.
+ * balance with a person is the sum. With someone you're connected with, both
+ * sync; a payment you both recorded is linked so it counts once.
  */
 const meta = {
   title: 'Patterns/Sharing with people',
@@ -31,6 +32,8 @@ const data = withApiData({
   [`/people/${priya.id}/settle-up/candidates`]: paymentCandidates,
   [`/shares/${dinnerId}`]: dinnerSplit,
   [`/shares/${samPaymentSplit.transaction.id}`]: samPaymentSplit,
+  // No one recorded these payments on their side.
+  [`/people/payments/open?transaction=${paymentCandidates[0].id}`]: [],
 })
 
 /** A shared expense opened as a group: the total, who paid (you) and how it's split. */
@@ -39,10 +42,26 @@ export const SharedTransaction: Story = {
   render: () => <SharedModal transactionId={dinnerId} accounts={accounts} onClose={() => {}} />,
 }
 
-/** Someone paying you back, opened as a group: they paid, and it's all theirs. */
+/**
+ * A payback opens the payback view, the same for the payer and the payee:
+ * who paid whom back, the date, and "Recorded by" (your record, and theirs).
+ * Here Sam isn't on Frugal, so only your record counts.
+ */
 export const Payback: Story = {
   decorators: [data],
   render: () => <SharedModal transactionId={samPaymentSplit.transaction.id} accounts={accounts} onClose={() => {}} />,
+}
+
+/** The payee's view of a payback both people recorded and linked: "Confirmed by both", both records shown. */
+export const PaybackConfirmedByBoth: Story = {
+  decorators: [withApiData({ '/accounts': accountSummaries, '/categories': categories, [`/shares/${samPaymentConfirmed.transaction.id}`]: samPaymentConfirmed })],
+  render: () => <SharedModal transactionId={samPaymentConfirmed.transaction.id} accounts={accounts} onClose={() => {}} />,
+}
+
+/** The payer's view, the same layout: you paid Sam back; Sam hasn't recorded it yet ("Only you recorded it"). */
+export const PaybackPayerOnlyYou: Story = {
+  decorators: [withApiData({ '/accounts': accountSummaries, '/categories': categories, [`/shares/${paidSamBack.transaction.id}`]: paidSamBack })],
+  render: () => <SharedModal transactionId={paidSamBack.transaction.id} accounts={accounts} onClose={() => {}} />,
 }
 
 /** "Split with people" on an expense: who's in on it, then how it's split (Equal / Amount / %). Editing opens the same wizard. */
@@ -55,6 +74,26 @@ export const SplitWithPeople: Story = {
 export const SomeonePaidYouBack: Story = {
   decorators: [data],
   render: () => <PayBackWizard transaction={{ id: paymentCandidates[0].id, description: 'E-transfer from Priya Patel', amount: 30, currencyCode: 'USD' }} onClose={() => {}} />,
+}
+
+/**
+ * Someone paid you back, from someone you're connected with who recorded it
+ * already: step 1 lists them as "Recorded this payment"; Continue opens step 2,
+ * Link to their record (confirmed by both, counts once) or Record as a new payment.
+ */
+export const PaidBackAlreadyRecorded: Story = {
+  decorators: [
+    withApiData({
+      '/accounts': accountSummaries,
+      '/categories': categories,
+      '/contacts': [linkedSam, ...contacts.slice(1)],
+      '/people': peopleSummary,
+      [`/people/payments/open?transaction=${paymentCandidates[1].id}`]: [
+        { shareId: samRecordedPayback.shareId, contactId: linkedSam.id, date: '2026-11-28', description: 'E-transfer to Demo', currencyCode: 'USD', transactionAmount: -20, likely: true },
+      ],
+    }),
+  ],
+  render: () => <PayBackWizard transaction={{ id: paymentCandidates[1].id, description: 'Interac e-Transfer from Sam Lee', amount: 20, currencyCode: 'USD' }} currentContactId={linkedSam.id} onClose={() => {}} />,
 }
 
 /** Money out paying someone back: lists the people you owe (Sam is owed $30 here). */

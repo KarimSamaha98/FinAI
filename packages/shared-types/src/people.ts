@@ -46,11 +46,25 @@ export const ContactLinkSchema = z.object({
 });
 export type ContactLink = z.infer<typeof ContactLinkSchema>;
 
+/**
+ * An invite link for a person who isn't on Frugal yet: /invite/<token>.
+ * Whoever opens it sees what the user split with that person, and joining
+ * (or logging in) from it connects the two straight away. Single use;
+ * expires after 30 days (asking again makes a new one). See docs/linked-people.md (Inviting people).
+ */
+export const ContactInviteSchema = z.object({
+  token: z.string(),
+  createdAt: z.string().datetime(),
+});
+export type ContactInvite = z.infer<typeof ContactInviteSchema>;
+
 export const ContactSchema = z.object({
   id: z.string().uuid(),
   displayName: z.string(),
   /** null: just a name. */
   link: ContactLinkSchema.nullable(),
+  /** The open invite link for a person who isn't on Frugal yet (GET /contacts only; null otherwise). */
+  invite: ContactInviteSchema.nullable(),
   createdAt: z.string().datetime(),
 });
 export type Contact = z.infer<typeof ContactSchema>;
@@ -101,6 +115,8 @@ export const InboxItemSchema = z.discriminatedUnion("kind", [
     requestId: z.string().uuid(),
     to: FrugalUserMatchSchema,
     accepted: z.boolean(),
+    /** They joined (or connected) from the user's invite link, rather than answering a request. */
+    viaInvite: z.boolean(),
     answeredAt: z.string().datetime(),
   }),
 ]);
@@ -117,14 +133,69 @@ export const AcceptConnectionInputSchema = z.object({
 });
 export type AcceptConnectionInput = z.infer<typeof AcceptConnectionInputSchema>;
 
+// ── Invites (people who aren't on Frugal yet) ──────────────────────────────
+
+/** open: can be used. used: someone joined from it (or the person got linked another way). revoked: replaced by a new link. expired: older than 30 days. */
+export const InviteStatusSchema = z.enum(["open", "used", "revoked", "expired"]);
+export type InviteStatus = z.infer<typeof InviteStatusSchema>;
+
+/** One cost the inviter split with the invited person, as the public invite page shows it. */
+export const InvitePreviewItemSchema = z.object({
+  date: z.string(),
+  description: z.string(),
+  currencyCode: CurrencyCodeSchema,
+  /** The whole cost (positive). */
+  total: z.number(),
+  /** The invited person's part of it, signed like their debt: + they owe the inviter. */
+  yourPart: z.number(),
+  /** split: a cost they split with you; payment: a reimbursement between you (either way). */
+  kind: z.enum(["split", "payment"]),
+  /** The inviter's category for it (null: uncategorized). */
+  categoryName: z.string().nullable(),
+  categoryIcon: z.string().nullable(),
+});
+export type InvitePreviewItem = z.infer<typeof InvitePreviewItemSchema>;
+
+/**
+ * What the public invite page shows (GET /invites/:token, no sign-in): who
+ * invited them, what the inviter calls them, and (while the link is open) the
+ * costs split with them, newest first, plus their part per currency. Only
+ * splits; never accounts, notes, payments, or anyone else on a cost.
+ */
+export const InvitePreviewSchema = z.object({
+  status: InviteStatusSchema,
+  inviterName: z.string(),
+  inviterUsername: z.string(),
+  /** The name the inviter gave them (to prefill sign-up). */
+  contactName: z.string(),
+  /** Newest first, at most 100. */
+  items: z.array(InvitePreviewItemSchema),
+  /** How many costs are shared in all (more than items.length past 100). */
+  totalCount: z.number().int(),
+  /** Σ yourPart per currency, largest first (empty when nothing is shared or the link isn't open). */
+  yourShare: z.array(z.object({ currencyCode: CurrencyCodeSchema, amount: z.number() })),
+});
+export type InvitePreview = z.infer<typeof InvitePreviewSchema>;
+
+/** Redeem an invite (POST /invites/:token/accept). displayName: what to call the inviter (defaults to their Frugal name). */
+export const AcceptInviteInputSchema = z.object({
+  displayName: z.string().trim().min(1).max(80).optional(),
+});
+export type AcceptInviteInput = z.infer<typeof AcceptInviteInputSchema>;
+
+/** The user's person for the inviter, now connected. */
+export const AcceptInviteResultSchema = z.object({ contactId: z.string().uuid() });
+export type AcceptInviteResult = z.infer<typeof AcceptInviteResultSchema>;
+
 // ── Shares and payments ────────────────────────────────────────────────────
 
 
 /**
- * split: their part of money the user paid out — syncs to a connected user.
+ * split: their part of money the user paid out.
  * payment: a reimbursement — they paid the user back (money in), or the user
- * paid them back (money out, "You paid someone back"); stays in the user's
- * own books.
+ * paid them back (money out, "You paid someone back").
+ * Both sync to a connected user; the same payment recorded by both people is
+ * matched (counterpartShareId) and counts once. See docs/linked-people.md.
  */
 export const ShareKindSchema = z.enum(["split", "payment"]);
 export type ShareKind = z.infer<typeof ShareKindSchema>;
@@ -154,6 +225,17 @@ export const SplitGroupSchema = z.object({
   /** The user's part, signed like the transaction: amount + Σ shares. */
   myShare: z.number(),
   shares: z.array(PersonShareSchema),
+  /**
+   * A payback (one payment share): whether the person is connected, and their
+   * record of the same money when the two are matched (null: not matched, or
+   * not connected). null when this isn't a payback.
+   */
+  payback: z
+    .object({
+      connected: z.boolean(),
+      theirs: z.object({ date: z.string().date(), description: z.string(), transactionAmount: z.number() }).nullable(),
+    })
+    .nullable(),
 });
 export type SplitGroup = z.infer<typeof SplitGroupSchema>;
 
@@ -177,6 +259,12 @@ export const SaveSplitInputSchema = z.object({
    * is a split unless this says otherwise.
    */
   kind: ShareKindSchema.optional(),
+  /**
+   * Only for a payment with a connected person: their reimbursement of the
+   * same money (from GET /people/payments/open) — the two are matched and
+   * count once.
+   */
+  counterpartShareId: z.string().uuid().optional(),
 });
 export type SaveSplitInput = z.input<typeof SaveSplitInputSchema>;
 export type SaveSplitData = z.output<typeof SaveSplitInputSchema>;
@@ -217,6 +305,12 @@ export const PersonShareItemSchema = z.object({
   /** Signed like a balance (+ they owe the user, − they paid the user back). */
   amount: z.number(),
   kind: ShareKindSchema,
+  /**
+   * A payment with a connected person: matched (they recorded it too, and the
+   * two are linked) or recorded (only the user has it; they see it as
+   * "Recorded by …"). null: a split, or not connected.
+   */
+  match: z.enum(["matched", "recorded"]).nullable(),
 });
 export type PersonShareItem = z.infer<typeof PersonShareItemSchema>;
 
@@ -245,12 +339,52 @@ export const LinkedShareItemSchema = z.object({
 });
 export type LinkedShareItem = z.infer<typeof LinkedShareItemSchema>;
 
+/**
+ * A reimbursement a connected person recorded and the user hasn't matched:
+ * their transaction (date, description, currency, amount, category) and the
+ * share signed like the user's balance with them. It already counts in the
+ * balance; matching it with the user's own transaction puts it in their books.
+ */
+export const LinkedPaymentItemSchema = z.object({
+  shareId: z.string().uuid(),
+  date: z.string().date(),
+  description: z.string(),
+  currencyCode: CurrencyCodeSchema,
+  /** Their transaction's amount (− they paid it out, + they received it). */
+  transactionAmount: z.number(),
+  /** Signed like the user's balance: + they paid the user back (the user owes less… or is owed more), − the user paid them. */
+  amount: z.number(),
+  categoryName: z.string().nullable(),
+  categoryIcon: z.string().nullable(),
+});
+export type LinkedPaymentItem = z.infer<typeof LinkedPaymentItemSchema>;
+
+/**
+ * A connected person's unmatched reimbursement that fits one of the user's
+ * transactions (GET /people/payments/open?transaction=): the same money from
+ * their side. likely: dated within a week of it.
+ */
+export const PaymentMatchSchema = z.object({
+  shareId: z.string().uuid(),
+  /** The user's contact for the person who recorded it. */
+  contactId: z.string().uuid(),
+  date: z.string().date(),
+  description: z.string(),
+  currencyCode: CurrencyCodeSchema,
+  /** Their transaction's amount. */
+  transactionAmount: z.number(),
+  likely: z.boolean(),
+});
+export type PaymentMatch = z.infer<typeof PaymentMatchSchema>;
+
 export const PersonDetailSchema = z.object({
   summary: PersonSummarySchema,
   /** Newest first. */
   shares: z.array(PersonShareItemSchema),
   /** A connected person's splits with the user (from their side), newest first; empty unless connected. */
   linkedShares: z.array(LinkedShareItemSchema),
+  /** A connected person's reimbursements the user hasn't matched yet (they count already), newest first. */
+  linkedPayments: z.array(LinkedPaymentItemSchema),
   /**
    * Every transaction with them, in full and newest first: each expense
    * shared with them and each time they paid the user back.

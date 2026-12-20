@@ -21,6 +21,7 @@ import { fileURLToPath } from 'node:url'
 import { createDb } from '../db/client.js'
 import { runInTenantContext } from '../db/tenant-context.js'
 import { accounts, categories, contacts, importProfiles, monthSplits, profiles, transactionGroupMembers, transactionGroups, transactionShares, transactions } from '../db/schema.js'
+import { shareKindFor } from '../modules/people/linked-shares.js'
 import { validateEnv } from '../config/env.js'
 import { ExchangeRatesService } from '../modules/exchange-rates/exchange-rates.service.js'
 import { FrankfurterProvider } from '../modules/exchange-rates/frankfurter.provider.js'
@@ -194,12 +195,16 @@ async function main(): Promise<void> {
         : []
       const contactIdByName = new Map(contactRows.map((c) => [c.displayName, c.id]))
       if (dataset.shares.length > 0) {
+        // Money in shared with someone is always them paying the user back (a payment, never synced);
+        // the API decides this with shareKindFor, so the seed must too (the column defaults to 'split').
+        const amountById = new Map(dataset.transactions.map((t) => [t.id, t.amount]))
         await tx.insert(transactionShares).values(
           dataset.shares.map((share) => ({
             userId,
             transactionId: share.transactionId,
             contactId: contactIdByName.get(share.contactName)!,
             amount: String(share.amount),
+            kind: shareKindFor(amountById.get(share.transactionId) ?? 0),
           })),
         )
       }

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 
-/** The typed value, once typing pauses. */
-export function useDebounced(value: string, delay = 250): string {
+/** The value, once it stops changing for `delay` ms (e.g. what's typed in a search). */
+export function useDebounced<T>(value: T, delay = 250): T {
   const [debounced, setDebounced] = useState(value)
   useEffect(() => {
     const id = window.setTimeout(() => setDebounced(value), delay)

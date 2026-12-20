@@ -6,13 +6,17 @@ import {
   userPart,
   type AcceptConnectionInput,
   type Contact,
+  type ContactInvite,
   type ContactLink,
   type CreateContactInput,
   type FrugalUserMatch,
   type InboxItem,
   type LinkContactInput,
+  type LinkedPaymentItem,
   type LinkedShareItem,
+  type PaymentMatch,
   type PeopleSummary,
+  type PersonShare,
   type PersonDetail,
   type PersonShareItem,
   type PersonSummary,
@@ -36,7 +40,9 @@ import {
   contactLinks,
   contactNames,
   linkedCurrencyCodes,
+  loadIncomingPayments,
   loadIncomingSplits,
+  loadOwnPayments,
   loadPersonEvents,
   loadShares,
   sharedTransactionIds,
@@ -44,7 +50,8 @@ import {
   type PersonEvent,
   type TransactionRow,
 } from './people-store.js'
-import { shareKindFor } from './linked-shares.js'
+import { canMatch, matchedPayments, shareKindFor } from './linked-shares.js'
+import { openInvites, revokeOpenInvite } from './invites.service.js'
 
 type ContactRow = typeof contacts.$inferSelect
 
@@ -61,10 +68,19 @@ function todayISO(): string {
   return format(new Date(), 'yyyy-MM-dd')
 }
 
+/** A reimbursement recorded within this many days of the user's transaction is "likely" the same money. */
+const MATCH_LIKELY_DAYS = 7
+
+/** Whole days between two ISO dates, either way round. */
+function daysBetween(a: string, b: string): number {
+  return Math.abs(Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) / 86_400_000
+}
+
 type Links = Map<string, ContactLink>
 
-function toContact(row: ContactRow, links: Links): Contact {
-  return { id: row.id, displayName: row.displayName, link: links.get(row.id) ?? null, createdAt: row.createdAt.toISOString() }
+function toContact(row: ContactRow, links: Links, invites: Map<string, ContactInvite> = new Map()): Contact {
+  const link = links.get(row.id) ?? null
+  return { id: row.id, displayName: row.displayName, link, invite: link ? null : (invites.get(row.id) ?? null), createdAt: row.createdAt.toISOString() }
 }
 
 /** Plain link info (without the linked user id, which the API never returns). */
@@ -92,8 +108,8 @@ export class PeopleService {
 
   async listContacts(userId: string): Promise<Contact[]> {
     return runInTenantContext(this.db, userId, async (tx) => {
-      const [rows, links] = await Promise.all([tx.select().from(contacts).orderBy(contacts.displayName), contactLinks(tx)])
-      return rows.map((row) => toContact(row, publicLinks(links)))
+      const [rows, links, invites] = await Promise.all([tx.select().from(contacts).orderBy(contacts.displayName), contactLinks(tx), openInvites(tx)])
+      return rows.map((row) => toContact(row, publicLinks(links), invites))
     })
   }
 
@@ -177,6 +193,8 @@ export class PeopleService {
       const other = await this.requireUser(tx, input.username)
       await this.requireNotLinkedYet(tx, other.user_id)
       const [row] = await tx.update(contacts).set({ linkedUserId: other.user_id }).where(eq(contacts.id, contactId)).returning()
+      // They're found on Frugal: the invite link for this person is no longer needed.
+      await revokeOpenInvite(tx, contactId)
       await this.askToConnect(tx, userId, contactId, other.user_id)
       return toContact(row, publicLinks(await contactLinks(tx)))
     })
@@ -216,7 +234,7 @@ export class PeopleService {
       for (const r of answered) {
         const to = await this.profileOf(tx, r.toUserId)
         const answeredAt = (r.respondedAt ?? r.createdAt).toISOString()
-        if (to) items.push({ kind: 'connection_answer', requestId: r.id, to, accepted: r.status === 'accepted', answeredAt, at: answeredAt })
+        if (to) items.push({ kind: 'connection_answer', requestId: r.id, to, accepted: r.status === 'accepted', viaInvite: r.viaInvite, answeredAt, at: answeredAt })
       }
       return items.sort((a, b) => b.at.localeCompare(a.at)).map(({ at: _at, ...item }) => item)
     })
@@ -236,6 +254,7 @@ export class PeopleService {
         const contact = await this.requireContact(tx, input.contactId)
         if (contact.linkedUserId) throw new ConflictException('That person is already linked to a Frugal account')
         ;[row] = await tx.update(contacts).set({ linkedUserId: other }).where(eq(contacts.id, contact.id)).returning()
+        await revokeOpenInvite(tx, contact.id)
       }
       if (!row) {
         const profile = await this.profileOf(tx, other)
@@ -370,21 +389,31 @@ export class PeopleService {
    */
   async person(userId: string, contactId: string): Promise<PersonDetail> {
     const homeCurrencyCode = await this.warm(userId)
-    const { summary, shares, linkedShares } = await runInTenantContext(this.db, userId, async (tx) => {
+    const { summary, shares, linkedShares, linkedPayments } = await runInTenantContext(this.db, userId, async (tx) => {
       const contact = await this.requireContact(tx, contactId)
       const links = publicLinks(await contactLinks(tx))
       const summary = await this.summarize(contact, await loadPersonEvents(tx, contactId), homeCurrencyCode, links)
-      return { summary, ...(await this.personShares(tx, contactId)) }
+      return { summary, ...(await this.personShares(tx, contactId, links.get(contactId)?.status === 'connected')) }
     })
     const transactionIds = [...new Set(shares.map((s) => s.transactionId))]
     const transactions = await this.reporting.listDisplayRows(userId, { transactionIds }, 'nominal')
-    return { summary, shares, linkedShares, transactions }
+    return { summary, shares, linkedShares, linkedPayments, transactions }
   }
 
-  /** The user's shares with this person, and (when connected) their splits with the user, each newest first. */
-  private async personShares(tx: Db, contactId: string): Promise<{ shares: PersonShareItem[]; linkedShares: LinkedShareItem[] }> {
+  /**
+   * The user's shares with this person (each payment's match status when
+   * connected), and (when connected) their splits and unmatched payments with
+   * the user, each newest first.
+   */
+  private async personShares(
+    tx: Db,
+    contactId: string,
+    connected: boolean,
+  ): Promise<{ shares: PersonShareItem[]; linkedShares: LinkedShareItem[]; linkedPayments: LinkedPaymentItem[] }> {
     const names = await contactNames(tx)
     const incoming = (await loadIncomingSplits(tx)).filter((i) => i.myContactId === contactId)
+    const [payments, ownPayments] = await Promise.all([loadIncomingPayments(tx), loadOwnPayments(tx)])
+    const matched = matchedPayments(payments, ownPayments)
     const byNewest = <T extends { date: string; description: string }>(a: T, b: T) => b.date.localeCompare(a.date) || a.description.localeCompare(b.description)
     const shares = (await loadShares(tx, { contactId }))
       .map((loaded) => ({
@@ -394,6 +423,7 @@ export class PeopleService {
         description: untitled(loaded.transaction),
         currencyCode: loaded.transaction.currencyCode,
         kind: loaded.share.kind,
+        match: connected && loaded.share.kind === 'payment' ? (matched.mine.has(loaded.share.id) ? ('matched' as const) : ('recorded' as const)) : null,
       }))
       .map(({ contactId: _c, contactName: _n, ...item }) => item)
       .sort(byNewest)
@@ -411,7 +441,20 @@ export class PeopleService {
         othersPart: Math.abs(Math.round(i.othersPart * 100) / 100),
       }))
       .sort(byNewest)
-    return { shares, linkedShares }
+    const linkedPayments = payments
+      .filter((p) => p.myContactId === contactId && !matched.theirs.has(p.shareId))
+      .map((p) => ({
+        shareId: p.shareId,
+        date: p.date,
+        description: p.description || 'Untitled',
+        currencyCode: p.currencyCode,
+        transactionAmount: p.transactionAmount,
+        amount: -Math.round(p.amount * 100) / 100,
+        categoryName: p.categoryName,
+        categoryIcon: p.categoryIcon,
+      }))
+      .sort(byNewest)
+    return { shares, linkedShares, linkedPayments }
   }
 
   // ── Sharing a transaction ────────────────────────────────────────────────
@@ -434,13 +477,20 @@ export class PeopleService {
   async saveSplit(userId: string, transactionId: string, input: SaveSplitData): Promise<SplitGroup> {
     return runInTenantContext(this.db, userId, async (tx) => {
       const transaction = await this.requireTransaction(tx, transactionId)
-      await this.writeShares(tx, userId, transaction, input.shares, input.kind)
+      await this.writeShares(tx, userId, transaction, input.shares, input.kind, input.counterpartShareId)
       return this.readSplit(tx, transaction)
     })
   }
 
   /** Validates and writes a transaction's shares (amounts are magnitudes), keeping each person's row. */
-  private async writeShares(tx: Db, userId: string, transaction: TransactionRow, input: { contactId: string; amount: number }[], kind?: 'split' | 'payment'): Promise<void> {
+  private async writeShares(
+    tx: Db,
+    userId: string,
+    transaction: TransactionRow,
+    input: { contactId: string; amount: number }[],
+    kind?: 'split' | 'payment',
+    counterpartShareId?: string,
+  ): Promise<void> {
     const amount = Number(transaction.amount)
     const sign = amount < 0 ? 1 : -1
     const shares = input.map((s) => ({ ...s, amount: (sign * cents(s.amount)) / 100 }))
@@ -457,6 +507,7 @@ export class PeopleService {
       throw new BadRequestException('Paying someone back is the whole amount, to one person')
     }
     if (shares.length) await this.requireShareable(tx, transaction)
+    if (counterpartShareId) await this.requireMatchable(tx, transaction, shares, kind, counterpartShareId)
 
     const existing = await tx.select().from(transactionShares).where(eq(transactionShares.transactionId, transaction.id))
     const removed = existing.filter((e) => !contactIds.includes(e.contactId)).map((e) => e.id)
@@ -465,11 +516,17 @@ export class PeopleService {
     // An edited share keeps its kind (a settle-up stays a payment).
     for (const s of shares) {
       const kept = existing.find((e) => e.contactId === s.contactId)
-      if (kept) await tx.update(transactionShares).set({ amount: String(s.amount), ...(kind ? { kind: shareKindFor(amount, kind) } : {}) }).where(eq(transactionShares.id, kept.id))
+      // Matching (counterpartShareId) only ever sets the link; editing a payment keeps its match.
+      const match = counterpartShareId ? { counterpartShareId } : {}
+      if (kept)
+        await tx
+          .update(transactionShares)
+          .set({ amount: String(s.amount), ...(kind ? { kind: shareKindFor(amount, kind) } : {}), ...match })
+          .where(eq(transactionShares.id, kept.id))
       else
         await tx
           .insert(transactionShares)
-          .values({ userId, transactionId: transaction.id, contactId: s.contactId, amount: String(s.amount), kind: shareKindFor(amount, kind) })
+          .values({ userId, transactionId: transaction.id, contactId: s.contactId, amount: String(s.amount), kind: shareKindFor(amount, kind), ...match })
     }
   }
 
@@ -489,6 +546,24 @@ export class PeopleService {
       },
       myShare: userPart(amount, shares),
       shares,
+      payback: await this.paybackSides(tx, shares),
+    }
+  }
+
+  /** For a payback (one payment share): is the person connected, and their matched record of the same money. */
+  private async paybackSides(tx: Db, shares: PersonShare[]): Promise<SplitGroup['payback']> {
+    if (shares.length !== 1 || shares[0].kind !== 'payment') return null
+    const share = shares[0]
+    if ((await contactLinks(tx)).get(share.contactId)?.status !== 'connected') return { connected: false, theirs: null }
+    const [payments, [own]] = await Promise.all([
+      loadIncomingPayments(tx),
+      tx.select({ counterpartShareId: transactionShares.counterpartShareId }).from(transactionShares).where(eq(transactionShares.id, share.shareId)),
+    ])
+    // Matched either way: the user's share points at theirs, or theirs at the user's.
+    const theirs = payments.find((p) => p.myContactId === share.contactId && (p.shareId === own?.counterpartShareId || p.counterpartShareId === share.shareId))
+    return {
+      connected: true,
+      theirs: theirs ? { date: theirs.date, description: theirs.description || 'Untitled', transactionAmount: theirs.transactionAmount } : null,
     }
   }
 
@@ -586,6 +661,119 @@ export class PeopleService {
         accountName,
       }))
     })
+  }
+
+  // ── Matching reimbursements (connected people) ──────────────────────────
+  //
+  // A connected person's reimbursements count in the balance on their own.
+  // When the user records the same money (their side of it), the two are
+  // matched — the user's share points at theirs — and count once.
+
+  /**
+   * Connected people's unmatched reimbursements that are the same money as
+   * this transaction of the user's (same currency and amount, the other side
+   * of it), across everyone, closest in date first; likely when within a
+   * week. The pay-back flow uses it to list who recorded this payment.
+   */
+  async openPayments(userId: string, transactionId: string): Promise<PaymentMatch[]> {
+    return runInTenantContext(this.db, userId, async (tx) => {
+      const transaction = await this.requireTransaction(tx, transactionId)
+      const mine = { amount: -Number(transaction.amount), currencyCode: transaction.currencyCode }
+      const [payments, ownPayments, ownHere] = await Promise.all([
+        loadIncomingPayments(tx),
+        loadOwnPayments(tx),
+        tx.select({ id: transactionShares.id }).from(transactionShares).where(eq(transactionShares.transactionId, transaction.id)),
+      ])
+      // Matches made by this transaction's own share don't count against it (re-opening it lists its match again).
+      const matched = matchedPayments(
+        payments,
+        ownPayments.filter((o) => !ownHere.some((h) => h.id === o.shareId)),
+      )
+      return payments
+        .filter((p) => canMatch(mine, p, matched.theirs.has(p.shareId)))
+        .map((p) => ({ payment: p, days: daysBetween(p.date, transaction.date) }))
+        .sort((a, b) => a.days - b.days)
+        .map(({ payment: p, days }) => ({
+          shareId: p.shareId,
+          contactId: p.myContactId,
+          date: p.date,
+          description: p.description || 'Untitled',
+          currencyCode: p.currencyCode,
+          transactionAmount: p.transactionAmount,
+          likely: days <= MATCH_LIKELY_DAYS,
+        }))
+    })
+  }
+
+  /**
+   * The user's transactions that could be their side of this reimbursement of
+   * the person's: same currency and amount, the other direction (their money
+   * out is the user's money in), on an account, not shared, linked or split.
+   * Closest in date first.
+   */
+  async paymentCandidates(userId: string, contactId: string, shareId: string): Promise<SettleUpCandidate[]> {
+    return runInTenantContext(this.db, userId, async (tx) => {
+      await this.requireContact(tx, contactId)
+      const payment = (await loadIncomingPayments(tx)).find((p) => p.shareId === shareId && p.myContactId === contactId)
+      if (!payment) throw new NotFoundException('That payment isn’t there anymore')
+      const excluded = await this.unavailableTransactionIds(tx)
+      const rows = await tx
+        .select({ transaction: transactions, accountName: accounts.name })
+        .from(transactions)
+        .innerJoin(accounts, eq(transactions.accountId, accounts.id))
+        .where(
+          and(
+            // Their share is signed like their balance; the user's side of the same money is a transaction of that amount.
+            eq(transactions.amount, String(Math.round(payment.amount * 100) / 100)),
+            eq(transactions.currencyCode, payment.currencyCode),
+            excluded.length ? notInArray(transactions.id, excluded) : undefined,
+          ),
+        )
+        .limit(100)
+      return rows
+        .sort((a, b) => daysBetween(a.transaction.date, payment.date) - daysBetween(b.transaction.date, payment.date))
+        .map(({ transaction, accountName }) => ({
+          id: transaction.id,
+          date: transaction.date,
+          description: transaction.description,
+          amount: Number(transaction.amount),
+          currencyCode: transaction.currencyCode,
+          accountId: transaction.accountId,
+          accountName,
+        }))
+    })
+  }
+
+  /** Matching a new payment share with theirs: one connected person, the same money from both sides, not matched yet. */
+  private async requireMatchable(tx: Db, transaction: TransactionRow, shares: { contactId: string; amount: number }[], kind: 'split' | 'payment' | undefined, counterpartShareId: string): Promise<void> {
+    if (shares.length !== 1 || shareKindFor(Number(transaction.amount), kind) !== 'payment') {
+      throw new BadRequestException('Only a payment to or from one person can be matched with theirs')
+    }
+    const link = (await contactLinks(tx)).get(shares[0].contactId)
+    if (link?.status !== 'connected') throw new BadRequestException('You can only match payments with someone you’re connected with')
+    const [payments, ownPayments] = await Promise.all([loadIncomingPayments(tx), loadOwnPayments(tx)])
+    const theirs = payments.find((p) => p.shareId === counterpartShareId && p.myContactId === shares[0].contactId)
+    if (!theirs) throw new NotFoundException('That payment isn’t there anymore')
+    // Already matched with one of the user's other shares (re-saving this one keeps its own match).
+    const ownHere = await tx.select({ id: transactionShares.id }).from(transactionShares).where(eq(transactionShares.transactionId, transaction.id))
+    const matched = matchedPayments(
+      payments,
+      ownPayments.filter((o) => !ownHere.some((h) => h.id === o.shareId)),
+    )
+    if (!canMatch({ amount: shares[0].amount, currencyCode: transaction.currencyCode }, theirs, matched.theirs.has(theirs.shareId))) {
+      throw new ConflictException('That payment doesn’t match this transaction, or it’s matched already')
+    }
+  }
+
+  /** Transactions that can't take a new share: split across months, linked or in a transfer, already shared, off-account or in the future. */
+  private async unavailableTransactionIds(tx: Db): Promise<string[]> {
+    const [splits, grouped, shared, future] = await Promise.all([
+      tx.select({ id: monthSplits.transactionId }).from(monthSplits),
+      tx.select({ id: transactionGroupMembers.transactionId }).from(transactionGroupMembers),
+      sharedTransactionIds(tx),
+      tx.select({ id: transactions.id }).from(transactions).where(gt(transactions.date, todayISO())),
+    ])
+    return [...splits.map((r) => r.id), ...grouped.map((r) => r.id), ...shared, ...future.map((r) => r.id)]
   }
 
   // ── Helpers ──────────────────────────────────────────────────────────────

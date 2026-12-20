@@ -10,6 +10,8 @@ import { formatDate } from '../../lib/formatDate'
 import { peopleApi, useSplitGroup } from '../../hooks/usePeople'
 import { SplitWizard } from './SplitWizard'
 import { PayBackWizard } from './PayBackWizard'
+import { PaybackSheet } from '../people/PaybackSheet'
+import { missingThem } from '../people/peopleText'
 
 interface SharedModalProps {
   transactionId: string
@@ -25,7 +27,8 @@ function names(people: string[]): string {
 /**
  * A transaction shared with people: who paid it (the total), and how it's
  * split, nothing more. Money out: you paid, split between you and them.
- * Money in from someone paying you back: they paid, and it's all theirs.
+ * A payback (either way) opens the payback view instead (PaybackSheet), the
+ * same one the other person sees from their side.
  * Whether anyone still owes you is the People page's job (the balance is the
  * sum of everything with them). Edit opens the wizard that made it.
  */
@@ -79,13 +82,70 @@ export function SharedModal({ transactionId, accounts, onClose }: SharedModalPro
     </div>
   )
 
+  const stopDialog = (
+    <ConfirmDialog
+      open={stopping}
+      onClose={() => setStopping(false)}
+      title={payback ? 'Not a payback?' : 'Stop sharing?'}
+      confirmLabel={payback ? 'Remove payback' : 'Stop sharing'}
+      onConfirm={async () => {
+        await peopleApi.saveSplit(transaction.id, { shares: [] })
+        onClose()
+      }}
+    >
+      <p>
+        {payback
+          ? incoming
+            ? `“${description}” stops counting as ${from?.contactName ?? 'them'} paying you back, so it no longer comes off what they owe. It stays in your transactions as your money.`
+            : `“${description}” stops counting as you paying ${from?.contactName ?? 'them'} back, so it no longer comes off what you owe. It stays in your transactions as your spending.`
+          : `The people come off “${description}”, so the full amount counts as yours and comes off what they owe you.`}
+      </p>
+    </ConfirmDialog>
+  )
+
+  // A payback: the same view the other person sees, from their side (PaybackSheet).
+  if (payback && from) {
+    const connected = split.payback?.connected ?? false
+    const theirs = split.payback?.theirs ?? null
+    return (
+      <>
+        <PaybackSheet
+          open={!stopping}
+          onClose={onClose}
+          theyPaid={incoming}
+          name={from.contactName}
+          date={transaction.date}
+          currencyCode={currency}
+          connected={connected}
+          you={{ who: 'You', meta: [description, accountName].filter(Boolean).join(' · '), amount: Math.abs(transaction.amount) }}
+          them={{
+            who: from.contactName,
+            onOpenPerson: () => openPerson(from.contactId),
+            ...(theirs ? { meta: [theirs.description, formatDate(theirs.date)].join(' · '), amount: Math.abs(theirs.transactionAmount) } : missingThem(connected)),
+          }}
+          actions={
+            <>
+              <Button variant="danger" onClick={() => setStopping(true)}>
+                Not a payback
+              </Button>
+              <Button variant="primary" onClick={() => setEditing(true)}>
+                {incoming ? 'Change who paid' : 'Change who you paid'}
+              </Button>
+            </>
+          }
+        />
+        {stopDialog}
+      </>
+    )
+  }
+
   return (
     <>
       <Modal
         open={!stopping}
         onClose={onClose}
         title={description}
-        description={[formatDate(transaction.date), accountName, payback ? `${incoming ? 'From' : 'To'} ${names(split.shares.map((s) => s.contactName))}` : `Shared with ${names(split.shares.map((s) => s.contactName))}`]
+        description={[formatDate(transaction.date), accountName, `Shared with ${names(split.shares.map((s) => s.contactName))}`]
           .filter(Boolean)
           .join(' · ')}
       >
@@ -94,11 +154,7 @@ export function SharedModal({ transactionId, accounts, onClose }: SharedModalPro
             Who paid
           </h3>
           <div className="select-table">
-            {payback && incoming && from
-              ? personRow('paid', from.contactName, 'Paid you back', Math.abs(transaction.amount), from.contactId)
-              : payback && from
-                ? personRow('paid', 'You', `Paid ${from.contactName} back`, Math.abs(transaction.amount))
-                : personRow('paid', 'You', accountName ?? 'You paid it all', Math.abs(transaction.amount))}
+            {personRow('paid', 'You', accountName ?? 'You paid it all', Math.abs(transaction.amount))}
           </div>
         </section>
 
@@ -107,45 +163,21 @@ export function SharedModal({ transactionId, accounts, onClose }: SharedModalPro
             How it’s split
           </h3>
           <div className="select-table">
-            {payback && !incoming && from ? (
-              // Paying someone back is all the user's own spending: it settles what they owed.
-              personRow('me', 'You', `Your spending: it settles what you owe ${from.contactName}`, Math.abs(split.myShare))
-            ) : (
-              <>
-                {personRow('me', 'You', payback ? 'None of it is yours' : 'Your part', Math.abs(split.myShare))}
-                {split.shares.map((share) => personRow(share.shareId, share.contactName, payback ? 'All of it is theirs' : 'Their part', Math.abs(share.amount), share.contactId))}
-              </>
-            )}
+            {personRow('me', 'You', 'Your part', Math.abs(split.myShare))}
+            {split.shares.map((share) => personRow(share.shareId, share.contactName, 'Their part', Math.abs(share.amount), share.contactId))}
           </div>
         </section>
 
         <div className="sheet-actions sheet-actions--split">
           <Button variant="danger" onClick={() => setStopping(true)}>
-            {payback ? 'Not a payback' : 'Stop sharing'}
+            Stop sharing
           </Button>
           <Button variant="primary" onClick={() => setEditing(true)}>
-            {payback ? (incoming ? 'Change who paid' : 'Change who you paid') : 'Edit split'}
+            Edit split
           </Button>
         </div>
       </Modal>
-      <ConfirmDialog
-        open={stopping}
-        onClose={() => setStopping(false)}
-        title={payback ? 'Not a payback?' : 'Stop sharing?'}
-        confirmLabel={payback ? 'Remove payback' : 'Stop sharing'}
-        onConfirm={async () => {
-          await peopleApi.saveSplit(transaction.id, { shares: [] })
-          onClose()
-        }}
-      >
-        <p>
-          {payback
-            ? incoming
-              ? `“${description}” stops counting as ${from?.contactName ?? 'them'} paying you back, so it no longer comes off what they owe. It stays in your transactions as your money.`
-              : `“${description}” stops counting as you paying ${from?.contactName ?? 'them'} back, so it no longer comes off what you owe. It stays in your transactions as your spending.`
-            : `The people come off “${description}”, so the full amount counts as yours and comes off what they owe you.`}
-        </p>
-      </ConfirmDialog>
+      {stopDialog}
     </>
   )
 }

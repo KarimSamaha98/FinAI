@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { useState } from 'react'
 import type { FrugalUserMatch, PersonDetail as PersonDetailData } from 'shared-types'
 import { PersonDetail } from './PersonDetail'
+import { LinkPaymentModal } from './LinkedPaymentRow'
 import { PeoplePage } from './PeoplePage'
 import { PeopleCard } from './PeopleCard'
 import { PersonInitials } from './PersonInitials'
@@ -9,7 +10,7 @@ import { AcceptRequestSheet, AddPersonSheet, LinkPersonSheet } from './AddPerson
 import { FrugalUserSearch } from './FrugalUserSearch'
 import { InboxPage } from '../inbox/InboxPage'
 import { withApiData } from '../../stories/apiData'
-import { accountSummaries, categories, contacts, inboxItems, linkedSam, linkedSamDetail, peopleSummary, pendingSam, pendingSamDetail, samDetail, samSummary } from '../../stories/fixtures'
+import { accountSummaries, categories, contacts, inboxItems, linkedSam, linkedSamDetail, paymentCandidates, samRecordedPayback, peopleSummary, pendingSam, pendingSamDetail, samDetail, samSummary } from '../../stories/fixtures'
 
 /**
  * People: the People page, a person's page, and Home's People card.
@@ -63,7 +64,7 @@ export const SettledUp: Story = {
 
 /** Someone added but nothing shared with them yet. */
 export const NothingYet: Story = {
-  decorators: [withApiData({ ...base, [`/people/${sam.id}`]: { summary: { ...samSummary, net: 0, balances: [] }, shares: [], linkedShares: [], transactions: [] } })],
+  decorators: [withApiData({ ...base, [`/people/${sam.id}`]: { summary: { ...samSummary, net: 0, balances: [] }, shares: [], linkedShares: [], linkedPayments: [], transactions: [] } })],
   render: () => (
     <div style={{ maxWidth: 720 }}>
       <PersonDetail contactId={sam.id} onBack={() => {}} />
@@ -73,10 +74,12 @@ export const NothingYet: Story = {
 
 /**
  * Sam is a connected Frugal user: "Connected" badge and @username, and one
- * list like Transactions. The user's splits with Sam and the cab Sam split
- * with the user (Sam's transaction, with Sam's initials) say "In sync"; the
- * e-transfer from Sam is a reimbursement, in the user's own books only, so
- * it has no label.
+ * list like Transactions. Everything syncs, so only paybacks carry a note:
+ * the e-transfer from Sam is "Confirmed by both" (each has a transaction for
+ * it; it counts once), and a $2 payback only Sam recorded says "Only Sam
+ * recorded it" until the user links their own transaction (it counts already).
+ * The header's actions: Settle up when there's a balance, Invite for someone
+ * not on Frugal, and ⋯ for Rename / Unlink / Delete.
  */
 export const ConnectedPerson: Story = {
   decorators: [withApiData({ ...base, '/contacts': [linkedSam, ...contacts.slice(1)], [`/people/${sam.id}`]: linkedSamDetail })],
@@ -85,6 +88,17 @@ export const ConnectedPerson: Story = {
       <PersonDetail contactId={sam.id} onBack={() => {}} />
     </div>
   ),
+}
+
+/** A payback only Sam recorded: the same payback view, your row "Not in your accounts yet", and Link your transaction (closest date first). */
+export const LinkSamsPayback: Story = {
+  decorators: [
+    withApiData({
+      ...base,
+      [`/people/${sam.id}/payments/${samRecordedPayback.shareId}/candidates`]: [{ ...paymentCandidates[1], description: 'Interac e-Transfer from Sam Lee', amount: 2, date: '2026-11-28' }],
+    }),
+  ],
+  render: () => <LinkPaymentModal item={samRecordedPayback} contactId={sam.id} name="Sam" onClose={() => {}} />,
 }
 
 /** The user asked Sam to connect and Sam hasn't answered: usable, but nothing is in sync. */
@@ -97,7 +111,7 @@ export const RequestPending: Story = {
   ),
 }
 
-/** Add a person: someone on Frugal (search by email or username, pick from the list, send a request) or just a name. */
+/** Add a person: search Frugal by email or username, pick from the list, send a request. Not on Frugal yet is the search's last option (see Patterns/Inviting people). */
 export const AddPerson: Story = {
   decorators: [withApiData({ ...base, '/connections/search?q=sam': matches })],
   render: () => <AddPersonSheet onClose={() => {}} />,
@@ -128,7 +142,7 @@ export const AcceptRequest: Story = {
   render: () => <AcceptRequestSheet requestId={inboxItems[0].requestId} from={{ username: 'morgan', displayName: 'Morgan Lee' }} onClose={() => {}} />,
 }
 
-/** The Inbox: a request to answer, and an answer to one of yours. */
+/** The Inbox: a request to answer, an answer to one of yours, and someone who joined from your invite. */
 export const Inbox: Story = {
   decorators: [withApiData({ ...base, '/inbox': inboxItems })],
   render: () => <InboxPage />,

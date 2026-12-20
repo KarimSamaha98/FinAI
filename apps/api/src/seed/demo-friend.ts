@@ -60,12 +60,13 @@ export async function seedConnectedFriend({ db, demoUserId, demoName, demoAccoun
   const sent = { id: randomUUID(), date: dayInMonth(reference, 1, 19), amount: -60, description: 'E-transfer to Riley' }
 
   // The demo user asked Riley to connect; Riley accepted.
-  await runInTenantContext(db, demoUserId, async (tx) => {
+  const demoPaymentShareId = await runInTenantContext(db, demoUserId, async (tx) => {
     await tx.insert(connectionRequests).values({ fromUserId: demoUserId, toUserId: friendUserId, createdAt: new Date(`${dayInMonth(reference, 1, 1)}T12:00:00Z`) })
     await tx.insert(transactions).values({ ...sent, userId: demoUserId, amount: sent.amount.toFixed(2), currencyCode: 'USD', accountId: demoAccountId, sourceType: 'manual' })
     const [riley] = await tx.insert(contacts).values({ userId: demoUserId, displayName: 'Riley', linkedUserId: friendUserId }).returning()
-    // Paying Riley back: a payment, in the demo user's books only.
-    await tx.insert(transactionShares).values({ userId: demoUserId, transactionId: sent.id, contactId: riley.id, amount: '60', kind: 'payment' })
+    // Paying Riley back: a payment. It syncs to Riley, who recorded the same money too (below).
+    const [share] = await tx.insert(transactionShares).values({ userId: demoUserId, transactionId: sent.id, contactId: riley.id, amount: '60', kind: 'payment' }).returning({ id: transactionShares.id })
+    return share.id
   })
 
   await runInTenantContext(db, friendUserId, async (tx) => {
@@ -82,7 +83,8 @@ export async function seedConnectedFriend({ db, demoUserId, demoName, demoAccoun
     await tx.insert(transactionShares).values([
       { userId: friendUserId, transactionId: groceries.id, contactId: demoContact.id, amount: '60', kind: 'split' },
       { userId: friendUserId, transactionId: tickets.id, contactId: demoContact.id, amount: '45', kind: 'split' },
-      { userId: friendUserId, transactionId: received.id, contactId: demoContact.id, amount: '-60', kind: 'payment' },
+      // The same $60 from Riley's side, linked to the demo user's record: confirmed by both, counted once.
+      { userId: friendUserId, transactionId: received.id, contactId: demoContact.id, amount: '-60', kind: 'payment', counterpartShareId: demoPaymentShareId },
     ])
   })
 }

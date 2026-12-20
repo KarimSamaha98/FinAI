@@ -1,6 +1,7 @@
 import { Fragment, useState } from 'react'
-import type { LinkedShareItem } from 'shared-types'
-import { ChevronLeftIcon, InfoIcon, LinkIcon, PencilIcon, PeopleIcon, TrashIcon } from '../../components/icons'
+import type { LinkedPaymentItem, LinkedShareItem } from 'shared-types'
+import { ChevronLeftIcon, InfoIcon, InviteIcon, LinkIcon, MoreIcon, PencilIcon, PeopleIcon, TrashIcon } from '../../components/icons'
+import { IconButton } from '../../components/IconButton'
 import { Badge } from '../../components/Badge'
 import { Card } from '../../components/Card'
 import { Alert } from '../../components/Alert'
@@ -22,6 +23,8 @@ import { SettleUpWizard } from './SettleUpWizard'
 import { RenameSheet } from './RenameSheet'
 import { LinkPersonSheet } from './AddPersonSheet'
 import { LinkedShareModal, LinkedShareRow } from './LinkedShareRow'
+import { LinkedPaymentRow, LinkPaymentModal } from './LinkedPaymentRow'
+import { InviteDialog } from '../invite/InviteDialog'
 import { balancesDetail, linkStatusText, personStatus } from './peopleText'
 
 interface PersonDetailProps {
@@ -48,27 +51,37 @@ export function PersonDetail({ contactId, onBack }: PersonDetailProps) {
   const [viewingShared, setViewingShared] = useState<string | null>(null)
   // A cost they split with you, open read-only (who paid, how it's split).
   const [viewingTheirs, setViewingTheirs] = useState<LinkedShareItem | null>(null)
+  // A reimbursement they recorded: link it to the user's own transaction.
+  const [linkingPayment, setLinkingPayment] = useState<LinkedPaymentItem | null>(null)
   const [editMenu, setEditMenu] = useState<HTMLElement | null>(null)
   const [renaming, setRenaming] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [linking, setLinking] = useState(false)
   const [unlinking, setUnlinking] = useState(false)
+  // Someone not on Frugal: the invite dialog.
+  const [inviting, setInviting] = useState(false)
 
   const summary = person?.summary
   const name = summary?.contact.displayName ?? ''
   const rows = person?.transactions ?? []
   const link = summary?.contact.link ?? null
   const linkedShares = person?.linkedShares ?? []
+  const linkedPayments = person?.linkedPayments ?? []
   const linkText = link ? linkStatusText(link, name) : null
-  // Which of the user's own transactions with them sync (splits, once connected).
-  const kindByTransaction = new Map((person?.shares ?? []).map((s) => [s.transactionId, s.kind]))
-  // Only splits sync, and only while connected; a reimbursement is in your own books.
-  const inSync = (transactionId: string) => link?.status === 'connected' && kindByTransaction.get(transactionId) === 'split'
+  // Once connected everything syncs, so only paybacks get a note: whether both of you have a
+  // transaction for it (confirmed) or only you do. (Theirs that only they recorded are their own cards.)
+  const shareByTransaction = new Map((person?.shares ?? []).map((s) => [s.transactionId, s]))
+  const noteFor = (transactionId: string): { label: string; tone: 'sync' | 'local' } | undefined => {
+    const share = shareByTransaction.get(transactionId)
+    if (link?.status !== 'connected' || share?.kind !== 'payment') return undefined
+    return share.match === 'matched' ? { label: 'Confirmed by both', tone: 'sync' } : { label: 'Only you recorded it', tone: 'local' }
+  }
   // One list, newest first, under day headers: your transactions with them and (connected) the costs they split with you.
-  type Entry = { date: string; key: string } & ({ own: (typeof rows)[number] } | { theirs: (typeof linkedShares)[number] })
+  type Entry = { date: string; key: string } & ({ own: (typeof rows)[number] } | { theirs: LinkedShareItem } | { theirPayment: LinkedPaymentItem })
   const entries: Entry[] = [
     ...rows.map((row) => ({ date: row.date, key: row.sourceTransactionIds[0], own: row })),
     ...linkedShares.map((item) => ({ date: item.date, key: `theirs-${item.shareId}`, theirs: item })),
+    ...linkedPayments.map((item) => ({ date: item.date, key: `paid-${item.shareId}`, theirPayment: item })),
   ].sort((a, b) => b.date.localeCompare(a.date))
 
   const back = (
@@ -119,10 +132,20 @@ export function PersonDetail({ contactId, onBack }: PersonDetailProps) {
               {summary.net !== 0 && <PrivateAmount className="mono person-hero-amount" amount={Math.abs(summary.net)} currencyCode={summary.homeCurrencyCode} />}
               {detail && <span className="person-hero-detail">{detail}</span>}
             </div>
+            <IconButton
+              className="person-hero-more"
+              variant="plain"
+              label={`More actions for ${name}`}
+              icon={<MoreIcon />}
+              aria-haspopup="menu"
+              onClick={(e) => setEditMenu(e.currentTarget)}
+            />
             <div className="person-hero-actions">
-              <Button variant="secondary" aria-haspopup="menu" onClick={(e) => setEditMenu(e.currentTarget)}>
-                Edit
-              </Button>
+              {!link && (
+                <Button variant="secondary" onClick={() => setInviting(true)}>
+                  <InviteIcon /> Invite
+                </Button>
+              )}
               {summary.balances.length > 0 && (
                 <Button variant="primary" onClick={() => setSettling(true)}>
                   Settle up
@@ -157,13 +180,15 @@ export function PersonDetail({ contactId, onBack }: PersonDetailProps) {
                       accounts={accounts}
                       showAccount={false}
                       showDate={false}
-                      note={inSync(entry.key) ? { label: 'In sync', tone: 'sync' } : undefined}
+                      note={noteFor(entry.key)}
                       hideKind
                       neutralAmount
                       onClick={() => setViewingShared(entry.key)}
                     />
-                  ) : (
+                  ) : 'theirs' in entry ? (
                     <LinkedShareRow item={entry.theirs} name={name} categories={categories} onClick={() => setViewingTheirs(entry.theirs)} />
+                  ) : (
+                    <LinkedPaymentRow item={entry.theirPayment} name={name} categories={categories} onClick={() => setLinkingPayment(entry.theirPayment)} />
                   )}
                 </Fragment>
               ))}
@@ -176,12 +201,11 @@ export function PersonDetail({ contactId, onBack }: PersonDetailProps) {
         open={!!editMenu}
         anchor={editMenu}
         onClose={() => setEditMenu(null)}
-        aria-label={`Edit ${name}`}
+        aria-label={`More actions for ${name}`}
         items={[
           { label: 'Rename', icon: <PencilIcon />, onSelect: () => setRenaming(true) },
-          link
-            ? { label: link.status === 'pending' ? 'Cancel request' : 'Unlink from Frugal', icon: <LinkIcon />, onSelect: () => setUnlinking(true) }
-            : { label: 'Connect on Frugal', icon: <LinkIcon />, onSelect: () => setLinking(true) },
+          // Connecting an existing Frugal account lives in the Invite dialog ("Already on Frugal?").
+          ...(link ? [{ label: link.status === 'pending' ? 'Cancel request' : 'Unlink from Frugal', icon: <LinkIcon />, onSelect: () => setUnlinking(true) }] : []),
           { label: 'Delete', icon: <TrashIcon />, danger: true, onSelect: () => setDeleting(true) },
         ]}
       />
@@ -214,9 +238,22 @@ export function PersonDetail({ contactId, onBack }: PersonDetailProps) {
           {name} stays in your People as a plain name, with everything you recorded. You’ll stop seeing the costs they split with you, and they’ll stop seeing yours.
         </p>
       </ConfirmDialog>
+      {inviting && summary && (
+        <InviteDialog
+          contactId={contactId}
+          name={name}
+          balance={{ amount: summary.net, currencyCode: summary.homeCurrencyCode }}
+          onClose={() => setInviting(false)}
+          onConnectExisting={() => {
+            setInviting(false)
+            setLinking(true)
+          }}
+        />
+      )}
       {linking && <LinkPersonSheet contactId={contactId} name={name} onClose={() => setLinking(false)} />}
       {renaming && <RenameSheet contactId={contactId} name={name} onClose={() => setRenaming(false)} />}
       {settling && summary && <SettleUpWizard summary={summary} onClose={() => setSettling(false)} />}
+      {linkingPayment && <LinkPaymentModal item={linkingPayment} contactId={contactId} name={name} onClose={() => setLinkingPayment(null)} />}
       {viewingTheirs && <LinkedShareModal item={viewingTheirs} name={name} onClose={() => setViewingTheirs(null)} />}
       {viewingShared && (
         <SharedModal transactionId={viewingShared} accounts={accounts} onClose={() => setViewingShared(null)} />

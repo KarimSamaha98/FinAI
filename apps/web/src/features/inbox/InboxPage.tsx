@@ -26,7 +26,7 @@ export function InboxPage() {
 
   return (
     <Page width="narrow">
-      <PageHeader title="Inbox" description="Requests from people on Frugal, and answers to yours." />
+      <PageHeader title="Inbox" description="Requests from people on Frugal, answers to yours, and people who joined from your invites." />
       {error && <Alert variant="error">{error}</Alert>}
       {loading ? (
         <Card>
@@ -81,10 +81,16 @@ function InboxRow({ item, onAccept }: { item: InboxItem; onAccept: (from: Frugal
         ) : (
           <>
             <span className="inbox-item-title">
-              <strong>{who.displayName}</strong> <span className="inbox-item-handle">@{who.username}</span> {item.accepted ? 'accepted your request' : 'declined your request'}
+              <strong>{who.displayName}</strong> <span className="inbox-item-handle">@{who.username}</span>{' '}
+              {item.viaInvite ? 'joined Frugal from your invite' : item.accepted ? 'accepted your request' : 'declined your request'}
             </span>
             <span className="inbox-item-meta">
-              {item.accepted ? 'The costs you split with each other are in sync now.' : 'Nothing is in sync with them.'} {formatDate(item.answeredAt.slice(0, 10))}
+              {item.viaInvite
+                ? 'You’re connected: the costs you split with each other are in sync now.'
+                : item.accepted
+                  ? 'The costs you split with each other are in sync now.'
+                  : 'Nothing is in sync with them.'}{' '}
+              {formatDate(item.answeredAt.slice(0, 10))}
             </span>
           </>
         )}

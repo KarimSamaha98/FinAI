@@ -2,15 +2,25 @@
 
 A person in your People list can be **another Frugal user**, not just a name.
 You find them by **email or username** and send a **connection request**.
-Once they accept, the **costs either of you split with the other are in
-sync**: they appear on the other person's People page as soon as they're
-saved, with no messages involved. **Payments** (settling up, "paid you back")
-stay in **each person's own books**.
+Once they accept, **the costs either of you split with the other, and the
+paybacks between you, are in sync**: they appear on the other person's People
+page as soon as they're saved, with no messages involved, so your balances
+always agree. A payback you both recorded is **matched** and counts once
+(§11).
 
 This builds on the People feature (contacts, shares, settle up; #49). A share is still
 one person's part of one transaction, signed like a balance, and a balance is
 still the sum of shares.
 
+> **Revision, 2026-12-13 (owner decision): paybacks sync too.** Splits-only
+> sync let two people's balances drift until both recorded every payment,
+> which breaks long-running tabs and invite previews. Now reimbursements sync
+> like splits. The same payment recorded by both people is matched, with
+> one side's `counterpart_share_id` pointing at the other's, and counts once.
+> Matching is always a user's choice, never automatic, apart from a one-off
+> pairing of existing duplicates in the migration. See §11. Where this
+> document still says "payments stay in each person's own books", §11 wins.
+>
 > **Revision, 2026-12-02 (owner feedback).** The first version auto-added the
 > other user, synced payments too, and matched payments recorded on both
 > sides. It now:
@@ -36,7 +46,7 @@ still the sum of shares.
 | --- | --- |
 | **Settings → Profile** | **Username** (`@…`): 3–20 lowercase letters, numbers, `_` or `.`, unique. Every account has one; existing accounts got one generated from their email. |
 | **People → Add person** | **On Frugal**: type an email or username. Matches drop down as you type, showing name and `@username` (never an email). You must pick one before **Send request** is enabled. **Just a name** works as before. |
-| **Person page** | A connection badge: **Connected**, **Request sent**, **Declined** or **Not connected**, plus `@username` and a one-line explanation. **Edit** gets **Connect on Frugal**, or **Unlink** / **Cancel request**. Below that is **one list, like Transactions** (day headers), mixing two kinds of row with the same card layout: category tile, description, category, the In sync label where it applies, and the amount. No account and no "who paid" on the card. Your own transactions with them open the shared view, where you can edit. Every card shows the transaction's **full amount**, whoever paid it, **without a sign and in the neutral colour**. Since only splits sync, the list doesn't add up to the balance; it reads as a history, and which way the money went (and your part) is in the view a card opens. Clicking a cost they paid and split with you opens *Who paid* / *How it's split* read-only, since only they can change it. Rows that sync are labeled **In sync**: your splits while connected, and all of theirs. Reimbursements are each person's own and carry no label. |
+| **Person page** | A connection badge: **Connected**, **Request sent**, **Declined** or **Not connected**, plus `@username` and a one-line explanation. A **⋯ More actions** menu has **Unlink** / **Cancel request** (connecting a plain-name person is in the **Invite** dialog, §10). Below that is **one list, like Transactions** (day headers), mixing two kinds of row with the same card layout: category tile, description, category, a payback's note where it applies (§11), and the amount. No account and no "who paid" on the card. Your own transactions with them open the shared view, where you can edit. Every card shows the transaction's **full amount**, whoever paid it, **without a sign and in the neutral colour**. The list reads as a history; which way the money went (and your part) is in the view a card opens. Clicking a cost they paid and split with you opens *Who paid* / *How it's split* read-only, since only they can change it. Since 2026-12-13 everything syncs, so only paybacks carry a note (§11). |
 | **Transactions → an expense** | **Split with people**, and now **You paid someone back**: the whole expense was you paying a person back. It comes off what you owe them, and like "Someone paid you back" on money in, it stays in your own books. |
 | **Inbox** (sidebar, with a count) | Requests to answer: **Accept** (as a new person, or as someone already in your People) or **Decline**. Answers to your requests: **Acknowledge**. The People page also shows a banner when requests are waiting. |
 | **Balances** | The balance with a connected person (People page, Home card, settle up, net worth now and over time) includes the costs they split with you. |
@@ -49,14 +59,16 @@ still the sum of shares.
    the dinner isn't in sync yet, so it has no label.
 3. Bob opens his Inbox and accepts. He chooses "Already in my People →
    Alice", attaching the request to the plain "Alice" he already had. They're
-   **Connected**, and the dinner is now **In sync**: Bob sees "You owe
+   **Connected**, and the dinner now shows for Bob too: Bob sees "You owe
    Alice $25", with Alice's dinner in his list (Alice paid $100, his part
    $25). Clicking it shows who paid and how it's split.
 4. Bob e-transfers $25 and marks it **You paid someone back → Alice** (or
-   uses **Settle up**). That's a payment, in Bob's books only, so Bob sees
-   "Settled up" while Alice still sees "Bob owes you $25".
-5. Alice marks the incoming $25 as paid back by Bob, in her books. Now both
-   see "Settled up".
+   uses **Settle up**). It syncs: both see "Settled up". Alice's page shows
+   Bob's payback as **Only Bob recorded it**.
+5. When the $25 shows up in Alice's bank, she marks it **Someone paid you
+   back → Bob** and, as a second step, is offered **Link to Bob's record**.
+   Linked, it's in her books too and still counts once: both cards say
+   **Confirmed by both** (§11).
 
 ## 2. Data model
 
@@ -67,7 +79,8 @@ mirror is in `apps/api/src/db/schema.ts`.
 | --- | --- |
 | `profiles.username` | Not null and unique; `^[a-z0-9_.]{3,20}$`. Existing users are backfilled from their email's local part (`free_username` adds `2`, `3`… on a clash). New users get one from the `profiles_assign_username` before-insert trigger, which leaves `handle_new_user` untouched. Editable via `PATCH /users/me`; a taken name returns 409. |
 | `contacts.linked_user_id` | The Frugal user this person is. `null` means just a name. Unique per owner, and can't be yourself. **Connected** = both users' contacts link each other. |
-| `transaction_shares.kind` | `split` (their part of money you paid out; syncs) or `payment` (a reimbursement; your books only). Money in is always a payment. Money out is a split unless saved with `kind: 'payment'`: "You paid someone back" (one person, the whole amount) or Settle up. |
+| `transaction_shares.kind` | `split` (their part of money you paid out) or `payment` (a reimbursement). Both sync (§11). Money in is always a payment. Money out is a split unless saved with `kind: 'payment'`: "You paid someone back" (one person, the whole amount) or Settle up. |
+| `transaction_shares.counterpart_share_id` | On a payment with a connected person: the **other person's** payment share for the same money (unique). A matched pair counts once. Migration `20261220120100_shared_reimbursements.sql`. |
 | `connection_requests` | `from_user_id`, `to_user_id`, `status` (`pending` / `accepted` / `declined` / `cancelled`), `responded_at`, `sender_dismissed_at`. At most one pending request per direction. |
 
 **Each user only writes their own rows.** Sending a request links *your*
@@ -106,6 +119,7 @@ expose them. **None of them writes.**
 | `search_frugal_users(q)` | Up to 8 `(user_id, username, display_name)` | An exact, case-insensitive **email**, or a **username prefix** (2+ characters; `@bob` works). Never the caller. Never returns emails, and partial emails don't match. |
 | `frugal_public_profile(user)` | `(user_id, username, display_name)` | Only for someone you have a request with, either direction, or a link with, either way. |
 | `linked_contact_status()` | For each of your linked contacts: whether they link back, plus their username and name | Your contacts only. |
+| `linked_incoming_payments()` | Their **payment** shares on their contact for you (§11) | **Connected links only.** The share, the transaction's date, description, currency, amount and category, when it was recorded, and which of your shares it's matched with. Never the account or notes. |
 | `linked_incoming_shares()` | Their **split** shares on their contact for you | **Connected links only, splits only.** Only what your card and the split view need: the share; the transaction's date, description, currency, total and **category (name and icon)**; the payer's own part; and **one unnamed sum** for anyone else on it. Never the account, notes, who else it's shared with, or their payments. |
 
 The API returns usernames and names, never user ids or emails.
@@ -115,21 +129,23 @@ The API returns usernames and names, never user ids or emails.
 ```
 my balance with them = Σ my shares on my contact for them      (splits and payments)
                      − Σ their split shares on their contact for me
+                     − Σ their payment shares on their contact for me, unmatched   (§11)
 ```
 
 The sign flips because their share is signed like **their** balance: +25
 means "you owe Bob", which is −25 from your side.
 
-Each split is recorded by whoever paid, so splits are always in sync.
-Payments are recorded by each person in their own books. **The two balances
-agree once both have recorded the payments between them, and differ until
-then.** This is deliberate: each person keeps their own books, and the person
-page says which rows are in sync. The rules (`mirrorSplits`, `linkStatus`,
-`shareKindFor`) are pure functions in `apps/api/src/modules/people/linked-shares.ts`,
-tested in `apps/api/test/people/linked-shares.test.ts`:
+Every share is recorded once, by whoever owns the transaction, and both
+people see it, so **the two balances always agree** (since 2026-12-13; before
+that, payments stayed in each person's own books). The rules (`mirrorSplits`,
+`mirrorPayments`, `matchedPayments`, `canMatch`, `linkStatus`,
+`shareKindFor`) are pure functions in
+`apps/api/src/modules/people/linked-shares.ts`, tested in
+`apps/api/test/people/linked-shares.test.ts`:
 - splits mirror;
-- a payment recorded on one side settles only that side;
-- with every payment recorded on both sides, the balances are always mirrors.
+- a payment recorded by one side settles both;
+- matched by either side, a payment counts once;
+- whatever is recorded, the balances are always mirrors.
 
 `loadPersonEvents` (in `people-store.ts`) appends the mirrored splits to your
 own share events. Everything built on it includes them: the People list and
@@ -162,10 +178,11 @@ Shape changes (`packages/shared-types`):
 - **Consent first.** Nothing appears in anyone's People until they accept,
   and accepting means the recipient writes their own contact. That's also
   why the cross-user functions are read-only.
-- **Splits sync, payments don't.** It's easier to understand than a shared
-  ledger with automatic matching, and it fits a tool where each user imports
-  their own bank. The cost is that the balances can differ until both sides
-  record a payment; the UI labels every row.
+- **Splits and paybacks sync; matching is the user's choice** (revised
+  2026-12-13; it was "splits sync, payments don't"). Balances that drift
+  apart break long-running tabs and invites. Each person still imports their
+  own bank, so the same payment can be recorded twice; the app offers to
+  link the two (§11) rather than matching silently.
 - **Usernames are found by prefix; emails only by exact match.** Typing part
   of an address never reveals whose it is, and results never show emails.
 - **Accepting can attach to an existing person.** If Bob already tracked
@@ -222,3 +239,185 @@ preview if they were missing from it.
   theirs shows in grey. You can't recategorize their transaction.
 - **Not done:** merging duplicate contacts, groups shared across users,
   showing the other user's avatar.
+
+## 10. Inviting people who aren't on Frugal yet
+
+Splitting a cost with someone who isn't on Frugal is how Frugal users bring
+their friends in. Finding someone on Frugal comes first; **"Not on Frugal
+yet"** is the fallback, the last option of the search.
+
+### The flow
+
+| Who | Where | What happens |
+| --- | --- | --- |
+| Inviter | **People → Add person** | One search field (email or username). The dropdown ends with **Not on Frugal yet: add "…" by name and invite them** (or "They're not on Frugal yet" under the field). Adding by name ends on the **Invite *name* to Frugal** dialog (below). |
+| Inviter | **Split with people** (`ContactPicker`) | Typing lists your People, then **On Frugal** matches (picking one adds them and sends a request), then **Add "…" (not on Frugal yet)**. Saving a split that includes people not on Frugal ends on an **Invite** step: the message they'll get, then one row per person (their part, **Copy invite**). |
+| Inviter | **Person page** (a plain-name person) | The header has **Invite** and (with a balance) **Settle up**; Rename / Unlink / Delete sit in a **⋯ More actions** menu in the card's corner. **Invite** opens the **Invite *name* to Frugal** dialog: the message as it will be sent, like a chat bubble, with the link as a chip (never the raw URL), then **Copy invite** (primary) and **Share…** where the device has a share sheet. Links work once, for 30 days; pressing Invite after one expired gives a new one, so there's nothing to manage. Someone already on Frugal: **Already on Frugal? Connect their account** in the same dialog. "Copied" shows in the button, so the dialog never changes size. |
+| Invitee | **`/invite/<token>`, step 1: What's shared** (public) | Laid out like a person page: Alice's initials, "Alice invited you to Frugal", a status chip (**You owe Alice**) and the amount, then **every** cost Alice split with them **in full**, as transaction cards under day headers (category tile, description, category, the whole amount, neutral; up to 100, then "and N older costs"). Then **Sign up to keep these**, or **Already on Frugal? Log in to add these**. |
+| Invitee | **step 2: Your account** | A one-line summary ("3 costs from Alice · You owe Alice …") with Back. Then **sign-up**: the name Alice gave them filled in, country and currency guessed from the browser (falling back to the shared costs' currency). Or **log in**. A browser that's **already signed in** shows **Continue as *email*** or **Use a different account**. |
+| Invitee | after sign-up or log in | The invite is redeemed at once: they land on **Alice's person page**, connected, with Alice's costs and paybacks showing for both. With no accounts yet, People shows a **Set up your first account** hint (`NoticeBox`) that opens Transactions with the Add account form (`/accounts?add=account`). If connecting fails, the page says why and offers **Try again**. |
+| Inviter | **Inbox** | "Jamie Chen @jamie **joined Frugal from your invite**". Jamie's person is now **Connected**, and what they split syncs both ways. |
+
+**Nothing connects by itself.** Sessions are per browser, so a link opened in
+another tab of a signed-in browser sees that login. The page only connects
+when the person acts on it: signing up or logging in there, or
+**Continue as …**. Nothing is stored between tabs. **The inviter opening
+their own link** sees step 1 as the invitee will, with a note that it can't
+be used while they're signed in.
+
+If email confirmation is on, sign-up shows "check your email". The
+confirmation link returns to `/invite/<token>`, signed in, where
+**Continue as …** finishes.
+
+A used link says so ("If that was you, Alice is in your People already"); a
+replaced one asks for the new link.
+
+**Copying works over plain http too.** The Clipboard API only exists on
+https or localhost; `copyText` (`lib/clipboard.ts`) falls back to a hidden
+textarea **inside the open dialog**. A modal `<dialog>` makes everything
+outside it inert, so a textarea in `<body>` can't be selected and the copy
+fails silently. Only if both fail does the link appear, selectable, to copy
+by hand.
+
+### Data and security
+
+Migration `supabase/migrations/20261220120000_contact_invites.sql`; drizzle
+`contactInvites` plus `connectionRequests.viaInvite`.
+
+| Column / table | Meaning |
+| --- | --- |
+| `contact_invites` | `user_id` (the inviter), `contact_id`, `token` (32 url-safe characters, made by the API), `accepted_by`/`accepted_at`, `revoked_at`. At most one open invite per person. RLS: owner only. |
+| `connection_requests.via_invite` | The accepted request recorded when someone joins from an invite (the Inbox notice). |
+
+- **The token is the capability.** It's single-use and revocable, and only its owner can read it.
+- **`contact_invite_preview(token)`** (read-only, SECURITY DEFINER, `app_service` only) backs the **unauthenticated** `GET /api/invites/:token`. It never reads `current_app_user_id()`. It returns the inviter's name and username, the name they gave the person, the status, and (while open) the inviter's **split** shares on that person (at most 100, newest first, plus `totalCount`). Never payments, accounts, notes or anyone else on a cost.
+- **`redeem_contact_invite(token, name)`** (SECURITY DEFINER, `app_service` only, called inside `runInTenantContext`) is **the one place where one user's action writes another user's row**. Both consented: the inviter by making the link, the caller by redeeming it. Its writes are exactly these:
+  - link the invited contact to the caller;
+  - create (or reuse) the caller's contact for the inviter, linked back;
+  - mark the invite accepted;
+  - accept the inviter's waiting request (or insert an accepted `via_invite` one) and cancel the caller's.
+
+  It refuses your own invite, a used or revoked one, and an inviter who already has another person linked to you. Redeeming your own used invite again returns the same contact.
+- Linking a plain-name person through the search (or accepting a request onto them) revokes their open invite.
+
+### API
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| `POST` | `/api/contacts/:id/invite` | The open link, made if there isn't one (idempotent). 409 if the person is linked. |
+| `POST` | `/api/contacts/:id/invite/renew` | Revokes the open link and makes a new one (not used by the web app; links expire instead). |
+| `GET` | `/api/invites/:token` | **Public.** `InvitePreview`. 404 for an unknown token. |
+| `POST` | `/api/invites/:token/accept` | `{ displayName? }` → `{ contactId }`. 404 / 409 with a sentence (`inviteErrorMessage`); `account_not_ready` (409) when the account has no row in this database (only possible on a preview). |
+
+Shape changes: `Contact.invite` (the open link, `GET /contacts` only),
+`InboxItem.connection_answer.viaInvite`, `ContactInvite`, `InvitePreview`,
+`AcceptInviteInput`, `AcceptInviteResult`.
+
+### Design decisions
+
+- **Links, not emails.** Frugal doesn't send email yet, and people split
+  costs over chat anyway. The share message names the cost and the person's
+  part, which is what gets the link opened.
+- **Show before asking.** The invite page shows what was shared before
+  asking for an account; the account is what keeps it in sync.
+- **Joining is consent, so there's no second request.** Redeeming connects
+  both sides at once, instead of sending the new user a request to accept.
+- **Links expire after 30 days; users never manage them.** A link works
+  once, for 30 days. Asking for a person's invite again (the Invite button)
+  returns the open link, or a new one if it expired. There's no "reset" in
+  the UI (owner review, 2026-12-13): a leaked link dies when it's used or
+  after 30 days. `POST /contacts/:id/invite/renew` still exists for support.
+- **One next step for new users: their first account.** Home, Transactions
+  and Insights need an account first, so People shows a single hint
+  (`NoticeBox`) for anyone without one, rather than a tour of features.
+- **The message is personal and concrete.** It greets them by first name and
+  says what was split and their part ("Hi Sam, I split Dinner at Lucia
+  (US$90.00) with you on Frugal. Your part is US$30.00…"), or from the
+  person page what's owed so far.
+- **The invite page shows the full balance**: splits and paybacks, exactly
+  the inviter's balance with that person. After joining, the inviter's
+  paybacks appear for the invitee as "Only … recorded it" (§11), so both start out
+  agreeing.
+
+### Risks and follow-ups
+
+- **Anyone holding an open link sees those splits** (descriptions, dates,
+  amounts). That's what makes the page work, but a link pasted in a group
+  chat can be opened by anyone in it, and the first person to join takes
+  it, until it's used or expires (30 days). There's no rate limiting on the public preview
+  (32-character tokens make guessing impractical).
+- **Branch previews share main's auth.** A preview DB is a copy of main,
+  but sign-ups always land in main's `auth.users`, so an account made after
+  the preview was built has no profile there: its first request 401s and the
+  app signs it out, and redeeming fails on a foreign key (`account_not_ready`,
+  409). This is a preview-environment problem, not the feature's: production
+  has one database. AgentHub is moving to a prod instance plus one dev
+  instance with its own auth (2026-12-12), which removes it; test sign-up
+  there.
+- **Not done:** sending the invite by email or SMS from Frugal; inviting
+  from the person list in bulk; showing pending invites in a list.
+
+## 11. Shared reimbursements (2026-12-13)
+
+Paybacks ("Someone paid you back", "You paid someone back", Settle up)
+between connected people sync like splits, so both people's balances always
+agree. Each person still imports their own bank, so the same money can be
+recorded by both. The app helps them **match** the two, and a matched pair
+counts once.
+
+### Model
+
+- A payback is still one person's own `transaction_shares` row
+  (`kind = 'payment'`) on their own transaction. **Each user only writes
+  their own rows**, as before; there's no shared mutable table.
+- `counterpart_share_id`, set on *your* payback, points at the *other
+  person's* payback of the same money. The first one recorded is the shared
+  record; the second person links their transaction to it. Unique: a payback
+  is matched with at most one other.
+- **A pair counts once** (your own share; theirs is skipped). An unmatched
+  payback from either side counts on its own. A pair exists if either side
+  points at the other (`matchedPayments`).
+- **Matching rules** (`canMatch`): the same currency and amount, the other
+  side of it (one's +x is the other's −x), and theirs not matched yet.
+- **Deleting** a transaction deletes its share. If it was matched, the other
+  side's payback counts on its own again; nothing is lost.
+- The other person's paybacks are read through
+  `linked_incoming_payments()` (read-only SECURITY DEFINER, connected links
+  only, `app_service` only), like their splits.
+- **Existing data:** the migration paired paybacks already recorded on both
+  sides (opposite sides, same currency and amount, within 7 days, closest
+  first). The rest simply became visible to the other side.
+
+### What the user sees
+
+| Where | What |
+| --- | --- |
+| **Person page** | Everything syncs, so only **paybacks** carry a note: **Confirmed by both** (each of you has a transaction for it), **Only you recorded it**, or, on their unmatched paybacks, **Only *name* recorded it** (attention colour). Splits have no note. Unmatched paybacks already count in the balance. |
+| **Opening any payback** | **One view for every payback** (`PaybackSheet`), the same for the payer and the payee, each from their side: the title says who paid whom back ("Alex paid you back" / "You paid Demo User back"); the subtitle has the date and the status (**Confirmed by both** / **Only you recorded it** / **Only Alex recorded it**); **Recorded by** lists **You** (your transaction, or "Not in your accounts yet") and **them** (their record, "Not recorded yet", or "Not on Frugal: only your record counts"), with amounts. On your own payback: **Not a payback** · **Change who paid**. On one only they recorded: **Link your transaction** (your side of the same money, closest date first; "Nothing to link yet" otherwise) · **Not now** · **Link transaction**. Splits keep *Who paid / How it's split*. |
+| **Someone paid you back / You paid someone back** | Two steps, in the standard fixed wizard frame (its size never changes, and no caption appears or disappears with the selection). **1. Who:** the people the balance runs the right way with, plus anyone who recorded **this** payment (listed as "Recorded this payment · …"). Settled people with no such record aren't listed. **2. Their record** (only when the chosen person recorded it): **Link to *name*'s record** (preselected when within a week; then confirmed by both, counted once) or **Record as a new payment**. |
+| **Invite page** | The inviter's paybacks are listed with the costs, and the status is the full balance (**You owe …**, **… owes you**, or **Settled up**). |
+
+### API
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| `PUT` | `/api/shares/:transactionId` | Also takes `counterpartShareId`: match this payment with the other person's (validated: one connected person, a payment, `canMatch`). |
+| `GET` | `/api/people/payments/open?transaction=` | Connected people's unmatched paybacks that are the same money as your transaction, across everyone (`contactId` says whose), closest first; `likely` within 7 days. |
+| `GET` | `/api/people/:id/payments/:shareId/candidates` | Your transactions that could be your side of their payback. |
+
+`PersonDetail` has `linkedPayments` (their unmatched paybacks) and each
+`PersonShareItem.match` (`matched` / `recorded` / `null`). `SplitGroup.payback`
+(`GET /shares/:id`) has `connected` and the other side's matched record, for
+the payback view.
+
+### Not done (v1)
+
+- **Disputes** ("I didn't receive this"): only the person who recorded a
+  payback can change or delete it.
+- **Amounts that differ** (a fee): matching needs the same amount.
+- **Inbox notice** for a payback the other person recorded: it shows on the
+  person page and in the pay-back flow instead.
+- **Matching in Settle up:** Settle up records a new payback. If the other
+  person recorded it already, their record has settled the balance, so
+  there's usually nothing left to settle.
+

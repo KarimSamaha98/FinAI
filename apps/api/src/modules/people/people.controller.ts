@@ -1,13 +1,17 @@
-import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, Put, Query, UseGuards } from '@nestjs/common'
+import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, Put, Query, UseGuards } from '@nestjs/common'
 import { AcceptConnectionInputSchema, CreateContactInputSchema, LinkContactInputSchema, SaveSplitInputSchema, SettleUpInputSchema, UpdateContactInputSchema } from 'shared-types'
 import { SupabaseAuthGuard } from '../auth/supabase-auth.guard.js'
 import { CurrentUserId } from '../auth/current-user-id.decorator.js'
 import { PeopleService } from './people.service.js'
+import { InvitesService } from './invites.service.js'
 
 @Controller('contacts')
 @UseGuards(SupabaseAuthGuard)
 export class ContactsController {
-  constructor(@Inject(PeopleService) private readonly people: PeopleService) {}
+  constructor(
+    @Inject(PeopleService) private readonly people: PeopleService,
+    @Inject(InvitesService) private readonly invites: InvitesService,
+  ) {}
 
   @Get()
   list(@CurrentUserId() userId: string) {
@@ -37,6 +41,18 @@ export class ContactsController {
     return this.people.unlinkContact(userId, id)
   }
 
+  /** The person's invite link to Frugal (made if there isn't one yet). Only for people who aren't on Frugal. */
+  @Post(':id/invite')
+  invite(@CurrentUserId() userId: string, @Param('id') id: string) {
+    return this.invites.getOrCreate(userId, id)
+  }
+
+  /** A new invite link for the person; the old one stops working. */
+  @Post(':id/invite/renew')
+  renewInvite(@CurrentUserId() userId: string, @Param('id') id: string) {
+    return this.invites.renew(userId, id)
+  }
+
   @Patch(':id')
   update(@CurrentUserId() userId: string, @Param('id') id: string, @Body() body: unknown) {
     return this.people.updateContact(userId, id, UpdateContactInputSchema.parse(body))
@@ -59,6 +75,13 @@ export class PeopleController {
     return this.people.people(userId)
   }
 
+  /** Connected people's unmatched reimbursements that are the same money as one of the user's transactions (?transaction=). */
+  @Get('payments/open')
+  openPayments(@CurrentUserId() userId: string, @Query('transaction') transactionId: string | undefined) {
+    if (!transactionId) throw new BadRequestException('Which transaction? (?transaction=)')
+    return this.people.openPayments(userId, transactionId)
+  }
+
   @Get(':contactId')
   person(@CurrentUserId() userId: string, @Param('contactId') contactId: string) {
     return this.people.person(userId, contactId)
@@ -68,6 +91,13 @@ export class PeopleController {
   @Get(':contactId/settle-up/candidates')
   settleUpCandidates(@CurrentUserId() userId: string, @Param('contactId') contactId: string) {
     return this.people.settleUpCandidates(userId, contactId)
+  }
+
+
+  /** The user's transactions that could be their side of one of the person's reimbursements. */
+  @Get(':contactId/payments/:shareId/candidates')
+  paymentCandidates(@CurrentUserId() userId: string, @Param('contactId') contactId: string, @Param('shareId') shareId: string) {
+    return this.people.paymentCandidates(userId, contactId, shareId)
   }
 
   @Post(':contactId/settle-up')

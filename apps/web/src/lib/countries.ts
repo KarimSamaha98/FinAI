@@ -29,3 +29,9 @@ export function defaultCurrencyFor(countryCode: string): string | null {
   const byCountry: Record<string, string> = { US: 'USD', CA: 'CAD', GB: 'GBP', AU: 'AUD', JP: 'JPY' }
   return byCountry[countryCode] ?? (EUROZONE.includes(countryCode) ? 'EUR' : null)
 }
+
+/** The country in the browser's locale ("en-CA" → "CA"), when it's one we list. */
+export function browserCountry(): string {
+  const region = (navigator.languages?.[0] ?? navigator.language ?? '').split('-')[1]?.toUpperCase() ?? ''
+  return listCountries().some((c) => c.code === region) ? region : ''
+}

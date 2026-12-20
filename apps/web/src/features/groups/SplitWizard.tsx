@@ -9,6 +9,7 @@ import { formatCurrency } from '../../lib/formatCurrency'
 import { apiErrorMessage, peopleApi, useContacts, useSplitGroup } from '../../hooks/usePeople'
 import { ContactPicker } from '../people/ContactPicker'
 import { PersonCard } from './PersonCard'
+import { SplitInvites } from '../invite/SplitInvites'
 
 interface SplitMainTransaction {
   id: string
@@ -28,7 +29,7 @@ interface PersonDraft {
   value: string
 }
 
-type Step = 'with' | 'split'
+type Step = 'with' | 'split' | 'invite'
 
 const MODE_OPTIONS: { value: SplitMode; label: string }[] = [
   { value: 'equal', label: 'Equal' },
@@ -84,7 +85,8 @@ interface SplitFlowProps {
 function SplitFlow({ main, split, onClose }: SplitFlowProps) {
   const { contacts } = useContacts()
   const currency = main.currencyCode
-  const editing = split.shares.length > 0
+  // Fixed when the wizard opens: saving refetches the split, but the title shouldn't change under the invite step.
+  const [editing] = useState(() => split.shares.length > 0)
   const initial = useMemo(() => initialMode(split), [split])
 
   const [step, setStep] = useState<Step>('with')
@@ -101,6 +103,12 @@ function SplitFlow({ main, split, onClose }: SplitFlowProps) {
     [total, mode, includeMe, people],
   )
   const nameOf = (id: string) => contacts.find((c) => c.id === id)?.displayName ?? '…'
+  // People in the split who aren't on Frugal: once it's saved, the wizard ends on their invite links.
+  const notOnFrugal = people.filter((p) => {
+    const contact = contacts.find((c) => c.id === p.contactId)
+    return contact !== undefined && contact.link === null
+  })
+  const [invited, setInvited] = useState<{ contactId: string; name: string; part: number }[]>([])
   const title = editing ? 'Edit split' : 'Split with people'
   const subtitle = `${main.description || 'Untitled'} · ${formatCurrency(main.amount, currency)}`
 
@@ -134,7 +142,14 @@ function SplitFlow({ main, split, onClose }: SplitFlowProps) {
       await peopleApi.saveSplit(main.id, {
         shares: people.map((p, i) => ({ contactId: p.contactId, amount: result!.shares[i] })),
       })
-      onClose()
+      const toInvite = people
+        .map((p, i) => ({ contactId: p.contactId, name: nameOf(p.contactId), part: result!.shares[i] }))
+        .filter((p) => notOnFrugal.some((n) => n.contactId === p.contactId))
+      if (toInvite.length === 0) return onClose()
+      setInvited(toInvite)
+      setDirty(false)
+      setSaving(false)
+      setStep('invite')
     } catch (err) {
       setError(apiErrorMessage(err, 'We couldn’t save. Try again.'))
       setSaving(false)
@@ -144,6 +159,7 @@ function SplitFlow({ main, split, onClose }: SplitFlowProps) {
   const steps: WizardStepDef[] = [
     { key: 'with', label: 'With' },
     { key: 'split', label: 'Split' },
+    ...(notOnFrugal.length > 0 || step === 'invite' ? [{ key: 'invite', label: 'Invite' }] : []),
   ]
   const stopSharing = editing && people.length === 0
 
@@ -168,7 +184,7 @@ function SplitFlow({ main, split, onClose }: SplitFlowProps) {
       {step === 'split' && result && (
         <WizardStep
           onSubmit={() => void save()}
-          footer={{ back: { label: 'Back', onClick: () => setStep('with') }, primary: { label: 'Save', disabled: !!result.problem, loading: saving } }}
+          footer={{ back: { label: 'Back', onClick: () => setStep('with') }, primary: { label: notOnFrugal.length > 0 ? 'Save and invite' : 'Save', disabled: !!result.problem, loading: saving } }}
         >
           <section className="wizard-question">
             <h2>How is it split?</h2>
@@ -227,6 +243,12 @@ function SplitFlow({ main, split, onClose }: SplitFlowProps) {
             {result.problem && <Alert variant="error">{PROBLEMS[result.problem]}</Alert>}
           </section>
           {error && <Alert variant="error">{error}</Alert>}
+        </WizardStep>
+      )}
+
+      {step === 'invite' && (
+        <WizardStep onSubmit={onClose} footer={{ back: null, primary: { label: 'Done' } }}>
+          <SplitInvites invited={invited} description={main.description} total={main.amount} currencyCode={currency} />
         </WizardStep>
       )}
     </WizardModal>

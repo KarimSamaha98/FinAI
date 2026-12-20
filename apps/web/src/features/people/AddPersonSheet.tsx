@@ -7,45 +7,69 @@ import { SegmentedControl } from '../../components/SegmentedControl'
 import { FieldSelect } from '../../components/FieldSelect'
 import { apiErrorMessage, peopleApi, useContacts } from '../../hooks/usePeople'
 import { FrugalUserSearch } from './FrugalUserSearch'
+import { nameHint } from './peopleText'
+import { InviteDialog } from '../invite/InviteDialog'
 
-type Kind = 'frugal' | 'name'
+type Step = 'find' | 'name' | 'invite'
 
 interface AddPersonSheetProps {
   onClose: () => void
   /** Called with the new person (e.g. to select them). */
   onAdded?: (contact: Contact) => void
-  /** Which kind to start on. */
-  initialKind?: Kind
+  /** Start on "not on Frugal yet" (by name) instead of the search. */
+  startByName?: boolean
 }
 
 /**
- * Add a person: someone on Frugal (found by email or username, picked from
- * the list) or just a name. Someone on Frugal gets a connection request;
- * they're in your People straight away, and in sync once they accept. A
- * name stays yours alone.
+ * Add a person. Finding them on Frugal comes first: type an email or
+ * username and pick them, and they get a request to connect. If they aren't
+ * on Frugal, the search's last option ("Not on Frugal yet") adds them by
+ * name instead, and the sheet ends on their invite link, so they can see
+ * what you split and join.
  */
-export function AddPersonSheet({ onClose, onAdded, initialKind = 'frugal' }: AddPersonSheetProps) {
-  const [kind, setKind] = useState<Kind>(initialKind)
+export function AddPersonSheet({ onClose, onAdded, startByName = false }: AddPersonSheetProps) {
+  const [step, setStep] = useState<Step>(startByName ? 'name' : 'find')
   const [picked, setPicked] = useState<FrugalUserMatch | null>(null)
   const [name, setName] = useState('')
+  const [added, setAdded] = useState<Contact | null>(null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const trimmedName = name.trim()
-  const canSave = kind === 'frugal' ? picked !== null : trimmedName.length > 0
+  const canSave = step === 'find' ? picked !== null : trimmedName.length > 0
 
   async function save() {
     if (!canSave) return
     setSaving(true)
     setError(null)
     try {
-      const contact = kind === 'frugal' && picked ? await peopleApi.addLinkedContact(picked.username, trimmedName || undefined) : await peopleApi.createContact(trimmedName)
+      if (step === 'find' && picked) {
+        const contact = await peopleApi.addLinkedContact(picked.username, trimmedName || undefined)
+        onAdded?.(contact)
+        onClose()
+        return
+      }
+      const contact = await peopleApi.createContact(trimmedName)
       onAdded?.(contact)
-      onClose()
+      setAdded(contact)
+      setStep('invite')
+      setSaving(false)
     } catch (err) {
       setError(apiErrorMessage(err, 'We couldn’t add that person. Try again.'))
       setSaving(false)
     }
+  }
+
+  if (step === 'invite' && added) {
+    return (
+      <InviteDialog
+        contactId={added.id}
+        name={added.displayName}
+        title={`Invite ${added.displayName} to Frugal`}
+        description={`${added.displayName} is in your People. Send them an invite: they’ll see what you split and can join in a minute.`}
+        onClose={onClose}
+      />
+    )
   }
 
   return (
@@ -57,41 +81,54 @@ export function AddPersonSheet({ onClose, onAdded, initialKind = 'frugal' }: Add
           void save()
         }}
       >
-        <SegmentedControl<Kind>
-          ariaLabel="Who are you adding?"
-          value={kind}
-          onChange={(value) => {
-            setKind(value)
-            setError(null)
-          }}
-          options={[
-            { value: 'frugal', label: 'On Frugal' },
-            { value: 'name', label: 'Just a name' },
-          ]}
-        />
-        {kind === 'frugal' ? (
+        {step === 'find' ? (
           <>
-            <p className="add-person-hint">
-              They’ll get a request to connect. Once they accept, the costs you split with each other show up for both of you. Payments stay in each person’s own books.
-            </p>
+            <p className="add-person-hint">Find them on Frugal, and the costs you split with each other stay in sync once they accept. Payments stay in each person’s own books.</p>
             <div className="form-field">
               <span className="form-field-label">Their email or username</span>
-              <FrugalUserSearch selected={picked} onSelect={setPicked} autoFocus />
+              <FrugalUserSearch
+                selected={picked}
+                onSelect={setPicked}
+                autoFocus
+                onNotOnFrugal={(query) => {
+                  setName(nameHint(query))
+                  setError(null)
+                  setStep('name')
+                }}
+              />
             </div>
-            {picked && (
+            {picked ? (
               <label>
                 Name in your People (optional)
                 <input type="text" value={name} maxLength={80} placeholder={picked.displayName} onChange={(e) => setName(e.target.value)} />
               </label>
+            ) : (
+              <button type="button" className="text-button add-person-fallback" onClick={() => setStep('name')}>
+                They’re not on Frugal yet
+              </button>
             )}
           </>
         ) : (
           <>
-            <p className="add-person-hint">Only you see them. No email or phone needed.</p>
+            <div className="add-person-not-on">
+              <span className="add-person-not-on-title">Not on Frugal yet</span>
+              <button
+                type="button"
+                className="text-button"
+                onClick={() => {
+                  setStep('find')
+                  setName('')
+                  setError(null)
+                }}
+              >
+                Search Frugal instead
+              </button>
+            </div>
             <label>
               Name
               <input type="text" value={name} maxLength={80} autoFocus onChange={(e) => setName(e.target.value)} />
             </label>
+            <p className="add-person-hint">You can split costs with them straight away, and invite them to Frugal next.</p>
           </>
         )}
         {error && <Alert variant="error">{error}</Alert>}
@@ -100,7 +137,7 @@ export function AddPersonSheet({ onClose, onAdded, initialKind = 'frugal' }: Add
             Cancel
           </Button>
           <Button variant="primary" type="submit" loading={saving} disabled={!canSave}>
-            {kind === 'frugal' ? 'Send request' : 'Add person'}
+            {step === 'find' ? 'Send request' : 'Add and invite'}
           </Button>
         </div>
       </form>

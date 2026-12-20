@@ -124,7 +124,8 @@ export function AccountsScreen() {
       rangeBeforeFlagged.current = null
     }
   }
-  const [showAccountForm, setShowAccountForm] = useState(false)
+  // ?add=account (e.g. People's "Set up your first account" hint) opens the Add account form.
+  const [showAccountForm, setShowAccountForm] = useState(() => searchParams.get('add') === 'account')
   const [showAddForm, setShowAddForm] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [reconcileAnchor, setReconcileAnchor] = useState<Transaction | null>(null)
@@ -494,7 +495,10 @@ export function AccountsScreen() {
       {showAccountForm && (
         <AccountForm
           open={showAccountForm}
-          onClose={() => setShowAccountForm(false)}
+          onClose={() => {
+            setShowAccountForm(false)
+            if (searchParams.get('add')) updateParams({ add: null })
+          }}
           createAccount={createAccount}
           onCreated={(id) => setSelectedIds([id])}
         />

@@ -1,6 +1,7 @@
 import { useRef, useState, type KeyboardEvent } from 'react'
 import type { FrugalUserMatch } from 'shared-types'
 import { useDebounced } from '../../hooks/useDebounced'
+import { nameHint } from './peopleText'
 import { useDropdown } from '../../hooks/useDropdown'
 import { useFloatingPanel } from '../../hooks/useFloatingPanel'
 import { isSearchable, useFrugalUserSearch } from '../../hooks/usePeople'
@@ -11,8 +12,13 @@ interface FrugalUserSearchProps {
   selected: FrugalUserMatch | null
   onSelect: (user: FrugalUserMatch | null) => void
   autoFocus?: boolean
+  /**
+   * They aren't on Frugal: the list ends with "Not on Frugal yet: add ‘…’
+   * by name", called with what was typed. Searching stays first; a plain
+   * name is the fallback.
+   */
+  onNotOnFrugal?: (query: string) => void
 }
-
 
 /**
  * Find a Frugal user by their email (exact) or username (as you type): the
@@ -20,7 +26,7 @@ interface FrugalUserSearchProps {
  * field becomes that person (name and @username) with a way to change it.
  * Emails are never shown, only matched.
  */
-export function FrugalUserSearch({ selected, onSelect, autoFocus }: FrugalUserSearchProps) {
+export function FrugalUserSearch({ selected, onSelect, autoFocus, onNotOnFrugal }: FrugalUserSearchProps) {
   const [query, setQuery] = useState('')
   const debounced = useDebounced(query)
   const { matches, loading } = useFrugalUserSearch(debounced)
@@ -32,6 +38,15 @@ export function FrugalUserSearch({ selected, onSelect, autoFocus }: FrugalUserSe
   const settled = debounced === query && !loading
   const showPanel = open && searching
   const { style } = useFloatingPanel(showPanel, inputRef, panelRef)
+  // The options: each match, then (when offered) "not on Frugal yet".
+  const optionCount = matches.length + (onNotOnFrugal ? 1 : 0)
+  const fallbackIndex = onNotOnFrugal ? matches.length : -1
+
+  function notOnFrugal() {
+    setOpen(false)
+    setActiveIndex(-1)
+    onNotOnFrugal?.(query.trim())
+  }
 
   function choose(user: FrugalUserMatch) {
     onSelect(user)
@@ -45,10 +60,11 @@ export function FrugalUserSearch({ selected, onSelect, autoFocus }: FrugalUserSe
       event.preventDefault()
       if (!open) setOpen(true)
       const step = event.key === 'ArrowDown' ? 1 : -1
-      setActiveIndex((i) => (matches.length === 0 ? -1 : (i + step + matches.length) % matches.length))
+      setActiveIndex((i) => (optionCount === 0 ? -1 : (i + step + optionCount) % optionCount))
     } else if (event.key === 'Enter') {
       // Enter picks the highlighted match (or the only one) instead of submitting.
       event.preventDefault()
+      if (activeIndex === fallbackIndex && searching) return notOnFrugal()
       const pick = matches[activeIndex] ?? (matches.length === 1 ? matches[0] : undefined)
       if (pick) choose(pick)
     } else if (event.key === 'Escape' || event.key === 'Tab') {
@@ -129,6 +145,25 @@ export function FrugalUserSearch({ selected, onSelect, autoFocus }: FrugalUserSe
             <div className="frugal-user-empty" role="status">
               {settled ? (query.includes('@') && !query.startsWith('@') ? 'No one on Frugal signs in with that email' : 'No one on Frugal has a username like that') : 'Searching…'}
             </div>
+          )}
+          {onNotOnFrugal && (
+            <button
+              type="button"
+              role="option"
+              aria-selected={activeIndex === fallbackIndex}
+              tabIndex={-1}
+              className={`dropdown-item dropdown-option frugal-user-option is-fallback${activeIndex === fallbackIndex ? ' is-active' : ''}`}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={notOnFrugal}
+            >
+              <span className="avatar avatar-fallback person-initials" aria-hidden="true">
+                +
+              </span>
+              <span className="frugal-user-text">
+                <span className="frugal-user-name">Not on Frugal yet</span>
+                <span className="frugal-user-handle">{nameHint(query) ? `Add “${nameHint(query)}” by name and invite them` : 'Add them by name and invite them'}</span>
+              </span>
+            </button>
           )}
         </div>
       )}

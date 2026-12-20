@@ -5,7 +5,7 @@ import { Card } from '../../components/Card'
 import { Page } from '../../components/Page'
 import { PageHeader } from '../../components/PageHeader'
 import { EmptyState } from '../../components/EmptyState'
-import { InboxIcon, LinkIcon, PeopleIcon, PlusIcon } from '../../components/icons'
+import { BankIcon, InboxIcon, LinkIcon, PeopleIcon, PlusIcon } from '../../components/icons'
 import { NoticeBox } from '../../components/NoticeBox'
 import { Button } from '../../components/Button'
 import { Alert } from '../../components/Alert'
@@ -14,6 +14,7 @@ import { PrivateAmount } from '../../components/PrivateAmount'
 import { PrivacyToggle } from '../../components/PrivacyToggle'
 import { useUrlState } from '../../hooks/useUrlState'
 import { useContacts, useInbox, usePeople } from '../../hooks/usePeople'
+import { useAccounts } from '../../hooks/useAccounts'
 import { PersonInitials } from './PersonInitials'
 import { PersonDetail } from './PersonDetail'
 import { personStatus } from './peopleText'
@@ -42,6 +43,9 @@ export function PeoplePage() {
   const [adding, setAdding] = useState(false)
   const navigate = useNavigate()
   const requests = useInbox().items.filter((i) => i.kind === 'connection_request').length
+  // No accounts yet (e.g. just joined from an invite): the next step is setting one up.
+  const { accounts, loading: accountsLoading } = useAccounts()
+  const needsAccount = !accountsLoading && accounts.length === 0
 
   return (
     <Page width="wide" className={`people-page-wrap${selected ? ' has-selection' : ''}`}>
@@ -62,6 +66,15 @@ export function PeoplePage() {
           title={requests === 1 ? 'Someone wants to connect' : `${requests} people want to connect`}
           description="Accept to keep the costs you split in sync."
           onClick={() => navigate('/inbox')}
+        />
+      )}
+      {needsAccount && (
+        <NoticeBox
+          tone="tint"
+          icon={<BankIcon />}
+          title="Set up your first account"
+          description="Add a bank or card account to track your own spending next to what you share."
+          onClick={() => navigate('/accounts?add=account')}
         />
       )}
       {contactsLoading || peopleLoading ? (

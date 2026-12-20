@@ -4926,11 +4926,19 @@ dialog::backdrop {
 }
 
 .person-hero {
+  position: relative;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: var(--space-3) var(--space-4);
   padding: var(--space-5);
+}
+
+/* Rename, unlink and delete: a ⋯ menu in the card's corner, apart from the actions. */
+.person-hero-more {
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-3);
 }
 
 .person-hero-text {
@@ -5739,6 +5747,11 @@ dialog::backdrop {
   color: var(--text-muted);
 }
 
+/* A reimbursement the other person recorded that the user hasn't linked yet: waiting on the user. */
+.txn-meta-note.is-recorded {
+  color: var(--status-attention);
+}
+
 .add-person-hint {
   margin: 0;
   font: var(--type-footnote);
@@ -5896,6 +5909,250 @@ dialog::backdrop {
 .username-field input {
   width: 100%;
   padding-left: 1.6rem;
+}
+
+/* ── Invite page (/invite/:token) ─────────────────────────────────────── */
+/* The auth shell in two steps: what's shared (laid out like a person page,
+   see .invite-hero below), then the account (sign-up, log in, or Continue as). */
+
+.invite-panel {
+  max-width: 520px;
+}
+
+.invite-join,
+.invite-signed-in {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.invite-join-title {
+  margin: 0;
+  font: var(--type-title-2);
+}
+
+.invite-signed-in .field-hint {
+  margin: 0;
+  text-align: center;
+}
+
+.invite-redeeming {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-4) 0;
+  font: var(--type-callout);
+  color: var(--text-muted);
+}
+
+
+/* Invite dialog: the message as it will be sent (a chat bubble, the link a
+   chip, never the raw URL), then Copy invite / Share… in the footer. */
+.invite-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.invite-message {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-lg) var(--radius-lg) var(--radius-lg) var(--radius-sm);
+  background: var(--bg);
+}
+
+.invite-message-text {
+  margin: 0;
+  font: var(--type-callout);
+}
+
+.invite-message-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 2px var(--space-2);
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--separator);
+  font: var(--type-footnote);
+  color: var(--accent-text);
+}
+
+.invite-message-link svg {
+  width: 14px;
+  height: 14px;
+}
+
+.invite-copy {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-1);
+}
+
+.invite-link-manual {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.invite-link-url {
+  width: 100%;
+  font-size: 0.8125rem;
+}
+
+/* "Not on Frugal yet": the search's last, quieter option. */
+.frugal-user-option.is-fallback {
+  border-top: 1px solid var(--separator);
+}
+
+.frugal-user-option.is-fallback .frugal-user-name {
+  color: var(--accent-text);
+}
+
+.add-person-fallback {
+  align-self: flex-start;
+}
+
+.add-person-not-on {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.add-person-not-on-title {
+  font: var(--type-headline);
+}
+
+/* ContactPicker: Frugal matches under your People, then "Add … (not on Frugal yet)". */
+.contact-picker-section {
+  padding: var(--space-2) 0.5rem var(--space-1);
+  font: var(--type-footnote);
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.contact-picker-two-line {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.contact-picker-sub {
+  font: var(--type-footnote);
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.contact-picker-linked {
+  display: inline-flex;
+  margin-left: var(--space-1);
+  color: var(--text-muted);
+  vertical-align: middle;
+}
+
+.contact-picker-linked svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* Split wizard's last step: one row per person not on Frugal yet, with Copy invite. */
+.split-invites {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+}
+
+.split-invite {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+}
+
+.split-invite + .split-invite {
+  border-top: 1px solid var(--separator);
+}
+
+.split-invite-text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.split-invite-name {
+  font: var(--type-callout);
+  font-weight: 600;
+}
+
+.split-invite-part {
+  font: var(--type-footnote);
+  color: var(--text-muted);
+}
+
+/* Invite page, step 2: back to what's shared. */
+.invite-account-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.invite-back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  align-self: flex-start;
+}
+
+.invite-owner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+
+/* Invite page, step 1: laid out like a person page. Who invited them and
+   what they owe, then every cost as a transaction card. */
+.invite-hero {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+
+.invite-hero-title {
+  margin: 0;
+  font: var(--type-title-2);
+  letter-spacing: -0.01em;
+}
+
+.invite-costs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.invite-costs .txn-list {
+  box-shadow: none;
+}
+
+/* The page scrolls, not the list: day headers stay in place. */
+.invite-costs .txn-day {
+  position: static;
+}
+
+.invite-costs-more {
+  margin: 0;
+  font: var(--type-footnote);
+  color: var(--text-muted);
 }
 
 /* ── Clean up (duplicates + categorize by merchant) ────────────────────── */

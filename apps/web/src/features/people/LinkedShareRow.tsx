@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react'
 import { CategoryIconKeySchema, type Category, type CategoryIconKey, type LinkedShareItem } from 'shared-types'
-import { LinkIcon, MoreIcon } from '../../components/icons'
+import { MoreIcon } from '../../components/icons'
 import { CategoryIcon } from '../../components/categoryIcons'
 import { Modal } from '../../components/Modal'
 import { categoryColor } from '../../lib/categoryColor'
@@ -32,7 +32,7 @@ interface LinkedShareRowProps {
 /**
  * A cost a connected person paid and split with you, in your list of
  * transactions with them, laid out like your own cards there: the category
- * tile, their description, the category, In sync, and the transaction's
+ * tile, their description, the category, and the transaction's
  * full amount (like your own cards). Your part, and who paid what, are in
  * the view it opens (who paid, how it's split).
  */
@@ -46,7 +46,7 @@ export function LinkedShareRow({ item, name, categories, onClick }: LinkedShareR
   const category = categoryFor(item, categories)
   return (
     <li className="txn-item">
-      <button type="button" className="txn-row" aria-haspopup="dialog" aria-label={`${description}, ${total}, ${paid}, your part ${yours}, ${category?.label ?? 'Uncategorized'}, in sync`} onClick={onClick}>
+      <button type="button" className="txn-row" aria-haspopup="dialog" aria-label={`${description}, ${total}, ${paid}, your part ${yours}, ${category?.label ?? 'Uncategorized'}`} onClick={onClick}>
         <span className={`txn-category${category ? '' : ' is-empty'}`} style={category?.tint ? ({ '--category-color': category.tint } as CSSProperties) : undefined} aria-hidden="true">
           <CategoryIcon name={category?.icon ?? null} size={16} />
         </span>
@@ -56,10 +56,6 @@ export function LinkedShareRow({ item, name, categories, onClick }: LinkedShareR
           </span>
           <span className="txn-meta">
             <span className={`txn-meta-category${category ? '' : ' is-empty'}`}>{category?.label ?? 'Uncategorized'}</span>
-            <span className="txn-meta-note is-sync">
-              <LinkIcon />
-              In sync
-            </span>
           </span>
         </span>
         <span className="txn-amount">{total}</span>
@@ -89,7 +85,7 @@ export function LinkedShareModal({ item, name, onClose }: { item: LinkedShareIte
     </div>
   )
   return (
-    <Modal open onClose={onClose} title={item.description || 'Untitled'} description={[formatDate(item.date), `Shared by ${name}`, 'In sync'].join(' · ')}>
+    <Modal open onClose={onClose} title={item.description || 'Untitled'} description={[formatDate(item.date), `Shared by ${name}`].join(' · ')}>
       <section className="sheet-section" aria-labelledby="linked-paid">
         <h3 id="linked-paid" className="sheet-section-title">
           Who paid
