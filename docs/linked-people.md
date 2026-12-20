@@ -393,7 +393,7 @@ counts once.
 | Where | What |
 | --- | --- |
 | **Person page** | Everything syncs, so only **paybacks** carry a note: **Confirmed by both** (each of you has a transaction for it), **Only you recorded it**, or, on their unmatched paybacks, **Only *name* recorded it** (attention colour). Splits have no note. Unmatched paybacks already count in the balance. |
-| **An "Only *name* recorded it" card** | Opens **You paid Riley US$20.00** / **Riley paid you US$20.00**: it already counts, and **Link a transaction** lists your side of the same money (same amount and currency, the other direction), closest date first. With nothing to pick: "Nothing to link yet… link it when it shows up." |
+| **Opening any payback** | **One view for every payback** (`PaybackSheet`), the same for the payer and the payee, each from their side: the title says who paid whom back ("Alex paid you back" / "You paid Demo User back"); the subtitle has the date and the status (**Confirmed by both** / **Only you recorded it** / **Only Alex recorded it**); **Recorded by** lists **You** (your transaction, or "Not in your accounts yet") and **them** (their record, "Not recorded yet", or "Not on Frugal: only your record counts"), with amounts. On your own payback: **Not a payback** · **Change who paid**. On one only they recorded: **Link your transaction** (your side of the same money, closest date first; "Nothing to link yet" otherwise) · **Not now** · **Link transaction**. Splits keep *Who paid / How it's split*. |
 | **Someone paid you back / You paid someone back** | Two steps, in the standard fixed wizard frame (its size never changes, and no caption appears or disappears with the selection). **1. Who:** the people the balance runs the right way with, plus anyone who recorded **this** payment (listed as "Recorded this payment · …"). Settled people with no such record aren't listed. **2. Their record** (only when the chosen person recorded it): **Link to *name*'s record** (preselected when within a week; then confirmed by both, counted once) or **Record as a new payment**. |
 | **Invite page** | The inviter's paybacks are listed with the costs, and the status is the full balance (**You owe …**, **… owes you**, or **Settled up**). |
 
@@ -406,7 +406,9 @@ counts once.
 | `GET` | `/api/people/:id/payments/:shareId/candidates` | Your transactions that could be your side of their payback. |
 
 `PersonDetail` has `linkedPayments` (their unmatched paybacks) and each
-`PersonShareItem.match` (`matched` / `recorded` / `null`).
+`PersonShareItem.match` (`matched` / `recorded` / `null`). `SplitGroup.payback`
+(`GET /shares/:id`) has `connected` and the other side's matched record, for
+the payback view.
 
 ### Not done (v1)
 
