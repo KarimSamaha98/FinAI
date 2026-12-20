@@ -116,3 +116,42 @@ export function buildBuckets(from: string, to: string, granularity: BucketGranul
     label: format(m, 'MMM yyyy'),
   }))
 }
+
+/**
+ * Net worth is a stock (a balance on a given day), not a flow, so its chart can
+ * afford many more points than Insights' sums: daily up to about six months
+ * (Home's default range), weekly up to two years, monthly beyond.
+ */
+export function resolveNetWorthGranularity(from: string, to: string): BucketGranularity {
+  const days = differenceInCalendarDays(parseISO(to), parseISO(from)) + 1
+  if (days <= 186) return 'daily'
+  if (days <= 731) return 'weekly'
+  return 'monthly'
+}
+
+export interface NetWorthSample {
+  /** The bucket's first day (the point's stable key). */
+  start: string
+  /** The day the balance is taken: the bucket's last day, never past `to`. */
+  date: string
+  label: string
+}
+
+/**
+ * Where the net worth series samples balances for a range: one point per
+ * bucket, at the bucket's last day clipped to `to` (so the last point is never
+ * a future day). Daily and weekly points are labelled by the day sampled.
+ */
+export function netWorthSamples(from: string, to: string): { granularity: BucketGranularity; samples: NetWorthSample[] } {
+  const granularity = resolveNetWorthGranularity(from, to)
+  const toDate = parseISO(to)
+  const samples = buildBuckets(from, to, granularity).map((bucket) => {
+    const end = bucket.end < toDate ? bucket.end : toDate
+    return {
+      start: format(bucket.start, 'yyyy-MM-dd'),
+      date: format(end, 'yyyy-MM-dd'),
+      label: granularity === 'monthly' ? bucket.label : format(end, 'MMM d, yyyy'),
+    }
+  })
+  return { granularity, samples }
+}
