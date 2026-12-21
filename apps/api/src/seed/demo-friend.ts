@@ -10,7 +10,10 @@
  *   in the demo user's books); Riley recorded receiving it (a payment, in
  *   Riley's books). Both balances: the demo user owes Riley 45.
  * - Morgan Lee asked to connect with the demo user and is waiting: the demo
- *   user's Inbox has one request.
+ *   user's Notifications have one request.
+ * - The demo user hasn't opened Notifications since before Riley accepted,
+ *   so they also start with new updates: Riley accepted, and Riley's two
+ *   splits.
  *
  * Rows are inserted in each user's own tenant context — each side only
  * writes its own rows, as the app does.
@@ -59,9 +62,12 @@ export async function seedConnectedFriend({ db, demoUserId, demoName, demoAccoun
   const tickets = { id: randomUUID(), date: dayInMonth(reference, 0, 2), amount: -90, description: 'Concert tickets' }
   const sent = { id: randomUUID(), date: dayInMonth(reference, 1, 19), amount: -60, description: 'E-transfer to Riley' }
 
+  const requestedAt = new Date(`${dayInMonth(reference, 1, 1)}T12:00:00Z`)
   // The demo user asked Riley to connect; Riley accepted.
   const demoPaymentShareId = await runInTenantContext(db, demoUserId, async (tx) => {
-    await tx.insert(connectionRequests).values({ fromUserId: demoUserId, toUserId: friendUserId, createdAt: new Date(`${dayInMonth(reference, 1, 1)}T12:00:00Z`) })
+    await tx.insert(connectionRequests).values({ fromUserId: demoUserId, toUserId: friendUserId, createdAt: requestedAt })
+    // Last opened Notifications when asking: Riley's answer and splits are new.
+    await tx.update(profiles).set({ notificationsSeenAt: requestedAt }).where(eq(profiles.id, demoUserId))
     await tx.insert(transactions).values({ ...sent, userId: demoUserId, amount: sent.amount.toFixed(2), currencyCode: 'USD', accountId: demoAccountId, sourceType: 'manual' })
     const [riley] = await tx.insert(contacts).values({ userId: demoUserId, displayName: 'Riley', linkedUserId: friendUserId }).returning()
     // Paying Riley back: a payment. It syncs to Riley, who recorded the same money too (below).
@@ -81,15 +87,24 @@ export async function seedConnectedFriend({ db, demoUserId, demoName, demoAccoun
     )
     const [demoContact] = await tx.insert(contacts).values({ userId: friendUserId, displayName: demoName, linkedUserId: demoUserId }).returning()
     await tx.insert(transactionShares).values([
-      { userId: friendUserId, transactionId: groceries.id, contactId: demoContact.id, amount: '60', kind: 'split' },
-      { userId: friendUserId, transactionId: tickets.id, contactId: demoContact.id, amount: '45', kind: 'split' },
+      // Recorded on the day (when they show up in the demo user's Notifications).
+      { userId: friendUserId, transactionId: groceries.id, contactId: demoContact.id, amount: '60', kind: 'split', createdAt: new Date(`${groceries.date}T18:00:00Z`) },
+      { userId: friendUserId, transactionId: tickets.id, contactId: demoContact.id, amount: '45', kind: 'split', createdAt: new Date(`${tickets.date}T18:00:00Z`) },
       // The same $60 from Riley's side, linked to the demo user's record: confirmed by both, counted once.
-      { userId: friendUserId, transactionId: received.id, contactId: demoContact.id, amount: '-60', kind: 'payment', counterpartShareId: demoPaymentShareId },
+      {
+        userId: friendUserId,
+        transactionId: received.id,
+        contactId: demoContact.id,
+        amount: '-60',
+        kind: 'payment',
+        counterpartShareId: demoPaymentShareId,
+        createdAt: new Date(`${received.date}T18:00:00Z`),
+      },
     ])
   })
 }
 
-/** Morgan asked to connect with the demo user, who hasn't answered: a request waiting in the demo user's Inbox. */
+/** Morgan asked to connect with the demo user, who hasn't answered: a request waiting in the demo user's Notifications. */
 export async function seedPendingRequest({ db, demoUserId, demoName, requesterUserId }: Pick<SeedFriendsInput, 'db' | 'demoUserId' | 'demoName' | 'requesterUserId'>): Promise<void> {
   await runInTenantContext(db, requesterUserId, async (tx) => {
     await tx.update(profiles).set({ displayName: REQUESTER_NAME }).where(eq(profiles.id, requesterUserId))

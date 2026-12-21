@@ -34,6 +34,8 @@ export const profiles = pgTable('profiles', {
   avatarPath: text('avatar_path'),
   // Unique handle others find the user by ([a-z0-9_.]{3,20}; see *_linked_people.sql).
   username: text('username').notNull(),
+  // Updates (Notifications) up to this time have been seen.
+  notificationsSeenAt: timestamp('notifications_seen_at', { withTimezone: true }).notNull().defaultNow(),
   // Whether balances with people (owed to me / I owe) count in net worth.
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 })
@@ -230,7 +232,7 @@ export const transactionShares = pgTable('transaction_shares', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 })
 
-/** A request to connect two users' People (the Inbox). Visible to both; see *_linked_people.sql. */
+/** A request to connect two users' People (shown in Notifications). Visible to both; see *_linked_people.sql. */
 export const connectionRequests = pgTable('connection_requests', {
   id: uuid('id').primaryKey().defaultRandom(),
   fromUserId: uuid('from_user_id').notNull(),
@@ -238,7 +240,6 @@ export const connectionRequests = pgTable('connection_requests', {
   status: text('status', { enum: ['pending', 'accepted', 'declined', 'cancelled'] }).notNull().default('pending'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   respondedAt: timestamp('responded_at', { withTimezone: true }),
-  senderDismissedAt: timestamp('sender_dismissed_at', { withTimezone: true }),
   // Made when someone joined from the sender's invite link (see *_contact_invites.sql).
   viaInvite: boolean('via_invite').notNull().default(false),
 })

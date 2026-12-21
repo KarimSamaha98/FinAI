@@ -1,4 +1,4 @@
-import type { AcceptConnectionInput, AcceptInviteInput, AcceptInviteResult, Contact, ContactInvite, PaymentMatch, FrugalUserMatch, InboxItem, PeopleSummary, PersonDetail, SaveSplitInput, SettleUpCandidate, SettleUpInput, SplitGroup } from 'shared-types'
+import type { AcceptConnectionInput, AcceptInviteInput, AcceptInviteResult, Contact, ContactInvite, PaymentMatch, FrugalUserMatch, NotificationItem, PeopleSummary, PersonDetail, SaveSplitInput, SettleUpCandidate, SettleUpInput, SplitGroup } from 'shared-types'
 import { apiClient } from '../lib/apiClient'
 import { invalidateApi } from '../lib/queryClient'
 import { useApiQuery } from './useApiQuery'
@@ -40,12 +40,18 @@ export function useFrugalUserSearch(query: string) {
   return { matches: isSearchable(q) ? (data ?? NO_MATCHES) : NO_MATCHES, loading }
 }
 
-const NO_ITEMS: InboxItem[] = []
+const NO_ITEMS: NotificationItem[] = []
 
-/** Connection requests to answer, and answers to the user's requests. */
-export function useInbox() {
-  const { data, loading, error } = useApiQuery<InboxItem[]>('/inbox', { errorMessage: 'Failed to load your inbox' })
-  return { items: data ?? NO_ITEMS, loading, error }
+/**
+ * Notifications: requests to answer (`requests`, the rail's count) and
+ * updates about the user's own requests (`unseenUpdates`, the rail's dot).
+ */
+export function useNotifications() {
+  const { data, loading, error } = useApiQuery<NotificationItem[]>('/notifications', { errorMessage: 'Failed to load your notifications' })
+  const items = data ?? NO_ITEMS
+  const requests = items.filter((i) => i.kind === 'connection_request').length
+  const unseenUpdates = items.filter((i) => i.kind !== 'connection_request' && !i.seen).length
+  return { items, requests, unseenUpdates, loading, error }
 }
 
 const NO_CANDIDATES: SettleUpCandidate[] = []
@@ -102,8 +108,8 @@ export const peopleApi = {
   /** Accepts a connection request: as a new person, or linked to one you already have. */
   acceptRequest: (requestId: string, input: AcceptConnectionInput) => mutate(apiClient.post<Contact>(`/connections/requests/${requestId}/accept`, input)),
   declineRequest: (requestId: string) => mutate(apiClient.post<void>(`/connections/requests/${requestId}/decline`, {})),
-  /** Clears an answer to one of your requests from the inbox. */
-  dismissAnswer: (requestId: string) => mutate(apiClient.post<void>(`/connections/requests/${requestId}/dismiss`, {})),
+  /** The user opened Notifications: every update stops being new (clears the rail's dot). */
+  markNotificationsSeen: (upTo: string) => mutate(apiClient.post<void>('/notifications/seen', { upTo })),
   /** The person's invite link to Frugal (made the first time; the same link after that). */
   invite: (contactId: string) => mutate(apiClient.post<ContactInvite>(`/contacts/${contactId}/invite`)),
   /** Redeems an invite as the signed-in user: connects them with whoever sent it. */

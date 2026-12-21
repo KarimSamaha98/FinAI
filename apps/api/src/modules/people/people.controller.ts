@@ -1,5 +1,5 @@
 import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, Put, Query, UseGuards } from '@nestjs/common'
-import { AcceptConnectionInputSchema, CreateContactInputSchema, LinkContactInputSchema, SaveSplitInputSchema, SettleUpInputSchema, UpdateContactInputSchema } from 'shared-types'
+import { AcceptConnectionInputSchema, CreateContactInputSchema, LinkContactInputSchema, MarkNotificationsSeenInputSchema, SaveSplitInputSchema, SettleUpInputSchema, UpdateContactInputSchema } from 'shared-types'
 import { SupabaseAuthGuard } from '../auth/supabase-auth.guard.js'
 import { CurrentUserId } from '../auth/current-user-id.decorator.js'
 import { PeopleService } from './people.service.js'
@@ -146,22 +146,23 @@ export class ConnectionsController {
   decline(@CurrentUserId() userId: string, @Param('id') id: string) {
     return this.people.declineRequest(userId, id)
   }
-
-  @Post('requests/:id/dismiss')
-  @HttpCode(204)
-  dismiss(@CurrentUserId() userId: string, @Param('id') id: string) {
-    return this.people.dismissAnswer(userId, id)
-  }
 }
 
-/** What's waiting for the user (connection requests, and answers to theirs). */
-@Controller('inbox')
+/** Requests to answer, and updates (answers to the user's own requests). */
+@Controller('notifications')
 @UseGuards(SupabaseAuthGuard)
-export class InboxController {
+export class NotificationsController {
   constructor(@Inject(PeopleService) private readonly people: PeopleService) {}
 
   @Get()
   list(@CurrentUserId() userId: string) {
-    return this.people.inbox(userId)
+    return this.people.notifications(userId)
+  }
+
+  /** The user opened Notifications: updates up to `upTo` stop being new. */
+  @Post('seen')
+  @HttpCode(204)
+  seen(@CurrentUserId() userId: string, @Body() body: unknown) {
+    return this.people.markNotificationsSeen(userId, MarkNotificationsSeenInputSchema.parse(body ?? {}))
   }
 }

@@ -96,14 +96,33 @@ export const FrugalUserMatchSchema = z.object({
 });
 export type FrugalUserMatch = z.infer<typeof FrugalUserMatchSchema>;
 
-// ── Inbox ──────────────────────────────────────────────────────────────────
+// ── Notifications ──────────────────────────────────────────────────────────
+
+/** Every update has when it happened and whether the user has seen it. */
+const UpdateFields = {
+  at: z.string().datetime(),
+  /** The user opened Notifications after it happened. */
+  seen: z.boolean(),
+};
 
 /**
- * What's waiting for the user:
- * - connection_request: someone wants to connect (accept or decline);
- * - connection_answer: someone answered the user's request (dismiss).
+ * What the user is told about. A **request** is something to answer; it stays
+ * until answered and is the count on the rail:
+ * - connection_request: someone wants to connect (accept or decline).
+ *
+ * An **update** is news, nothing to do; new until the user opens
+ * Notifications (the rail's dot):
+ * - connection_accepted_by_you: the user accepted someone's request (always
+ *   seen: they did it). Declined requests aren't listed;
+ * - connection_answer: someone answered the user's request (`viaInvite`:
+ *   they joined or connected from the user's invite link instead);
+ * - shared_with_you: a connected user split money they paid out with the user
+ *   (`amount`: the user's part, what they owe now; it syncs);
+ * - paid_you_back: a connected user recorded paying the user back (`amount`,
+ *   positive). It syncs to the user's balance; if the user records the same
+ *   money too, they link the two on the person's page.
  */
-export const InboxItemSchema = z.discriminatedUnion("kind", [
+export const NotificationItemSchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("connection_request"),
     requestId: z.string().uuid(),
@@ -117,10 +136,51 @@ export const InboxItemSchema = z.discriminatedUnion("kind", [
     accepted: z.boolean(),
     /** They joined (or connected) from the user's invite link, rather than answering a request. */
     viaInvite: z.boolean(),
-    answeredAt: z.string().datetime(),
+    ...UpdateFields,
+  }),
+  z.object({
+    kind: z.literal("connection_accepted_by_you"),
+    requestId: z.string().uuid(),
+    from: FrugalUserMatchSchema,
+    /** The user's person for them, while still linked (their page). */
+    contactId: z.string().uuid().nullable(),
+    ...UpdateFields,
+  }),
+  z.object({
+    kind: z.literal("shared_with_you"),
+    shareId: z.string().uuid(),
+    from: FrugalUserMatchSchema,
+    /** The user's person for them (their page). */
+    contactId: z.string().uuid(),
+    description: z.string(),
+    date: z.string(),
+    currencyCode: z.string(),
+    /** The user's part (positive). */
+    amount: z.number(),
+    /** What they paid in all (positive). */
+    total: z.number(),
+    ...UpdateFields,
+  }),
+  z.object({
+    kind: z.literal("paid_you_back"),
+    shareId: z.string().uuid(),
+    from: FrugalUserMatchSchema,
+    contactId: z.string().uuid(),
+    description: z.string(),
+    date: z.string(),
+    currencyCode: z.string(),
+    /** What they paid the user (positive). */
+    amount: z.number(),
+    ...UpdateFields,
   }),
 ]);
-export type InboxItem = z.infer<typeof InboxItemSchema>;
+export type NotificationItem = z.infer<typeof NotificationItemSchema>;
+
+/** Marks updates seen up to `upTo` (the newest one shown); now if left out. */
+export const MarkNotificationsSeenInputSchema = z.object({
+  upTo: z.string().datetime().optional(),
+});
+export type MarkNotificationsSeenInput = z.infer<typeof MarkNotificationsSeenInputSchema>;
 
 /**
  * Accept a connection request: link one of the user's people to the sender

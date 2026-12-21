@@ -10,7 +10,7 @@ import { ChartsPage } from '../features/charts/ChartsPage'
 import { InsightTransactionsPage } from '../features/charts/InsightTransactionsPage'
 import { SettingsPage } from '../features/settings/SettingsPage'
 import { PeopleRedirect, PersonRedirect, SharedPage } from '../features/people/SharedPage'
-import { InboxPage } from '../features/inbox/InboxPage'
+import { NotificationsPage } from '../features/notifications/NotificationsPage'
 import { InvitePage } from '../features/invite/InvitePage'
 import { JoinGroupPage } from '../features/expense-groups/JoinGroupPage'
 
@@ -42,8 +42,10 @@ export const router = createBrowserRouter([
           // The page used to be People.
           { path: 'people', element: <PeopleRedirect /> },
           { path: 'people/:contactId', element: <PersonRedirect /> },
-          // Connection requests from other Frugal users, and answers to the user's own.
-          { path: 'inbox', element: <InboxPage /> },
+          // Requests to answer (connection requests) and updates (answers to the user's own).
+          { path: 'notifications', element: <NotificationsPage /> },
+          // Notifications used to be called the Inbox.
+          { path: 'inbox', element: <Navigate to="/notifications" replace /> },
         ],
       },
     ],

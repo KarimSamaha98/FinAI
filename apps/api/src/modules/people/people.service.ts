@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common'
-import { and, desc, eq, gt, inArray, isNull, lt, lte, notInArray, sql } from 'drizzle-orm'
+import { and, desc, eq, gt, inArray, lt, lte, notInArray, sql } from 'drizzle-orm'
 import { format } from 'date-fns'
 import {
   sharesProblem,
@@ -10,9 +10,10 @@ import {
   type ContactLink,
   type CreateContactInput,
   type FrugalUserMatch,
-  type InboxItem,
+  type NotificationItem,
   type LinkContactInput,
   type LinkedPaymentItem,
+  type MarkNotificationsSeenInput,
   type LinkedShareItem,
   type PaymentMatch,
   type PeopleSummary,
@@ -29,7 +30,7 @@ import {
 import { DB } from '../../db/db.module.js'
 import type { Db } from '../../db/client.js'
 import { runInTenantContext } from '../../db/tenant-context.js'
-import { accounts, categories, connectionRequests, contacts, monthSplits, transactionGroupMembers, transactionShares, transactions } from '../../db/schema.js'
+import { accounts, categories, connectionRequests, contacts, monthSplits, profiles, transactionGroupMembers, transactionShares, transactions } from '../../db/schema.js'
 import { loadHomeCurrency } from '../../common/profile.js'
 import { mapPostgresError } from '../../common/postgres-error.js'
 import { ExchangeRatesService } from '../exchange-rates/exchange-rates.service.js'
@@ -78,6 +79,15 @@ function daysBetween(a: string, b: string): number {
 
 type Links = Map<string, ContactLink>
 
+/**
+ * How many updates Notifications lists: every new one, then the newest seen
+ * ones up to this many in all (by count, not age, so seeing an update never
+ * makes it disappear).
+ */
+const NOTIFICATION_HISTORY_LIMIT = 20
+/** How many of each source to read: enough for every new update in practice. */
+const NOTIFICATION_READ_LIMIT = 100
+
 function toContact(row: ContactRow, links: Links, invites: Map<string, ContactInvite> = new Map()): Contact {
   const link = links.get(row.id) ?? null
   return { id: row.id, displayName: row.displayName, link, invite: link ? null : (invites.get(row.id) ?? null), createdAt: row.createdAt.toISOString() }
@@ -86,6 +96,20 @@ function toContact(row: ContactRow, links: Links, invites: Map<string, ContactIn
 /** Plain link info (without the linked user id, which the API never returns). */
 function publicLinks(links: Map<string, ContactLink & { linkedUserId: string }>): Links {
   return new Map([...links].map(([id, { status, username, frugalName }]) => [id, { status, username, frugalName }]))
+}
+
+/** A row of linked_share_notices(): a split or pay-back a connected user recorded with the user. */
+interface ShareNoticeRow extends Record<string, unknown> {
+  share_id: string
+  kind: 'split' | 'payment'
+  from_user_id: string
+  my_contact_id: string
+  amount: string
+  currency_code: string
+  description: string | null
+  transaction_date: string | Date
+  transaction_amount: string
+  created_at: string | Date
 }
 
 interface FrugalUserRow extends Record<string, unknown> {
@@ -215,28 +239,110 @@ export class PeopleService {
     })
   }
 
-  /** Requests to answer, and answers to the user's requests not dismissed yet; newest first. */
-  async inbox(userId: string): Promise<InboxItem[]> {
+  /**
+   * Requests to answer (until answered), and updates: requests the user
+   * accepted, answers to the user's own requests, and splits and pay-backs connected users recorded with
+   * them. An update is new (`seen: false`) when it happened after the user's
+   * watermark (`profiles.notifications_seen_at`); new ones are always listed,
+   * then seen ones up to NOTIFICATION_HISTORY_LIMIT updates in all. Requests
+   * first, then updates, each newest first.
+   */
+  async notifications(userId: string): Promise<NotificationItem[]> {
     return runInTenantContext(this.db, userId, async (tx) => {
+      const [profile] = await tx.select({ seenAt: profiles.notificationsSeenAt }).from(profiles).where(eq(profiles.id, userId))
+      const seenAt = profile?.seenAt ?? new Date()
+      const update = (at: Date) => ({ at: at.toISOString(), seen: at <= seenAt })
+
+      const people = new Map<string, FrugalUserMatch | null>()
+      const who = async (otherUserId: string) => {
+        if (!people.has(otherUserId)) people.set(otherUserId, await this.profileOf(tx, otherUserId))
+        return people.get(otherUserId) ?? null
+      }
+
+      const items: (NotificationItem & { sortAt: string })[] = []
       const incoming = await tx
         .select()
         .from(connectionRequests)
         .where(and(eq(connectionRequests.toUserId, userId), eq(connectionRequests.status, 'pending')))
+      for (const r of incoming) {
+        const from = await who(r.fromUserId)
+        if (from) items.push({ kind: 'connection_request', requestId: r.id, from, createdAt: r.createdAt.toISOString(), sortAt: r.createdAt.toISOString() })
+      }
+
+      // Requests the user accepted stay, as "You're now connected with …":
+      // seen already (they did it), opening that person while still linked.
+      // Declined ones just go (a later request from them is a fresh one).
+      const accepted = await tx
+        .select()
+        .from(connectionRequests)
+        .where(and(eq(connectionRequests.toUserId, userId), eq(connectionRequests.status, 'accepted')))
+        .orderBy(desc(connectionRequests.respondedAt))
+        .limit(NOTIFICATION_READ_LIMIT)
+      const contactByUser = new Map(
+        (await tx.select({ id: contacts.id, linkedUserId: contacts.linkedUserId }).from(contacts)).filter((c) => c.linkedUserId).map((c) => [c.linkedUserId!, c.id]),
+      )
+      for (const r of accepted) {
+        const from = await who(r.fromUserId)
+        const at = (r.respondedAt ?? r.createdAt).toISOString()
+        if (from) items.push({ kind: 'connection_accepted_by_you', requestId: r.id, from, contactId: contactByUser.get(r.fromUserId) ?? null, at, seen: true, sortAt: at })
+      }
+
       const answered = await tx
         .select()
         .from(connectionRequests)
-        .where(and(eq(connectionRequests.fromUserId, userId), inArray(connectionRequests.status, ['accepted', 'declined']), isNull(connectionRequests.senderDismissedAt)))
-      const items: (InboxItem & { at: string })[] = []
-      for (const r of incoming) {
-        const from = await this.profileOf(tx, r.fromUserId)
-        if (from) items.push({ kind: 'connection_request', requestId: r.id, from, createdAt: r.createdAt.toISOString(), at: r.createdAt.toISOString() })
-      }
+        .where(and(eq(connectionRequests.fromUserId, userId), inArray(connectionRequests.status, ['accepted', 'declined'])))
+        .orderBy(desc(connectionRequests.respondedAt))
+        .limit(NOTIFICATION_READ_LIMIT)
       for (const r of answered) {
-        const to = await this.profileOf(tx, r.toUserId)
-        const answeredAt = (r.respondedAt ?? r.createdAt).toISOString()
-        if (to) items.push({ kind: 'connection_answer', requestId: r.id, to, accepted: r.status === 'accepted', viaInvite: r.viaInvite, answeredAt, at: answeredAt })
+        const to = await who(r.toUserId)
+        const at = r.respondedAt ?? r.createdAt
+        if (to) items.push({ kind: 'connection_answer', requestId: r.id, to, accepted: r.status === 'accepted', viaInvite: r.viaInvite, ...update(at), sortAt: at.toISOString() })
       }
-      return items.sort((a, b) => b.at.localeCompare(a.at)).map(({ at: _at, ...item }) => item)
+
+      const notices = [...(await tx.execute<ShareNoticeRow>(sql`select * from linked_share_notices(${NOTIFICATION_READ_LIMIT}::integer)`))]
+      for (const n of notices) {
+        const from = await who(n.from_user_id)
+        if (!from) continue
+        const at = new Date(n.created_at)
+        const common = {
+          shareId: n.share_id,
+          from,
+          contactId: n.my_contact_id,
+          description: n.description || 'Untitled',
+          date: typeof n.transaction_date === 'string' ? n.transaction_date : format(n.transaction_date, 'yyyy-MM-dd'),
+          currencyCode: n.currency_code,
+          amount: Math.abs(roundMoney(Number(n.amount))),
+          ...update(at),
+          sortAt: at.toISOString(),
+        }
+        if (n.kind === 'split') items.push({ kind: 'shared_with_you', ...common, total: Math.abs(roundMoney(Number(n.transaction_amount))) })
+        else items.push({ kind: 'paid_you_back', ...common })
+      }
+
+      items.sort((a, b) => b.sortAt.localeCompare(a.sortAt))
+      const requests = items.filter((i) => i.kind === 'connection_request')
+      const updates = items.filter((i) => i.kind !== 'connection_request')
+      const unseen = updates.filter((u) => !u.seen).length
+      let seenRoom = Math.max(0, NOTIFICATION_HISTORY_LIMIT - unseen)
+      const listed = updates.filter((u) => !u.seen || seenRoom-- > 0)
+      return [...requests, ...listed].map(({ sortAt: _sortAt, ...item }) => item)
+    })
+  }
+
+  /**
+   * The user opened Notifications: updates up to `upTo` (the newest one
+   * shown; now if not given, never later) are seen. Never moves back.
+   */
+  async markNotificationsSeen(userId: string, input: MarkNotificationsSeenInput): Promise<void> {
+    const now = new Date()
+    // +1 ms: timestamps reach the web in milliseconds, the database keeps microseconds.
+    const asked = input.upTo ? new Date(new Date(input.upTo).getTime() + 1) : now
+    const upTo = asked < now ? asked : now
+    return runInTenantContext(this.db, userId, async (tx) => {
+      await tx
+        .update(profiles)
+        .set({ notificationsSeenAt: sql`greatest(${profiles.notificationsSeenAt}, ${upTo.toISOString()}::timestamptz)` })
+        .where(eq(profiles.id, userId))
     })
   }
 
@@ -274,18 +380,6 @@ export class PeopleService {
     return runInTenantContext(this.db, userId, async (tx) => {
       const request = await this.requirePendingRequestTo(tx, userId, requestId)
       await tx.update(connectionRequests).set({ status: 'declined', respondedAt: new Date() }).where(eq(connectionRequests.id, request.id))
-    })
-  }
-
-  /** The sender has seen the answer to their request: it leaves their Inbox. */
-  async dismissAnswer(userId: string, requestId: string): Promise<void> {
-    return runInTenantContext(this.db, userId, async (tx) => {
-      const [row] = await tx
-        .update(connectionRequests)
-        .set({ senderDismissedAt: new Date() })
-        .where(and(eq(connectionRequests.id, requestId), eq(connectionRequests.fromUserId, userId)))
-        .returning({ id: connectionRequests.id })
-      if (!row) throw new NotFoundException('Request not found')
     })
   }
 

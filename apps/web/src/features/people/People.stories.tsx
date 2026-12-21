@@ -8,9 +8,9 @@ import { SharedCard } from './SharedCard'
 import { PersonInitials } from './PersonInitials'
 import { AcceptRequestSheet, AddPersonSheet, LinkPersonSheet } from './AddPersonSheet'
 import { FrugalUserSearch } from './FrugalUserSearch'
-import { InboxPage } from '../inbox/InboxPage'
+import { NotificationsPage } from '../notifications/NotificationsPage'
 import { withApiData } from '../../stories/apiData'
-import { accountSummaries, categories, contacts, inboxItems, linkedSam, linkedSamDetail, paymentCandidates, samRecordedPayback, peopleSummary, pendingSam, pendingSamDetail, samDetail, samSummary, groupSummaries } from '../../stories/fixtures'
+import { accountSummaries, categories, contacts, notificationItems, linkedSam, linkedSamDetail, paymentCandidates, samRecordedPayback, peopleSummary, pendingSam, pendingSamDetail, samDetail, samSummary, groupSummaries } from '../../stories/fixtures'
 
 /**
  * People: the People page, a person's page, and Home's People card.
@@ -29,7 +29,7 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 const sam = contacts[0]
-const base = { '/accounts': accountSummaries, '/categories': categories, '/contacts': contacts, '/people': peopleSummary, '/inbox': [], '/expense-groups': groupSummaries }
+const base = { '/accounts': accountSummaries, '/categories': categories, '/contacts': contacts, '/people': peopleSummary, '/notifications': [], '/expense-groups': groupSummaries }
 const matches = [
   { username: 'samlee', displayName: 'Sam Lee' },
   { username: 'sammy.k', displayName: 'Sammy Kim' },
@@ -136,16 +136,28 @@ export const LinkExistingPerson: Story = {
   render: () => <LinkPersonSheet contactId={sam.id} name={sam.displayName} onClose={() => {}} />,
 }
 
+const morganRequest = notificationItems.find((i) => i.kind === 'connection_request')!
+
 /** Accepting a request: as a new person, or as someone already in your People. */
 export const AcceptRequest: Story = {
   decorators: [withApiData(base)],
-  render: () => <AcceptRequestSheet requestId={inboxItems[0].requestId} from={{ username: 'morgan', displayName: 'Morgan Lee' }} onClose={() => {}} />,
+  render: () => <AcceptRequestSheet requestId={morganRequest.requestId} from={{ username: 'morgan', displayName: 'Morgan Lee' }} onClose={() => {}} />,
 }
 
-/** The Inbox: a request to answer, an answer to one of yours, and someone who joined from your invite. */
-export const Inbox: Story = {
-  decorators: [withApiData({ ...base, '/inbox': inboxItems })],
-  render: () => <InboxPage />,
+/**
+ * Notifications: one list, one line per row. A request to answer (with
+ * buttons) first, then updates (nothing to do: a new one has a dot until you
+ * leave the page; seen ones stay as history).
+ */
+export const Notifications: Story = {
+  decorators: [withApiData({ ...base, '/notifications': notificationItems })],
+  render: () => <NotificationsPage />,
+}
+
+/** Notifications with nothing in them. */
+export const NotificationsEmpty: Story = {
+  decorators: [withApiData(base)],
+  render: () => <NotificationsPage />,
 }
 
 /** The Shared page with nothing selected: groups, then people, each with the user's balance. */

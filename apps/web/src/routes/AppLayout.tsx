@@ -4,8 +4,8 @@ import { supabase } from '../lib/supabaseClient'
 import { IconButton } from '../components/IconButton'
 import { BrandLockup } from '../components/BrandMark'
 import { Avatar } from '../components/Avatar'
-import { CloseIcon, HomeIcon, InboxIcon, InsightsIcon, LogoutIcon, MenuIcon, PeopleIcon, SettingsIcon, TransactionIcon } from '../components/icons'
-import { useInbox } from '../hooks/usePeople'
+import { BellIcon, CloseIcon, HomeIcon, InsightsIcon, LogoutIcon, MenuIcon, PeopleIcon, SettingsIcon, TransactionIcon } from '../components/icons'
+import { useNotifications } from '../hooks/usePeople'
 import { useProfile } from '../hooks/useProfile'
 import { DrawerProvider } from '../context/DrawerContext'
 import { PrivacyProvider } from '../context/PrivacyContext'
@@ -15,7 +15,7 @@ const NAV_LINKS = [
   { to: '/accounts', label: 'Transactions', icon: TransactionIcon },
   { to: '/insights', label: 'Insights', icon: InsightsIcon },
   { to: '/shared', label: 'Shared', icon: PeopleIcon },
-  { to: '/inbox', label: 'Inbox', icon: InboxIcon },
+  { to: '/notifications', label: 'Notifications', icon: BellIcon },
   { to: '/settings', label: 'Settings', icon: SettingsIcon },
 ]
 
@@ -37,8 +37,9 @@ export function AppLayout() {
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const { profile } = useProfile()
-  // Waiting in the Inbox: shown as a count on its rail link.
-  const { items: inboxItems } = useInbox()
+  // Notifications' rail link: a count of requests to answer; with none, a dot
+  // for updates not seen yet (opening the page clears it).
+  const { requests, unseenUpdates } = useNotifications()
   const [menuOpen, setMenuOpen] = useState(false)
   const menuButtonRef = useRef<HTMLButtonElement>(null)
   const railRef = useRef<HTMLElement>(null)
@@ -94,13 +95,16 @@ export function AppLayout() {
         </div>
         <nav className="app-rail-nav" aria-label="Primary">
           {NAV_LINKS.map(({ to, label, icon: Icon }) => {
-            const count = to === '/inbox' ? inboxItems.length : 0
+            const isNotifications = to === '/notifications'
+            const count = isNotifications ? requests : 0
+            const dot = isNotifications && count === 0 && unseenUpdates > 0
+            const a11yLabel = count ? `${label}, ${count} to answer` : dot ? `${label}, new updates` : label
             return (
               <NavLink
                 key={to}
                 to={to}
                 end={to === '/'}
-                aria-label={count ? `${label}, ${count} waiting` : label}
+                aria-label={a11yLabel}
                 className={({ isActive }) => `app-rail-link${isActive ? ' active' : ''}`}
               >
                 <Icon />
@@ -110,6 +114,7 @@ export function AppLayout() {
                     {count}
                   </span>
                 )}
+                {dot && <span className="app-rail-dot" aria-hidden="true" />}
               </NavLink>
             )
           })}
