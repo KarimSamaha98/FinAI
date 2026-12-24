@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import type { ExpenseGroupSummary } from 'shared-types'
 import { Card } from '../../components/Card'
-import { PlusIcon } from '../../components/icons'
 import { SharedRow } from '../people/SharedRow'
 import { GroupAvatar } from './GroupDetail'
 import { groupMembersLine } from './groupText'
@@ -10,7 +9,6 @@ interface GroupsListProps {
   groups: ExpenseGroupSummary[]
   selectedId: string | null
   onSelect: (groupId: string) => void
-  onCreate: () => void
 }
 
 /**
@@ -18,7 +16,7 @@ interface GroupsListProps {
  * the same way: each with who's in it and the user's balance in it.
  * Archived groups fold away under "Show archived".
  */
-export function GroupsList({ groups, selectedId, onSelect, onCreate }: GroupsListProps) {
+export function GroupsList({ groups, selectedId, onSelect }: GroupsListProps) {
   const [showArchived, setShowArchived] = useState(false)
   const active = groups.filter((g) => !g.archived)
   const archived = groups.filter((g) => g.archived)
@@ -28,9 +26,6 @@ export function GroupsList({ groups, selectedId, onSelect, onCreate }: GroupsLis
     <Card className="people-list">
       <div className="shared-section-head">
         <h2 className="shared-section-title">Groups</h2>
-        <button type="button" className="text-button" onClick={onCreate}>
-          <PlusIcon /> New group
-        </button>
       </div>
       {shown.length === 0 ? (
         <p className="shared-section-hint">

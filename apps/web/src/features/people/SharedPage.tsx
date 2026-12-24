@@ -61,6 +61,12 @@ export function SharedPage() {
       <PageHeader title="Shared" description="Your groups for trips and events, and everyone you split costs with: where you stand with each." actions={
           <>
             <PrivacyToggle variant="filled" size="regular" />
+            <Button variant="secondary" onClick={() => setCreatingGroup(true)}>
+              <PlusIcon /> Add group
+            </Button>
+            <Button variant="primary" onClick={() => setAdding(true)}>
+              <PlusIcon /> Add person
+            </Button>
           </>
         }
       />
@@ -97,7 +103,7 @@ export function SharedPage() {
                   Add person
                 </Button>
                 <Button variant="primary" onClick={() => setCreatingGroup(true)}>
-                  New group
+                  Add group
                 </Button>
               </div>
             }
@@ -106,8 +112,8 @@ export function SharedPage() {
       ) : (
         <div className={`people-page${hasSelection ? ' has-selection' : ''}`}>
           <div className="people-sidebar">
-          <GroupsList groups={groups} selectedId={selectedGroup} onSelect={(id) => updateParams({ group: id, selected: null, tab: null })} onCreate={() => setCreatingGroup(true)} />
-          <PeopleList contacts={rows} balanceById={balanceById} currency={currency} selectedId={selected} onSelect={(id) => updateParams({ selected: id, group: null, tab: null })} onAdd={() => setAdding(true)} />
+          <GroupsList groups={groups} selectedId={selectedGroup} onSelect={(id) => updateParams({ group: id, selected: null, tab: null })} />
+          <PeopleList contacts={rows} balanceById={balanceById} currency={currency} selectedId={selected} onSelect={(id) => updateParams({ selected: id, group: null, tab: null })} />
           </div>
           {selectedGroup ? (
             <GroupDetail key={selectedGroup} groupId={selectedGroup} onBack={() => updateParams({ group: null })} />
@@ -132,7 +138,6 @@ interface PeopleListProps {
   currency: string | undefined
   selectedId: string | null
   onSelect: (contactId: string) => void
-  onAdd: () => void
 }
 
 /** A person's line under their name: whether they're on Frugal with you. */
@@ -144,14 +149,11 @@ function personLine(contact: Contact): string | undefined {
 }
 
 /** Everyone the user has added, beside their groups and laid out the same way. */
-function PeopleList({ contacts, balanceById, currency, selectedId, onSelect, onAdd }: PeopleListProps) {
+function PeopleList({ contacts, balanceById, currency, selectedId, onSelect }: PeopleListProps) {
   return (
     <Card className="people-list">
       <div className="shared-section-head">
         <h2 className="shared-section-title">People</h2>
-        <button type="button" className="text-button" onClick={onAdd}>
-          <PlusIcon /> Add person
-        </button>
       </div>
       {contacts.length === 0 ? (
         <p className="shared-section-hint">Add someone to split costs with one by one, outside any group.</p>

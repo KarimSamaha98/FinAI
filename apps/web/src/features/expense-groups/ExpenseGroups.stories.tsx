@@ -149,7 +149,6 @@ export const ListOfGroups: Story = {
           ]}
           selectedId={selected}
           onSelect={setSelected}
-          onCreate={() => {}}
         />
       </div>
     )
