@@ -20,7 +20,7 @@ import { EntryEditor, type EntryPrefill } from './EntryEditor'
 import { EntryModal } from './EntryModal'
 import { GroupInviteDialog } from './GroupInviteDialog'
 import { GroupMembersSheet } from './GroupMembersSheet'
-import { memberName, moneyText, paymentTitle } from './groupText'
+import { memberName, paymentTitle } from './groupText'
 import { GroupTotals } from './GroupTotals'
 import { Balance, StatusPill } from '../../components/Balance'
 import { balanceLabel, balanceTone } from '../../lib/balance'
@@ -98,11 +98,7 @@ export function GroupView({ group, onBack }: { group: ExpenseGroupDetail; onBack
         <GroupAvatar size="lg" />
         <div className="person-hero-text">
           <h2 className="person-hero-name">{summary.name}</h2>
-          <span className="person-hero-handle">
-            {summary.memberCount} {summary.memberCount === 1 ? 'member' : 'members'}
-            {summary.totalSpent.length > 0 && ` · ${moneyText(summary.totalSpent)} spent`}
-            {summary.archived && ' · Archived'}
-          </span>
+          {summary.archived && <span className="person-hero-handle">Archived</span>}
           <Balance subject="you" amount={summary.yourNetHome} currencyCode={summary.homeCurrencyCode} size="lg" stacked />
           {multiCurrency && !hidden && (
             <span className="person-hero-detail">

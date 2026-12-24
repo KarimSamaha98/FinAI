@@ -49,7 +49,7 @@ export function GroupTotals({ group }: { group: ExpenseGroupDetail }) {
   const total = group.group.totalSpent.find((m) => m.currencyCode === currency)?.amount ?? 0
   const mine = me ? perMember.get(me.id) : undefined
   const costCount = group.entries.filter((e) => e.kind === 'cost' && e.currencyCode === currency).length
-  const average = series.buckets.length ? total / series.buckets.length : 0
+  const average = series.span ? total / series.span : 0
   const rows = group.members
     .map((m) => ({ member: m, ...(perMember.get(m.id) ?? { paid: 0, share: 0 }) }))
     .filter((r) => r.paid || r.share)
@@ -96,7 +96,7 @@ export function GroupTotals({ group }: { group: ExpenseGroupDetail }) {
                 width={60}
               />
               <Tooltip content={<SpendTooltip currencyCode={currency} granularity={series.granularity} />} cursor={{ fill: 'var(--fill-quaternary)' }} isAnimationActive={false} />
-              <Bar dataKey="total" fill="var(--outflow)" maxBarSize={32} radius={[4, 4, 0, 0]} {...barAnimation} />
+              <Bar dataKey="total" fill="var(--outflow)" maxBarSize={24} radius={[4, 4, 0, 0]} {...barAnimation} />
             </BarChart>
           </ResponsiveContainer>
         </div>
