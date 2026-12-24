@@ -28,19 +28,45 @@ const updateKey = (u: Update) => `${u.kind}-${'shareId' in u ? u.shareId : u.req
  *   one just goes), someone answered the user's request, split a cost with
  *   them, or paid them back (all but answers open that person). Opening this page marks them seen up to the newest one
  *   shown, which clears the rail's dot; the ones that were new keep their
- *   marker until the user leaves, and the newest seen ones stay listed.
+ *   marker until the user leaves. The first page lists 20 updates (or every
+ *   new one); "Show more" adds 20 older ones at a time, back to the start.
  */
 export function NotificationsPage() {
-  const { items, loading, error } = useNotifications()
+  const { items, hasMore: firstHasMore, loading, error } = useNotifications()
   const [accepting, setAccepting] = useState<{ requestId: string; from: FrugalUserMatch } | null>(null)
   const requests = items.filter((i): i is Request => i.kind === 'connection_request')
-  const updates = items.filter((i): i is Update => i.kind !== 'connection_request')
+  const firstUpdates = items.filter((i): i is Update => i.kind !== 'connection_request')
+
+  // "Show more": older pages, appended below the first (which refreshes on
+  // every write; an update on both is listed once).
+  const [older, setOlder] = useState<{ updates: Update[]; hasMore: boolean } | null>(null)
+  const [loadingMore, setLoadingMore] = useState(false)
+  const [moreError, setMoreError] = useState<string | null>(null)
+  const firstKeys = new Set(firstUpdates.map(updateKey))
+  const updates = [...firstUpdates, ...(older?.updates ?? []).filter((u) => !firstKeys.has(updateKey(u)))]
+  const hasMore = older ? older.hasMore : firstHasMore
+
+  async function showMore() {
+    const oldest = updates[updates.length - 1]
+    if (!oldest) return
+    setLoadingMore(true)
+    setMoreError(null)
+    try {
+      const page = await peopleApi.olderNotifications(oldest.at)
+      const next = page.items.filter((i): i is Update => i.kind !== 'connection_request')
+      setOlder((prev) => ({ updates: [...(prev?.updates ?? []), ...next], hasMore: page.hasMore }))
+    } catch (err) {
+      setMoreError(apiErrorMessage(err, 'Couldn’t load older notifications. Try again.'))
+    } finally {
+      setLoadingMore(false)
+    }
+  }
 
   // Updates that were new when the page was opened: they keep their "New"
   // marker for this visit, while the server already counts them as seen.
   const [newKeys, setNewKeys] = useState<ReadonlySet<string>>(() => new Set())
   const marking = useRef(false)
-  const unseen = updates.filter((u) => !u.seen)
+  const unseen = firstUpdates.filter((u) => !u.seen)
   const unseenKey = unseen.map(updateKey).join(',')
   const newestUnseen = unseen.reduce<string | null>((max, u) => (max === null || u.at > max ? u.at : max), null)
   useEffect(() => {
@@ -84,6 +110,18 @@ export function NotificationsPage() {
               <UpdateRow key={updateKey(item)} item={item} isNew={newKeys.has(updateKey(item)) || !item.seen} />
             ))}
           </ul>
+          {moreError && (
+            <div className="notification-more">
+              <Alert variant="error">{moreError}</Alert>
+            </div>
+          )}
+          {hasMore && (
+            <div className="notification-more">
+              <Button variant="ghost" loading={loadingMore} onClick={() => void showMore()}>
+                Show more
+              </Button>
+            </div>
+          )}
         </Card>
       )}
       {accepting && <AcceptRequestSheet requestId={accepting.requestId} from={accepting.from} onClose={() => setAccepting(null)} />}

@@ -43,13 +43,14 @@ create or replace function connection_requests_guard() returns trigger
 -- ── Cross-user read: shares connected users made with the caller ───────────
 
 -- What connected users recorded with the caller, newest first (at most
--- `max_rows`), for Notifications: a split of money they paid out (it syncs:
+-- `max_rows`; only older than `before` when given, for "Show more"), for
+-- Notifications: a split of money they paid out (it syncs:
 -- the caller owes their part), or a payment of money they paid out to the
 -- caller (they paid the caller back; payments don't sync, so the caller may
 -- want to record it). Connected links only (each links the other). Only what
 -- the notice shows: who, the share, and the transaction's description, date,
 -- currency and total.
-create or replace function linked_share_notices(max_rows integer)
+create or replace function linked_share_notices(max_rows integer, before timestamptz default null)
   returns table (
     share_id uuid,
     kind text,
@@ -73,9 +74,10 @@ create or replace function linked_share_notices(max_rows integer)
     where current_app_user_id() is not null
       and theirs.linked_user_id = current_app_user_id()
       and t.amount < 0
+      and (before is null or s.created_at < before)
     order by s.created_at desc, s.id
     limit least(greatest(max_rows, 0), 500)
   $$;
 
-revoke all on function linked_share_notices(integer) from public, anon, authenticated;
-grant execute on function linked_share_notices(integer) to app_service;
+revoke all on function linked_share_notices(integer, timestamptz) from public, anon, authenticated;
+grant execute on function linked_share_notices(integer, timestamptz) to app_service;

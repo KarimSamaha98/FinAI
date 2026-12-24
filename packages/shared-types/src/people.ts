@@ -176,6 +176,17 @@ export const NotificationItemSchema = z.discriminatedUnion("kind", [
 ]);
 export type NotificationItem = z.infer<typeof NotificationItemSchema>;
 
+/**
+ * GET /notifications: the first page (requests, every new update, seen ones up
+ * to 20 updates), or with ?before=<at> the next 20 updates older than that.
+ */
+export const NotificationsPageSchema = z.object({
+  items: z.array(NotificationItemSchema),
+  /** There are older updates: "Show more" asks with ?before=<the last update's at>. */
+  hasMore: z.boolean(),
+});
+export type NotificationsPage = z.infer<typeof NotificationsPageSchema>;
+
 /** Marks updates seen up to `upTo` (the newest one shown); now if left out. */
 export const MarkNotificationsSeenInputSchema = z.object({
   upTo: z.string().datetime().optional(),

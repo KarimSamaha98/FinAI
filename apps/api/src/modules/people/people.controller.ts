@@ -155,8 +155,11 @@ export class NotificationsController {
   constructor(@Inject(PeopleService) private readonly people: PeopleService) {}
 
   @Get()
-  list(@CurrentUserId() userId: string) {
-    return this.people.notifications(userId)
+  list(@CurrentUserId() userId: string, @Query('before') before: string | undefined) {
+    // ?before=<an update's at>: "Show more", the page of updates older than it.
+    const at = before === undefined ? undefined : new Date(before)
+    if (at && Number.isNaN(at.getTime())) throw new BadRequestException('before must be a date-time')
+    return this.people.notifications(userId, at)
   }
 
   /** The user opened Notifications: updates up to `upTo` stop being new. */

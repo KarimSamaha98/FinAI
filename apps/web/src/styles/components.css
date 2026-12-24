@@ -5684,6 +5684,14 @@ dialog::backdrop {
   border-top: 1px solid var(--separator);
 }
 
+/* "Show more" under the list: the next page of older updates. */
+.notification-more {
+  display: flex;
+  justify-content: center;
+  padding: var(--space-3) var(--space-5);
+  border-top: 1px solid var(--separator);
+}
+
 /* Updates about a person (a split, a pay-back) open them. */
 .notification-item--link {
   color: var(--text);

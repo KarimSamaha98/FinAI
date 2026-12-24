@@ -29,7 +29,7 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 const sam = contacts[0]
-const base = { '/accounts': accountSummaries, '/categories': categories, '/contacts': contacts, '/people': peopleSummary, '/notifications': [], '/expense-groups': groupSummaries }
+const base = { '/accounts': accountSummaries, '/categories': categories, '/contacts': contacts, '/people': peopleSummary, '/notifications': { items: [], hasMore: false }, '/expense-groups': groupSummaries }
 const matches = [
   { username: 'samlee', displayName: 'Sam Lee' },
   { username: 'sammy.k', displayName: 'Sammy Kim' },
@@ -150,7 +150,7 @@ export const AcceptRequest: Story = {
  * leave the page; seen ones stay as history).
  */
 export const Notifications: Story = {
-  decorators: [withApiData({ ...base, '/notifications': notificationItems })],
+  decorators: [withApiData({ ...base, '/notifications': { items: notificationItems, hasMore: true } })],
   render: () => <NotificationsPage />,
 }
 

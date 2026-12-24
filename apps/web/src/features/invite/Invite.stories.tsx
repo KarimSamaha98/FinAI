@@ -40,7 +40,7 @@ const base = {
   '/categories': categories,
   '/contacts': contacts,
   '/people': peopleSummary,
-  '/notifications': [],
+  '/notifications': { items: [], hasMore: false },
   '/expense-groups': [],
   [inviteKey(sam.id)]: samInvite,
   [inviteKey(contacts[1].id)]: { ...samInvite, token: 'Vb7nQ2xLk9PsT4mW1cZr8hYe3uJa6dFg' },

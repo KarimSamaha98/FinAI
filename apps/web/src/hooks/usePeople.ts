@@ -1,4 +1,4 @@
-import type { AcceptConnectionInput, AcceptInviteInput, AcceptInviteResult, Contact, ContactInvite, PaymentMatch, FrugalUserMatch, NotificationItem, PeopleSummary, PersonDetail, SaveSplitInput, SettleUpCandidate, SettleUpInput, SplitGroup } from 'shared-types'
+import type { AcceptConnectionInput, AcceptInviteInput, AcceptInviteResult, Contact, ContactInvite, PaymentMatch, FrugalUserMatch, NotificationItem, NotificationsPage, PeopleSummary, PersonDetail, SaveSplitInput, SettleUpCandidate, SettleUpInput, SplitGroup } from 'shared-types'
 import { apiClient } from '../lib/apiClient'
 import { invalidateApi } from '../lib/queryClient'
 import { useApiQuery } from './useApiQuery'
@@ -43,15 +43,16 @@ export function useFrugalUserSearch(query: string) {
 const NO_ITEMS: NotificationItem[] = []
 
 /**
- * Notifications: requests to answer (`requests`, the rail's count) and
- * updates about the user's own requests (`unseenUpdates`, the rail's dot).
+ * Notifications' first page: requests to answer (`requests`, the rail's
+ * count) and updates (`unseenUpdates`, the rail's dot; every new one is on
+ * the first page). Older pages: `peopleApi.olderNotifications`.
  */
 export function useNotifications() {
-  const { data, loading, error } = useApiQuery<NotificationItem[]>('/notifications', { errorMessage: 'Failed to load your notifications' })
-  const items = data ?? NO_ITEMS
+  const { data, loading, error } = useApiQuery<NotificationsPage>('/notifications', { errorMessage: 'Failed to load your notifications' })
+  const items = data?.items ?? NO_ITEMS
   const requests = items.filter((i) => i.kind === 'connection_request').length
   const unseenUpdates = items.filter((i) => i.kind !== 'connection_request' && !i.seen).length
-  return { items, requests, unseenUpdates, loading, error }
+  return { items, hasMore: data?.hasMore ?? false, requests, unseenUpdates, loading, error }
 }
 
 const NO_CANDIDATES: SettleUpCandidate[] = []
@@ -110,6 +111,8 @@ export const peopleApi = {
   declineRequest: (requestId: string) => mutate(apiClient.post<void>(`/connections/requests/${requestId}/decline`, {})),
   /** The user opened Notifications: every update stops being new (clears the rail's dot). */
   markNotificationsSeen: (upTo: string) => mutate(apiClient.post<void>('/notifications/seen', { upTo })),
+  /** "Show more": the next page of updates older than `before` (an update's `at`). A read, so nothing to invalidate. */
+  olderNotifications: (before: string) => apiClient.get<NotificationsPage>(`/notifications?before=${encodeURIComponent(before)}`),
   /** The person's invite link to Frugal (made the first time; the same link after that). */
   invite: (contactId: string) => mutate(apiClient.post<ContactInvite>(`/contacts/${contactId}/invite`)),
   /** Redeems an invite as the signed-in user: connects them with whoever sent it. */

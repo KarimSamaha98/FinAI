@@ -11,6 +11,7 @@ import {
   type CreateContactInput,
   type FrugalUserMatch,
   type NotificationItem,
+  type NotificationsPage,
   type LinkContactInput,
   type LinkedPaymentItem,
   type MarkNotificationsSeenInput,
@@ -35,6 +36,7 @@ import { loadHomeCurrency } from '../../common/profile.js'
 import { mapPostgresError } from '../../common/postgres-error.js'
 import { ExchangeRatesService } from '../exchange-rates/exchange-rates.service.js'
 import { ReportingQueryService } from '../reporting/reporting-query.service.js'
+import { NOTIFICATIONS_PAGE_SIZE, pickUpdates } from './notifications.js'
 import { roundMoney, type TransactionConversion } from '../exchange-rates/conversion.js'
 import {
   balancesOf,
@@ -79,13 +81,7 @@ function daysBetween(a: string, b: string): number {
 
 type Links = Map<string, ContactLink>
 
-/**
- * How many updates Notifications lists: every new one, then the newest seen
- * ones up to this many in all (by count, not age, so seeing an update never
- * makes it disappear).
- */
-const NOTIFICATION_HISTORY_LIMIT = 20
-/** How many of each source to read: enough for every new update in practice. */
+/** First page of Notifications: how many of each source to read (enough for every new update in practice). */
 const NOTIFICATION_READ_LIMIT = 100
 
 function toContact(row: ContactRow, links: Links, invites: Map<string, ContactInvite> = new Map()): Contact {
@@ -243,11 +239,14 @@ export class PeopleService {
    * Requests to answer (until answered), and updates: requests the user
    * accepted, answers to the user's own requests, and splits and pay-backs connected users recorded with
    * them. An update is new (`seen: false`) when it happened after the user's
-   * watermark (`profiles.notifications_seen_at`); new ones are always listed,
-   * then seen ones up to NOTIFICATION_HISTORY_LIMIT updates in all. Requests
-   * first, then updates, each newest first.
+   * watermark (`profiles.notifications_seen_at`).
+   *
+   * First page (no `before`): requests, then every new update and seen ones
+   * up to a page in all (`pickUpdates`). Older pages ("Show more"): the next
+   * page of updates strictly older than `before`, no requests. Nothing is
+   * stored: everything is read from live rows, so the whole history is there.
    */
-  async notifications(userId: string): Promise<NotificationItem[]> {
+  async notifications(userId: string, before?: Date): Promise<NotificationsPage> {
     return runInTenantContext(this.db, userId, async (tx) => {
       const [profile] = await tx.select({ seenAt: profiles.notificationsSeenAt }).from(profiles).where(eq(profiles.id, userId))
       const seenAt = profile?.seenAt ?? new Date()
@@ -259,11 +258,17 @@ export class PeopleService {
         return people.get(otherUserId) ?? null
       }
 
+      // Older pages read one more than a page per source, to know there's more.
+      const readLimit = before ? NOTIFICATIONS_PAGE_SIZE + 1 : NOTIFICATION_READ_LIMIT
+      const olderThan = (column: typeof connectionRequests.respondedAt) => (before ? lt(column, before) : undefined)
+
       const items: (NotificationItem & { sortAt: string })[] = []
-      const incoming = await tx
-        .select()
-        .from(connectionRequests)
-        .where(and(eq(connectionRequests.toUserId, userId), eq(connectionRequests.status, 'pending')))
+      const incoming = before
+        ? []
+        : await tx
+            .select()
+            .from(connectionRequests)
+            .where(and(eq(connectionRequests.toUserId, userId), eq(connectionRequests.status, 'pending')))
       for (const r of incoming) {
         const from = await who(r.fromUserId)
         if (from) items.push({ kind: 'connection_request', requestId: r.id, from, createdAt: r.createdAt.toISOString(), sortAt: r.createdAt.toISOString() })
@@ -275,9 +280,9 @@ export class PeopleService {
       const accepted = await tx
         .select()
         .from(connectionRequests)
-        .where(and(eq(connectionRequests.toUserId, userId), eq(connectionRequests.status, 'accepted')))
+        .where(and(eq(connectionRequests.toUserId, userId), eq(connectionRequests.status, 'accepted'), olderThan(connectionRequests.respondedAt)))
         .orderBy(desc(connectionRequests.respondedAt))
-        .limit(NOTIFICATION_READ_LIMIT)
+        .limit(readLimit)
       const contactByUser = new Map(
         (await tx.select({ id: contacts.id, linkedUserId: contacts.linkedUserId }).from(contacts)).filter((c) => c.linkedUserId).map((c) => [c.linkedUserId!, c.id]),
       )
@@ -290,16 +295,16 @@ export class PeopleService {
       const answered = await tx
         .select()
         .from(connectionRequests)
-        .where(and(eq(connectionRequests.fromUserId, userId), inArray(connectionRequests.status, ['accepted', 'declined'])))
+        .where(and(eq(connectionRequests.fromUserId, userId), inArray(connectionRequests.status, ['accepted', 'declined']), olderThan(connectionRequests.respondedAt)))
         .orderBy(desc(connectionRequests.respondedAt))
-        .limit(NOTIFICATION_READ_LIMIT)
+        .limit(readLimit)
       for (const r of answered) {
         const to = await who(r.toUserId)
         const at = r.respondedAt ?? r.createdAt
         if (to) items.push({ kind: 'connection_answer', requestId: r.id, to, accepted: r.status === 'accepted', viaInvite: r.viaInvite, ...update(at), sortAt: at.toISOString() })
       }
 
-      const notices = [...(await tx.execute<ShareNoticeRow>(sql`select * from linked_share_notices(${NOTIFICATION_READ_LIMIT}::integer)`))]
+      const notices = [...(await tx.execute<ShareNoticeRow>(sql`select * from linked_share_notices(${readLimit}::integer, ${before ? before.toISOString() : null}::timestamptz)`))]
       for (const n of notices) {
         const from = await who(n.from_user_id)
         if (!from) continue
@@ -322,10 +327,8 @@ export class PeopleService {
       items.sort((a, b) => b.sortAt.localeCompare(a.sortAt))
       const requests = items.filter((i) => i.kind === 'connection_request')
       const updates = items.filter((i) => i.kind !== 'connection_request')
-      const unseen = updates.filter((u) => !u.seen).length
-      let seenRoom = Math.max(0, NOTIFICATION_HISTORY_LIMIT - unseen)
-      const listed = updates.filter((u) => !u.seen || seenRoom-- > 0)
-      return [...requests, ...listed].map(({ sortAt: _sortAt, ...item }) => item)
+      const { listed, hasMore } = pickUpdates(updates, !!before)
+      return { items: [...requests, ...listed].map(({ sortAt: _sortAt, ...item }) => item), hasMore }
     })
   }
 
