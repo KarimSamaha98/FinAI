@@ -5166,11 +5166,13 @@ dialog::backdrop {
   white-space: nowrap;
 }
 
+/* A masked amount keeps the colour the amount has when shown (a grey caption stays grey):
+   hiding must never change how the line looks, only what it says. Sign colours are
+   masked by PrivateAmount's revealedStyle or the amount's own class, not here. */
 .is-private {
   display: inline-flex;
   align-items: center;
   gap: 0.3em;
-  color: var(--text);
   white-space: nowrap;
 }
 
