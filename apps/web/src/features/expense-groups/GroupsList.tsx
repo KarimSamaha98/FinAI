@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import type { ExpenseGroupSummary } from 'shared-types'
-import { Card } from '../../components/Card'
 import { SharedRow } from '../people/SharedRow'
 import { GroupAvatar } from './GroupDetail'
 import { groupMembersLine } from './groupText'
@@ -12,9 +11,10 @@ interface GroupsListProps {
 }
 
 /**
- * The user's groups on the Shared page, beside their people and laid out
- * the same way: each with who's in it and the user's balance in it.
- * Archived groups fold away under "Show archived".
+ * The Groups section of the Shared page's list (one card, Groups then
+ * People under titles, like Home's Accounts card): each group with who's in
+ * it and the user's balance in it. Archived groups fold away under "Show
+ * archived".
  */
 export function GroupsList({ groups, selectedId, onSelect }: GroupsListProps) {
   const [showArchived, setShowArchived] = useState(false)
@@ -23,16 +23,16 @@ export function GroupsList({ groups, selectedId, onSelect }: GroupsListProps) {
   const shown = showArchived ? [...active, ...archived] : active
 
   return (
-    <Card className="people-list">
-      <div className="shared-section-head">
-        <h2 className="shared-section-title">Groups</h2>
-      </div>
+    <section className="shared-bucket" aria-labelledby="shared-groups-title">
+      <h2 id="shared-groups-title" className="home-bucket-label">
+        Groups
+      </h2>
       {shown.length === 0 ? (
         <p className="shared-section-hint">
           {archived.length ? 'All your groups are archived.' : 'For a trip or an event: everyone adds what they paid, and Frugal works out who owes whom.'}
         </p>
       ) : (
-        <ul className="shared-list" aria-label="Groups">
+        <ul className="shared-list">
           {shown.map((group) => (
             <li key={group.id}>
               <SharedRow
@@ -53,6 +53,6 @@ export function GroupsList({ groups, selectedId, onSelect }: GroupsListProps) {
           {showArchived ? 'Hide archived' : `Show archived (${archived.length})`}
         </button>
       )}
-    </Card>
+    </section>
   )
 }

@@ -154,7 +154,7 @@ export const PeopleList: Story = {
   render: () => <SharedPage />,
 }
 
-/** Home's Shared card: the overall balance, open groups and people with an open balance, each linking to it. */
+/** Home's Shared card, like the Accounts card: open groups and people with an open balance, under titles. */
 export const HomeCard: Story = {
   decorators: [withApiData(base)],
   render: () => (

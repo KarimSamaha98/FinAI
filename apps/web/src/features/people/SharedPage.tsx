@@ -111,10 +111,10 @@ export function SharedPage() {
         </Card>
       ) : (
         <div className={`people-page${hasSelection ? ' has-selection' : ''}`}>
-          <div className="people-sidebar">
+          <Card className="people-sidebar people-list">
           <GroupsList groups={groups} selectedId={selectedGroup} onSelect={(id) => updateParams({ group: id, selected: null, tab: null })} />
           <PeopleList contacts={rows} balanceById={balanceById} currency={currency} selectedId={selected} onSelect={(id) => updateParams({ selected: id, group: null, tab: null })} />
-          </div>
+          </Card>
           {selectedGroup ? (
             <GroupDetail key={selectedGroup} groupId={selectedGroup} onBack={() => updateParams({ group: null })} />
           ) : selected ? (
@@ -148,17 +148,17 @@ function personLine(contact: Contact): string | undefined {
   return link.status === 'pending' ? 'Request sent' : 'Not connected'
 }
 
-/** Everyone the user has added, beside their groups and laid out the same way. */
+/** The People section of the Shared page's list, under the groups and laid out the same way. */
 function PeopleList({ contacts, balanceById, currency, selectedId, onSelect }: PeopleListProps) {
   return (
-    <Card className="people-list">
-      <div className="shared-section-head">
-        <h2 className="shared-section-title">People</h2>
-      </div>
+    <section className="shared-bucket" aria-labelledby="shared-people-title">
+      <h2 id="shared-people-title" className="home-bucket-label">
+        People
+      </h2>
       {contacts.length === 0 ? (
         <p className="shared-section-hint">Add someone to split costs with one by one, outside any group.</p>
       ) : (
-        <ul className="shared-list" aria-label="People">
+        <ul className="shared-list">
           {contacts.map((contact) => (
             <li key={contact.id}>
               <SharedRow
@@ -173,7 +173,7 @@ function PeopleList({ contacts, balanceById, currency, selectedId, onSelect }: P
           ))}
         </ul>
       )}
-    </Card>
+    </section>
   )
 }
 

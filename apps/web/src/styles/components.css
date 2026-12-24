@@ -6608,22 +6608,14 @@ label.join-choice-row > input[type='radio'] {
   flex: 0 0 auto;
 }
 
-/* A section of the Shared page's sidebar, or of Home's Shared card: Groups, People. */
-.shared-section-head {
+/* The Shared page's list: Groups then People in one card, under titles like Home's Accounts card. */
+.shared-bucket {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  padding: 0 0.6rem var(--space-1);
+  flex-direction: column;
 }
 
-.shared-section-title {
-  margin: 0;
-  color: var(--text-muted);
-  font: var(--type-footnote);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+.shared-bucket .home-bucket-label {
+  padding: 0 0.6rem;
 }
 
 .shared-section-hint {
@@ -6633,24 +6625,3 @@ label.join-choice-row > input[type='radio'] {
   font: var(--type-footnote);
 }
 
-/* Home's Shared card: the overall balance, then Groups and People. */
-.shared-card-body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  padding: 0 var(--space-2);
-}
-
-.shared-card-overall {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--space-2) 0.6rem var(--space-3);
-  border-bottom: 1px solid var(--separator);
-}
-
-.shared-card-overall-label {
-  font: var(--type-callout);
-  font-weight: 500;
-}
