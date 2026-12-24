@@ -109,7 +109,7 @@ function OnTab({ tab, group }: { tab: 'balances' | 'totals'; group: ExpenseGroup
   )
 }
 
-/** Balances: what each person owes or gets back, and the fewest payments that settle everyone. */
+/** Balances: what each person owes or gets back. */
 export const GroupBalances: Story = {
   decorators: [withApiData(base)],
   render: () => <OnTab tab="balances" group={detail} />,
@@ -156,7 +156,7 @@ export const ListOfGroups: Story = {
   },
 }
 
-/** Adding a transaction: who paid, and who it's for (equally here). */
+/** Adding a transaction: a wizard like Split with people (details, then how it's split). */
 export const AddExpense: Story = {
   decorators: [withApiData(base)],
   render: () => <EntryEditor group={detail} kind="cost" onClose={() => {}} />,

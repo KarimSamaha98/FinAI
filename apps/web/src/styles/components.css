@@ -6233,11 +6233,8 @@ label.cleanup-check {
   margin: var(--space-1) 0.6rem var(--space-2);
 }
 
-/* Group pane: balances beside the settle-up suggestions. */
-
+/* A group's Balances tab and members sheet. */
 .group-balance-list,
-.group-settle-list,
-.group-split-list,
 .group-member-list,
 .join-choice-list {
   display: flex;
@@ -6249,7 +6246,6 @@ label.cleanup-check {
 }
 
 .group-balance-row,
-.group-settle-row,
 .group-member-row {
   display: flex;
   align-items: center;
@@ -6258,7 +6254,6 @@ label.cleanup-check {
 }
 
 .group-balance-name,
-.group-settle-text,
 .group-member-name {
   flex: 1 1 auto;
   min-width: 0;
@@ -6266,77 +6261,11 @@ label.cleanup-check {
   text-overflow: ellipsis;
 }
 
-.group-settle-row {
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--separator);
-  border-radius: var(--radius-md);
-}
-
-.group-settle-row.is-mine {
-  background: var(--tint-soft);
-  border-color: transparent;
-}
-
-.group-settle-amount {
-  font: var(--type-headline);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
 /* Expense / payment editor */
-.group-entry-form,
 .group-new-form {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-}
-
-.group-split {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
-.group-split-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  flex-wrap: wrap;
-}
-
-.group-split-head h3 {
-  margin: 0;
-  font: var(--type-headline);
-}
-
-.group-split-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: 0.55rem 0.75rem;
-  border: 1px solid var(--separator);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-}
-
-.group-split-row.is-out {
-  opacity: 0.6;
-}
-
-.group-split-name {
-  flex: 1 1 auto;
-  min-width: 0;
-  font-weight: 500;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.group-split-amount {
-  min-width: 5.5rem;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
 }
 
 /* Members sheet */

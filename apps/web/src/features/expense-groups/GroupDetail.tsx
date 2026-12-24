@@ -1,5 +1,5 @@
 import { Fragment, useState } from 'react'
-import type { ExpenseGroupDetail, ExpenseGroupEntry, SettleSuggestion } from 'shared-types'
+import type { ExpenseGroupDetail, ExpenseGroupEntry } from 'shared-types'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
 import { Alert } from '../../components/Alert'
@@ -22,7 +22,7 @@ import { GroupInviteDialog } from './GroupInviteDialog'
 import { GroupMembersSheet } from './GroupMembersSheet'
 import { memberName, moneyText, paymentTitle } from './groupText'
 import { GroupTotals } from './GroupTotals'
-import { Balance, BalanceAmount, StatusPill } from '../../components/Balance'
+import { Balance, StatusPill } from '../../components/Balance'
 import { balanceLabel, balanceTone } from '../../lib/balance'
 import { TabPanel, Tabs } from '../../components/Tabs'
 import { pickParam, useUrlState } from '../../hooks/useUrlState'
@@ -90,11 +90,7 @@ export function GroupView({ group, onBack }: { group: ExpenseGroupDetail; onBack
 
   const multiCurrency = summary.yourNet.length > 1 || (summary.yourNet.length === 1 && summary.yourNet[0].currencyCode !== summary.homeCurrencyCode)
   const waiting = members.filter((m) => !m.onFrugal)
-  const mySuggestions = group.suggestions.filter((s) => s.from === me?.id || s.to === me?.id)
-  const otherSuggestions = group.suggestions.filter((s) => s.from !== me?.id && s.to !== me?.id)
   const idBase = `group-${summary.id}`
-
-  const recordSuggestion = (s: SettleSuggestion) => setEditing({ kind: 'payment', prefill: { paidBy: s.from, to: s.to, amount: s.amount, currencyCode: s.currencyCode } })
 
   return (
     <>
@@ -194,28 +190,6 @@ export function GroupView({ group, onBack }: { group: ExpenseGroupDetail; onBack
                   </li>
                 ))}
               </ul>
-            </Card>
-            <Card title="Settle up" description={group.suggestions.length ? 'The fewest payments that square everyone.' : undefined}>
-              {group.suggestions.length === 0 ? (
-                <p className="add-person-hint">{group.entries.length ? 'Everyone’s square.' : 'Add a transaction to get started.'}</p>
-              ) : (
-                <ul className="group-settle-list" aria-label="Suggested payments">
-                  {[...mySuggestions, ...otherSuggestions].map((s) => {
-                    const mine = s.from === me?.id || s.to === me?.id
-                    return (
-                      <li key={`${s.from}-${s.to}-${s.currencyCode}`} className={`group-settle-row${mine ? ' is-mine' : ''}`}>
-                        <span className="group-settle-text">
-                          <strong>{memberName(members, s.from)}</strong> {s.from === me?.id ? 'pay' : 'pays'} <strong>{memberName(members, s.to, false)}</strong>
-                        </span>
-                        <BalanceAmount amount={s.amount} currencyCode={s.currencyCode} />
-                        <Button size="sm" variant={mine ? 'primary' : 'secondary'} onClick={() => recordSuggestion(s)}>
-                          Record
-                        </Button>
-                      </li>
-                    )
-                  })}
-                </ul>
-              )}
             </Card>
           </>
         )}
