@@ -24,7 +24,7 @@ function SpendTooltip({ active, payload, currencyCode, granularity }: { active?:
 /**
  * A group's Totals tab: what the group spent (expenses only: payments just
  * move money between members), the user's share of it, the spending over
- * time, and what each member paid for and their share. One currency at a
+ * time, and each member's share. One currency at a
  * time when the group uses several.
  */
 export function GroupTotals({ group }: { group: ExpenseGroupDetail }) {
@@ -52,9 +52,9 @@ export function GroupTotals({ group }: { group: ExpenseGroupDetail }) {
   const average = series.span ? total / series.span : 0
   const rows = group.members
     .map((m) => ({ member: m, ...(perMember.get(m.id) ?? { paid: 0, share: 0 }) }))
-    .filter((r) => r.paid || r.share)
-    .sort((a, b) => Math.max(b.share, b.paid) - Math.max(a.share, a.paid) || a.member.displayName.localeCompare(b.member.displayName))
-  const maxValue = Math.max(...rows.map((r) => Math.max(r.paid, r.share)), 1)
+    .filter((r) => r.share)
+    .sort((a, b) => b.share - a.share || a.member.displayName.localeCompare(b.member.displayName))
+  const maxShare = Math.max(...rows.map((r) => r.share), 1)
 
   return (
     <>
@@ -102,29 +102,16 @@ export function GroupTotals({ group }: { group: ExpenseGroupDetail }) {
         </div>
       </Card>
 
-      <Card title="By person" description="Each person’s share of the spending, and what they paid for.">
-        <ul className="group-totals-list" aria-label="Totals by person">
-          {rows.map(({ member, paid, share }) => (
+      <Card title="By person" description="Each person’s share of the spending.">
+        <ul className="group-totals-list" aria-label="Share by person">
+          {rows.map(({ member, share }) => (
             <li key={member.id} className="group-totals-row">
               <PersonInitials name={member.displayName} />
-              <div className="group-totals-main">
-                <span className="group-totals-name">{member.isYou ? 'You' : member.displayName}</span>
-                {(['share', 'paid'] as const).map((kind) => {
-                  const value = kind === 'share' ? share : paid
-                  return (
-                    <div key={kind} className="group-totals-line">
-                      <span className="group-totals-label">
-                        <span className={`group-totals-key is-${kind}`} aria-hidden="true" />
-                        {kind === 'share' ? 'Share' : 'Paid for'}
-                      </span>
-                      <span className="group-totals-track" aria-hidden="true">
-                        <span className={`group-totals-bar is-${kind}`} style={{ width: `${(value / maxValue) * 100}%` }} />
-                      </span>
-                      <span className="mono group-totals-amount">{formatCurrency(value, currency)}</span>
-                    </div>
-                  )
-                })}
-              </div>
+              <span className="group-totals-name">{member.isYou ? 'You' : member.displayName}</span>
+              <span className="group-totals-track" aria-hidden="true">
+                <span className="group-totals-bar" style={{ width: `${(share / maxShare) * 100}%` }} />
+              </span>
+              <span className="mono group-totals-amount">{formatCurrency(share, currency)}</span>
             </li>
           ))}
         </ul>

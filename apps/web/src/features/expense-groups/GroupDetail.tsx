@@ -89,7 +89,6 @@ export function GroupView({ group, onBack }: { group: ExpenseGroupDetail; onBack
   const [sheet, setSheet] = useState<'members' | 'invite' | 'rename' | 'delete' | 'leave' | null>(null)
 
   const multiCurrency = summary.yourNet.length > 1 || (summary.yourNet.length === 1 && summary.yourNet[0].currencyCode !== summary.homeCurrencyCode)
-  const waiting = members.filter((m) => !m.onFrugal)
   const idBase = `group-${summary.id}`
 
   return (
@@ -120,15 +119,6 @@ export function GroupView({ group, onBack }: { group: ExpenseGroupDetail; onBack
         </div>
       </Card>
 
-      {waiting.length > 0 && (
-        <p className="person-link-note">
-          {waiting.map((m) => m.displayName).join(', ')} {waiting.length === 1 ? 'isn’t' : 'aren’t'} on Frugal yet. Anyone can still add transactions for them;{' '}
-          <button type="button" className="text-button" onClick={() => setSheet('invite')}>
-            send the group’s link
-          </button>{' '}
-          so they can see it too.
-        </p>
-      )}
 
       <Tabs
         idBase={idBase}

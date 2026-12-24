@@ -6489,28 +6489,21 @@ label.join-choice-row > input[type='radio'] {
   align-self: flex-start;
 }
 
-/* By person: each person's Share and Paid for stacked, as equals: a label, a bar on the same scale, the amount. */
+/* By person: each person's share, a bar on one scale and the amount. */
 .group-totals-list {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--space-3);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .group-totals-row {
-  display: flex;
-  align-items: flex-start;
+  display: grid;
+  grid-template-columns: auto minmax(4rem, 8rem) minmax(0, 1fr) auto;
+  align-items: center;
   gap: var(--space-3);
-}
-
-.group-totals-main {
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-  flex: 1 1 auto;
-  min-width: 0;
 }
 
 .group-totals-name {
@@ -6520,26 +6513,9 @@ label.join-choice-row > input[type='radio'] {
   white-space: nowrap;
 }
 
-.group-totals-line {
-  display: grid;
-  grid-template-columns: 5.5rem minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--space-3);
-}
-
-.group-totals-label {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  color: var(--text-muted);
-  font: var(--type-footnote);
-}
-
 .group-totals-amount {
   min-width: 5.5rem;
   text-align: right;
-  font: var(--type-footnote);
-  font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 
@@ -6555,23 +6531,8 @@ label.join-choice-row > input[type='radio'] {
   height: 100%;
   min-width: 2px;
   border-radius: var(--radius-full);
-}
-
-.group-totals-bar.is-share,
-.group-totals-key.is-share {
-  background: var(--series-1);
-}
-
-.group-totals-bar.is-paid,
-.group-totals-key.is-paid {
-  background: var(--series-2);
-}
-
-.group-totals-key {
-  display: inline-block;
-  width: 0.6rem;
-  height: 0.6rem;
-  border-radius: var(--radius-full);
+  /* Spending, like the Spending over time bars. */
+  background: var(--outflow);
 }
 
 /* ── A person or a group in a list (features/people/SharedRow.tsx) ───── */
