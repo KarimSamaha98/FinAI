@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Balance } from '../../components/Balance'
+import { ChevronRightIcon } from '../../components/icons'
 import type { BalanceSubject } from '../../lib/balance'
 
 interface SharedRowProps {
@@ -21,7 +22,8 @@ interface SharedRowProps {
 /**
  * One person or one group in a list, the same everywhere (the Shared page,
  * Home, the "Add to a group" picker): avatar, name, one muted line, and the
- * balance at the end as a pill over the amount.
+ * balance at the end (the pill beside the amount) and a chevron, sized like
+ * Home's account rows.
  */
 export function SharedRow({ avatar, title, subtitle, balance, selected, archived, to, onClick }: SharedRowProps) {
   const className = ['shared-row', selected && 'is-selected', archived && 'is-archived'].filter(Boolean).join(' ')
@@ -32,7 +34,10 @@ export function SharedRow({ avatar, title, subtitle, balance, selected, archived
         <span className="shared-row-title">{title}</span>
         {subtitle && <span className="shared-row-subtitle">{subtitle}</span>}
       </span>
-      {balance && <Balance className="shared-row-balance" subject={balance.subject} amount={balance.amount} currencyCode={balance.currencyCode} stacked />}
+      {balance && <Balance className="shared-row-balance" subject={balance.subject} amount={balance.amount} currencyCode={balance.currencyCode} />}
+      <span className="shared-row-chevron" aria-hidden="true">
+        <ChevronRightIcon />
+      </span>
     </>
   )
   if (to) {

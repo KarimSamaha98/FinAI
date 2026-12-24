@@ -6547,17 +6547,17 @@ label.join-choice-row > input[type='radio'] {
 }
 
 .shared-row {
+  /* Sized like Home's account rows (.home-account-row). */
   display: flex;
   align-items: center;
   gap: var(--space-3);
   width: 100%;
   min-height: 3.25rem;
-  padding: 0.55rem 0.6rem;
+  padding: var(--space-2);
   border: 0;
   border-radius: var(--radius-md);
   background: none;
   color: var(--text);
-  font: var(--type-body);
   text-align: left;
   text-decoration: none;
   cursor: pointer;
@@ -6596,6 +6596,7 @@ label.join-choice-row > input[type='radio'] {
 }
 
 .shared-row-title {
+  font: var(--type-callout);
   font-weight: 500;
 }
 
@@ -6604,10 +6605,19 @@ label.join-choice-row > input[type='radio'] {
   font: var(--type-footnote);
 }
 
-.balance.is-stacked.shared-row-balance {
-  align-items: flex-end;
-  gap: 0.15rem;
+.shared-row-balance {
   flex: 0 0 auto;
+}
+
+.shared-row-balance .balance-amount {
+  font: var(--type-callout);
+  font-weight: 600;
+}
+
+.shared-row-chevron {
+  flex: 0 0 auto;
+  display: inline-flex;
+  color: var(--label-tertiary);
 }
 
 /* The Shared page's list: Groups then People in one card, under titles like Home's Accounts card. */
