@@ -48,7 +48,6 @@ export function GroupTotals({ group }: { group: ExpenseGroupDetail }) {
 
   const total = group.group.totalSpent.find((m) => m.currencyCode === currency)?.amount ?? 0
   const mine = me ? perMember.get(me.id) : undefined
-  const costCount = group.entries.filter((e) => e.kind === 'cost' && e.currencyCode === currency).length
   const average = series.span ? total / series.span : 0
   const rows = group.members
     .map((m) => ({ member: m, ...(perMember.get(m.id) ?? { paid: 0, share: 0 }) }))
@@ -68,8 +67,8 @@ export function GroupTotals({ group }: { group: ExpenseGroupDetail }) {
         />
       )}
       <StatGroup>
-        <Stat label="Total spent" value={formatCurrency(total, currency)} caption={`${costCount} ${costCount === 1 ? 'transaction' : 'transactions'}`} />
-        {mine && <Stat label="Your share" value={formatCurrency(mine.share, currency)} caption={total ? `${Math.round((mine.share / total) * 100)}% of the total` : undefined} />}
+        <Stat label="Total spent" value={formatCurrency(total, currency)} />
+        {mine && <Stat label="Your share" value={formatCurrency(mine.share, currency)} />}
         {mine && <Stat label="You paid for" value={formatCurrency(mine.paid, currency)} />}
         <Stat label={`Average ${PER[series.granularity]}`} value={formatCurrency(average, currency)} />
       </StatGroup>
