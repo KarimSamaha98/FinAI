@@ -6489,36 +6489,27 @@ label.join-choice-row > input[type='radio'] {
   align-self: flex-start;
 }
 
-/* By person: Share and Paid for as two equal columns, each a figure over a bar on the same scale. */
-.group-totals-table {
+/* By person: each person's Share and Paid for stacked, as equals: a label, a bar on the same scale, the amount. */
+.group-totals-list {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .group-totals-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr);
-  align-items: center;
-  gap: var(--space-4);
-}
-
-.group-totals-row.is-head {
-  color: var(--text-muted);
-  font: var(--type-footnote);
-  font-weight: 600;
-}
-
-.group-totals-row.is-head > span {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-}
-
-.group-totals-person {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--space-3);
+}
+
+.group-totals-main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  flex: 1 1 auto;
   min-width: 0;
 }
 
@@ -6529,11 +6520,26 @@ label.join-choice-row > input[type='radio'] {
   white-space: nowrap;
 }
 
-.group-totals-cell {
-  display: flex;
-  flex-direction: column;
-  gap: 0.3rem;
-  min-width: 0;
+.group-totals-line {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.group-totals-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--text-muted);
+  font: var(--type-footnote);
+}
+
+.group-totals-amount {
+  min-width: 5.5rem;
+  text-align: right;
+  font: var(--type-footnote);
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 
