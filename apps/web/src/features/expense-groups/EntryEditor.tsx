@@ -151,7 +151,7 @@ export function EntryEditor({ group, kind, entry, prefill = {}, onClose, onSaved
     }
   }
 
-  const title = isCost ? (entry ? 'Edit expense' : 'Add expense') : entry ? 'Edit payment' : 'Record a payment'
+  const title = isCost ? (entry ? 'Edit transaction' : 'Add transaction') : entry ? 'Edit payment' : 'Record a payment'
   return (
     <Modal open onClose={onClose} title={title} description={group.group.name}>
       <form
@@ -257,7 +257,7 @@ export function EntryEditor({ group, kind, entry, prefill = {}, onClose, onSaved
             Cancel
           </Button>
           <Button variant="primary" type="submit" loading={saving} disabled={!valid}>
-            {entry ? 'Save' : isCost ? 'Add expense' : 'Record payment'}
+            {entry ? 'Save' : isCost ? 'Add transaction' : 'Record payment'}
           </Button>
         </div>
       </form>

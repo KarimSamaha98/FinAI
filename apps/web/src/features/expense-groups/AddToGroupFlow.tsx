@@ -47,7 +47,7 @@ export function AddToGroupFlow({ transaction, onClose }: { transaction: Transact
       )}
       <p className="add-person-hint">
         {transaction.amount < 0
-          ? 'It’s added as an expense you paid; choose who it’s for next. Only your part counts in Insights.'
+          ? 'It’s added as a transaction you paid; choose who it’s for next. Only your part counts in Insights.'
           : 'It’s added as someone in the group paying you back; choose who next.'}
       </p>
       <div className="sheet-actions">

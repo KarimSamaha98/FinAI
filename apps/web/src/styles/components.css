@@ -6305,8 +6305,7 @@ label.cleanup-check {
   flex-wrap: wrap;
 }
 
-.group-split-head h3,
-.group-entry-heading {
+.group-split-head h3 {
   margin: 0;
   font: var(--type-headline);
 }
@@ -6338,55 +6337,6 @@ label.cleanup-check {
   min-width: 5.5rem;
   text-align: right;
   font-variant-numeric: tabular-nums;
-}
-
-/* Entry view */
-.group-entry-view {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
-
-.group-entry-total {
-  margin: 0;
-  font: var(--type-title-2);
-  font-variant-numeric: tabular-nums;
-}
-
-.group-entry-facts {
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: var(--space-1) var(--space-4);
-  margin: 0;
-  font: var(--type-subhead);
-}
-
-.group-entry-facts dt {
-  color: var(--text-muted);
-}
-
-.group-entry-facts dd {
-  margin: 0;
-}
-
-.group-entry-mine {
-  padding: var(--space-3);
-  border-radius: var(--radius-md);
-  background: var(--fill-tertiary);
-}
-
-.group-entry-linked {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  margin: 0;
-}
-
-.group-entry-linked svg {
-  width: 1rem;
-  height: 1rem;
-  color: var(--accent-text);
 }
 
 /* Members sheet */
@@ -6596,21 +6546,6 @@ label.join-choice-row > input[type='radio'] {
   flex-direction: column;
   gap: var(--space-4);
   min-width: 0;
-}
-
-/* A group's expense row: the whole amount, and under it what it means for the user. */
-.group-entry-side {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 0.2rem;
-  flex: 0 0 auto;
-}
-
-.group-entry-for-you {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
 }
 
 .group-balance-amounts {

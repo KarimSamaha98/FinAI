@@ -87,7 +87,7 @@ const detail: ExpenseGroupDetail = {
 
 const base = { '/accounts': accountSummaries, '/categories': categories, '/contacts': contacts, '/users/me': { homeCurrencyCode: 'USD' } }
 
-/** A trip four people share: your balance, everyone's, the payments that settle it, then every expense and payment. */
+/** A trip four people share: your balance, then every transaction in it (laid out like a person's page). */
 export const GroupPage: Story = {
   decorators: [withApiData(base)],
   render: () => (
@@ -156,7 +156,7 @@ export const ListOfGroups: Story = {
   },
 }
 
-/** Adding an expense: who paid, and who it's for (equally here). */
+/** Adding a transaction: who paid, and who it's for (equally here). */
 export const AddExpense: Story = {
   decorators: [withApiData(base)],
   render: () => <EntryEditor group={detail} kind="cost" onClose={() => {}} />,
@@ -176,13 +176,13 @@ export const RecordPayment: Story = {
   render: () => <EntryEditor group={detail} kind="payment" prefill={{ paidBy: priya, to: you, amount: 137.5, currencyCode: 'EUR' }} onClose={() => {}} />,
 }
 
-/** An expense someone else recorded: read-only, with your part. */
+/** A transaction someone else recorded: who paid and how it's split, read-only. */
 export const ExpenseSomeoneElseRecorded: Story = {
   decorators: [withApiData(base)],
   render: () => <EntryModal group={detail} entry={detail.entries[0]} onClose={() => {}} />,
 }
 
-/** An expense you paid and attached to your transaction. */
+/** A transaction you paid and attached to your own: Who paid says it's in your accounts. */
 export const ExpenseInYourAccounts: Story = {
   decorators: [withApiData(base)],
   render: () => <EntryModal group={detail} entry={detail.entries[3]} onClose={() => {}} />,

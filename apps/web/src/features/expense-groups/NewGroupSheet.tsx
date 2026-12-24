@@ -41,7 +41,7 @@ export function NewGroupSheet({ onClose, onCreated }: { onClose: () => void; onC
   }
 
   return (
-    <Modal open onClose={onClose} title="New group" description="A trip or an event you share costs for. Everyone in it sees the same expenses and balances.">
+    <Modal open onClose={onClose} title="New group" description="A trip or an event you share costs for. Everyone in it sees the same transactions and balances.">
       <form
         className="group-new-form"
         onSubmit={(e) => {

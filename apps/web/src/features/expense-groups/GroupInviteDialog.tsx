@@ -45,7 +45,7 @@ export function GroupInviteDialog({ groupId, groupName, onClose }: { groupId: st
   }
 
   return (
-    <Modal open onClose={onClose} title={`Invite people to ${groupName}`} description="Anyone with the link can join the group and see its expenses." size="sm">
+    <Modal open onClose={onClose} title={`Invite people to ${groupName}`} description="Anyone with the link can join the group and see its transactions." size="sm">
       <div className="invite-dialog">
         {error ? <Alert variant="error">{error}</Alert> : loading ? <Skeleton shape="block" width="100%" height="6rem" /> : <MessagePreview text={message} />}
         {manual && (

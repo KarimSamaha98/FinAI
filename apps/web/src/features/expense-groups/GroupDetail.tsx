@@ -20,7 +20,7 @@ import { EntryEditor, type EntryPrefill } from './EntryEditor'
 import { EntryModal } from './EntryModal'
 import { GroupInviteDialog } from './GroupInviteDialog'
 import { GroupMembersSheet } from './GroupMembersSheet'
-import { entryForYou, entrySubline, memberName, moneyText } from './groupText'
+import { memberName, moneyText, paymentTitle } from './groupText'
 import { GroupTotals } from './GroupTotals'
 import { Balance, BalanceAmount, StatusPill } from '../../components/Balance'
 import { balanceLabel, balanceTone } from '../../lib/balance'
@@ -72,14 +72,14 @@ export function GroupDetail({ groupId, onBack }: GroupDetailProps) {
 
 type Editing = { kind: 'cost' | 'payment'; prefill?: EntryPrefill } | null
 
-const TABS = ['expenses', 'balances', 'totals'] as const
+const TABS = ['transactions', 'balances', 'totals'] as const
 type GroupTab = (typeof TABS)[number]
 
 /** A loaded group: the part Storybook shows. */
 export function GroupView({ group, onBack }: { group: ExpenseGroupDetail; onBack: () => void }) {
   const { hidden } = usePrivacy()
   const [params, updateParams] = useUrlState()
-  const tab = pickParam<GroupTab>(params, 'tab', TABS, 'expenses')
+  const tab = pickParam<GroupTab>(params, 'tab', TABS, 'transactions')
   const summary = group.group
   const members = group.members
   const me = members.find((m) => m.isYou)
@@ -123,14 +123,14 @@ export function GroupView({ group, onBack }: { group: ExpenseGroupDetail; onBack
             <TransferIcon /> Record payment
           </Button>
           <Button variant="primary" onClick={() => setEditing({ kind: 'cost' })}>
-            <PlusIcon /> Add expense
+            <PlusIcon /> Add transaction
           </Button>
         </div>
       </Card>
 
       {waiting.length > 0 && (
         <p className="person-link-note">
-          {waiting.map((m) => m.displayName).join(', ')} {waiting.length === 1 ? 'isn’t' : 'aren’t'} on Frugal yet. Anyone can still add expenses for them;{' '}
+          {waiting.map((m) => m.displayName).join(', ')} {waiting.length === 1 ? 'isn’t' : 'aren’t'} on Frugal yet. Anyone can still add transactions for them;{' '}
           <button type="button" className="text-button" onClick={() => setSheet('invite')}>
             send the group’s link
           </button>{' '}
@@ -142,31 +142,31 @@ export function GroupView({ group, onBack }: { group: ExpenseGroupDetail; onBack
         idBase={idBase}
         ariaLabel={summary.name}
         value={tab}
-        onChange={(next) => updateParams({ tab: next === 'expenses' ? null : next })}
+        onChange={(next) => updateParams({ tab: next === 'transactions' ? null : next })}
         tabs={[
-          { value: 'expenses', label: 'Expenses' },
+          { value: 'transactions', label: 'Transactions' },
           { value: 'balances', label: 'Balances' },
           { value: 'totals', label: 'Totals' },
         ]}
       />
 
       <TabPanel idBase={idBase} value={tab}>
-        {tab === 'expenses' &&
+        {tab === 'transactions' &&
           (group.entries.length === 0 ? (
             <Card>
               <EmptyState
                 icon={<SplitIcon />}
-                title="No expenses yet"
+                title="No transactions yet"
                 description="Add what each of you paid, and who it was for. Frugal works out who owes whom. You can also add one of your own transactions from Transactions: “Add to a group”."
                 action={
                   <Button variant="primary" onClick={() => setEditing({ kind: 'cost' })}>
-                    Add expense
+                    Add transaction
                   </Button>
                 }
               />
             </Card>
           ) : (
-            <ul className="txn-list" aria-label={`Expenses and payments in ${summary.name}`}>
+            <ul className="txn-list" aria-label={`Transactions in ${summary.name}`}>
               {group.entries.map((entry, index) => (
                 <Fragment key={entry.id}>
                   {(index === 0 || group.entries[index - 1].date !== entry.date) && <TransactionDayHeader date={entry.date} />}
@@ -197,7 +197,7 @@ export function GroupView({ group, onBack }: { group: ExpenseGroupDetail; onBack
             </Card>
             <Card title="Settle up" description={group.suggestions.length ? 'The fewest payments that square everyone.' : undefined}>
               {group.suggestions.length === 0 ? (
-                <p className="add-person-hint">{group.entries.length ? 'Everyone’s square.' : 'Add an expense to get started.'}</p>
+                <p className="add-person-hint">{group.entries.length ? 'Everyone’s square.' : 'Add a transaction to get started.'}</p>
               ) : (
                 <ul className="group-settle-list" aria-label="Suggested payments">
                   {[...mySuggestions, ...otherSuggestions].map((s) => {
@@ -251,7 +251,7 @@ export function GroupView({ group, onBack }: { group: ExpenseGroupDetail; onBack
           onBack()
         }}
       >
-        <p>It has no expenses yet, so nothing is lost. Everyone in it stops seeing it.</p>
+        <p>It has no transactions yet, so nothing is lost. Everyone in it stops seeing it.</p>
       </ConfirmDialog>
       <ConfirmDialog
         open={sheet === 'leave'}
@@ -264,7 +264,7 @@ export function GroupView({ group, onBack }: { group: ExpenseGroupDetail; onBack
         }}
       >
         <p>
-          You’ll stop seeing the group. Your name stays on its expenses so everyone else’s balances still add up, and your transactions are no longer attached to it.
+          You’ll stop seeing the group. Your name stays on its transactions so everyone else’s balances still add up, and your transactions are no longer attached to it.
           {summary.yourNet.length > 0 && ' You still have a balance in it: settle up first if you can.'}
         </p>
       </ConfirmDialog>
@@ -272,17 +272,20 @@ export function GroupView({ group, onBack }: { group: ExpenseGroupDetail; onBack
   )
 }
 
-/** One expense or payment: what it was, who paid for whom, the whole amount, and what it means for the user. */
+/**
+ * One transaction in the group, laid out like a transaction on a person's
+ * page (TransactionRow with hideKind, neutralAmount, no date): a tile, what
+ * it was, who paid it, and the whole amount as a plain size. Which way the
+ * money went, and who it was for, is in the view the row opens.
+ */
 function EntryRow({ entry, group, onClick }: { entry: ExpenseGroupEntry; group: ExpenseGroupDetail; onClick: () => void }) {
-  const forYou = entryForYou(entry, group.members)
   const isCost = entry.kind === 'cost'
-  const title = isCost ? entry.description : entrySubline(entry, group.members)
-  const subline = isCost ? entrySubline(entry, group.members) : entry.description !== 'Payment' ? entry.description : 'Payment'
-  const total = formatCurrency(entry.amount, entry.currencyCode)
-  const forYouText = forYou ? `${forYou.label}${forYou.amount !== null ? ` ${formatCurrency(forYou.amount, entry.currencyCode)}` : ''}` : 'Not involved'
+  const title = isCost ? entry.description || 'No description' : paymentTitle(entry, group.members)
+  const meta = isCost ? `Paid by ${memberName(group.members, entry.paidBy, false)}` : 'Payment'
+  const amount = formatCurrency(entry.amount, entry.currencyCode)
   return (
     <li className="txn-item">
-      <button type="button" className="txn-row" aria-haspopup="dialog" aria-label={`${title}, ${total}, ${subline}. ${forYouText}`} onClick={onClick}>
+      <button type="button" className="txn-row" aria-haspopup="dialog" aria-label={`${title}, ${amount}, ${meta}`} onClick={onClick}>
         <span className="txn-category group-entry-tile" aria-hidden="true">
           {isCost ? <PeopleIcon /> : <TransferIcon />}
         </span>
@@ -291,18 +294,10 @@ function EntryRow({ entry, group, onClick }: { entry: ExpenseGroupEntry; group: 
             <span className="txn-description">{title}</span>
           </span>
           <span className="txn-meta">
-            <span className="txn-meta-category">{subline}</span>
+            <span className="txn-meta-category">{meta}</span>
           </span>
         </span>
-        <span className="group-entry-side">
-          <span className="txn-amount">{total}</span>
-          {forYou && (
-            <span className="group-entry-for-you">
-              <StatusPill tone={forYou.tone}>{forYou.label}</StatusPill>
-              {forYou.amount !== null && <BalanceAmount amount={forYou.amount} currencyCode={entry.currencyCode} size="sm" private={false} />}
-            </span>
-          )}
-        </span>
+        <span className="txn-amount">{amount}</span>
         <span className="txn-more" aria-hidden="true">
           <MoreIcon />
         </span>

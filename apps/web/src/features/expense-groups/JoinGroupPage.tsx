@@ -130,7 +130,7 @@ export function JoinGroupLanding({ preview, signedInAs, as, onAsChange, joining,
             <h1 className="invite-hero-title">Join {preview.groupName}</h1>
             <span className="person-hero-handle">
               {preview.invitedBy} shared this group
-              {preview.entryCount > 0 && ` · ${preview.entryCount} ${preview.entryCount === 1 ? 'expense' : 'expenses'}, ${moneyText(preview.totalSpent)} so far`}
+              {preview.entryCount > 0 && ` · ${preview.entryCount} ${preview.entryCount === 1 ? 'transaction' : 'transactions'}, ${moneyText(preview.totalSpent)} so far`}
             </span>
           </div>
         </div>
@@ -213,7 +213,7 @@ export function JoinGroupLanding({ preview, signedInAs, as, onAsChange, joining,
             />
           </div>
         ) : (
-          <p className="auth-subtitle">Pick your name to join. Everyone in the group sees the same expenses and who owes whom.</p>
+          <p className="auth-subtitle">Pick your name to join. Everyone in the group sees the same transactions and who owes whom.</p>
         )}
       </div>
       {!signedInAs && chosen && !joining && (

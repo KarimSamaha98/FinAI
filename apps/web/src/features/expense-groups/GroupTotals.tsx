@@ -41,7 +41,7 @@ export function GroupTotals({ group }: { group: ExpenseGroupDetail }) {
   if (!currency || !series || !perMember) {
     return (
       <Card>
-        <EmptyState icon={<InsightsIcon />} title="Nothing spent yet" description="Once someone adds an expense, the group’s total and its spending over time show here." />
+        <EmptyState icon={<InsightsIcon />} title="Nothing spent yet" description="Once someone adds a transaction, the group’s total and its spending over time show here." />
       </Card>
     )
   }
@@ -68,13 +68,13 @@ export function GroupTotals({ group }: { group: ExpenseGroupDetail }) {
         />
       )}
       <StatGroup>
-        <Stat label="Total spent" value={formatCurrency(total, currency)} caption={`${costCount} ${costCount === 1 ? 'expense' : 'expenses'}`} />
+        <Stat label="Total spent" value={formatCurrency(total, currency)} caption={`${costCount} ${costCount === 1 ? 'transaction' : 'transactions'}`} />
         {mine && <Stat label="Your share" value={formatCurrency(mine.share, currency)} caption={total ? `${Math.round((mine.share / total) * 100)}% of the total` : undefined} />}
         {mine && <Stat label="You paid for" value={formatCurrency(mine.paid, currency)} />}
         <Stat label={`Average ${PER[series.granularity]}`} value={formatCurrency(average, currency)} />
       </StatGroup>
 
-      <Card title="Spending over time" description={`Expenses ${PER[series.granularity]}, from the first to the last.`}>
+      <Card title="Spending over time" description={`Spending ${PER[series.granularity]}, from the first transaction to the last.`}>
         <div className="insight-chart">
           <ResponsiveContainer width="100%" height={CHART_HEIGHT}>
             <BarChart data={series.buckets} margin={{ top: 8, right: 4, left: 0, bottom: 0 }}>
@@ -102,7 +102,7 @@ export function GroupTotals({ group }: { group: ExpenseGroupDetail }) {
         </div>
       </Card>
 
-      <Card title="By person" description="What each person paid for, and their share of the expenses.">
+      <Card title="By person" description="What each person paid for, and their share of the spending.">
         <ul className="group-totals-list" aria-label="Totals by person">
           {rows.map(({ member, paid, share }) => (
             <li key={member.id} className="group-totals-row">
