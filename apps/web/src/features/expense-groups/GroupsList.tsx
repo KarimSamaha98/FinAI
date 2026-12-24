@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import type { ExpenseGroupSummary } from 'shared-types'
 import { Card } from '../../components/Card'
-import { PrivateAmount } from '../../components/PrivateAmount'
-import { PeopleIcon, PlusIcon } from '../../components/icons'
-import { groupStatus } from './groupText'
+import { PlusIcon } from '../../components/icons'
+import { SharedRow } from '../people/SharedRow'
+import { GroupAvatar } from './GroupDetail'
+import { groupMembersLine } from './groupText'
 
 interface GroupsListProps {
   groups: ExpenseGroupSummary[]
@@ -13,9 +14,9 @@ interface GroupsListProps {
 }
 
 /**
- * The user's groups on the People page, above their people: each with
- * who's in it and the user's balance in it. Archived groups fold away
- * under "Archived".
+ * The user's groups on the Shared page, beside their people and laid out
+ * the same way: each with who's in it and the user's balance in it.
+ * Archived groups fold away under "Show archived".
  */
 export function GroupsList({ groups, selectedId, onSelect, onCreate }: GroupsListProps) {
   const [showArchived, setShowArchived] = useState(false)
@@ -24,44 +25,32 @@ export function GroupsList({ groups, selectedId, onSelect, onCreate }: GroupsLis
   const shown = showArchived ? [...active, ...archived] : active
 
   return (
-    <Card className="people-list group-list">
-      <div className="group-list-head">
-        <h2 className="group-list-title">Groups</h2>
-        <button type="button" className="text-button group-list-new" onClick={onCreate}>
-          <PlusIcon /> New
+    <Card className="people-list">
+      <div className="shared-section-head">
+        <h2 className="shared-section-title">Groups</h2>
+        <button type="button" className="text-button" onClick={onCreate}>
+          <PlusIcon /> New group
         </button>
       </div>
       {shown.length === 0 ? (
-        <p className="add-person-hint group-list-empty">
+        <p className="shared-section-hint">
           {archived.length ? 'All your groups are archived.' : 'For a trip or an event: everyone adds what they paid, and Frugal works out who owes whom.'}
         </p>
       ) : (
-        <ul aria-label="Groups">
-          {shown.map((group) => {
-            const status = groupStatus(group.yourNetHome)
-            return (
-              <li key={group.id}>
-                <button
-                  type="button"
-                  className={`people-list-row${group.id === selectedId ? ' is-selected' : ''}${group.archived ? ' is-archived' : ''}`}
-                  aria-current={group.id === selectedId ? 'true' : undefined}
-                  onClick={() => onSelect(group.id)}
-                >
-                  <span className="avatar avatar-fallback person-initials group-tile" aria-hidden="true">
-                    <PeopleIcon />
-                  </span>
-                  <span className="people-list-name">
-                    <span className="people-list-title">{group.name}</span>
-                    <span className={`people-list-status is-${status.tone}`}>
-                      {status.label}
-                      {group.otherNames.length > 0 && <span className="group-list-names"> · {group.otherNames.join(', ')}</span>}
-                    </span>
-                  </span>
-                  {status.tone !== 'settled' && <PrivateAmount className="mono people-list-amount" amount={Math.abs(group.yourNetHome)} currencyCode={group.homeCurrencyCode} />}
-                </button>
-              </li>
-            )
-          })}
+        <ul className="shared-list" aria-label="Groups">
+          {shown.map((group) => (
+            <li key={group.id}>
+              <SharedRow
+                avatar={<GroupAvatar />}
+                title={group.name}
+                subtitle={groupMembersLine(group)}
+                balance={{ amount: group.yourNetHome, currencyCode: group.homeCurrencyCode, subject: 'you' }}
+                selected={group.id === selectedId}
+                archived={group.archived}
+                onClick={() => onSelect(group.id)}
+              />
+            </li>
+          ))}
         </ul>
       )}
       {archived.length > 0 && (

@@ -109,7 +109,7 @@ function InboxRow({ item, onAccept }: { item: InboxItem; onAccept: (from: Frugal
         ) : (
           <>
             {item.accepted && (
-              <Button variant="secondary" onClick={() => navigate('/people')}>
+              <Button variant="secondary" onClick={() => navigate('/shared')}>
                 People
               </Button>
             )}

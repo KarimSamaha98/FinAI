@@ -1,24 +1,11 @@
-import type { ExpenseGroupDetail, ExpenseGroupEntry, Money } from 'shared-types'
+import type { ExpenseGroupDetail, ExpenseGroupEntry, ExpenseGroupSummary, Money } from 'shared-types'
 import { formatCurrency } from '../../lib/formatCurrency'
-import type { PersonStatusTone } from '../people/peopleText'
+import type { BalanceTone } from '../../lib/balance'
 
 /** Several amounts in different currencies: "€120.00 + US$15.00". */
 export function moneyText(list: Money[]): string {
   if (list.length === 0) return ''
   return list.map((m) => formatCurrency(Math.abs(m.amount), m.currencyCode)).join(' + ')
-}
-
-/** The user's (or a member's) standing in a group, from their net in the home currency. */
-export function groupStatus(net: number, you = true): { label: string; tone: PersonStatusTone } {
-  if (Math.round(net * 100) > 0) return { label: you ? 'You’re owed' : 'Is owed', tone: 'owed' }
-  if (Math.round(net * 100) < 0) return { label: you ? 'You owe' : 'Owes', tone: 'owe' }
-  return { label: 'Settled up', tone: 'settled' }
-}
-
-/** A member's net in words, per currency: "gets back €40.00", "owes €12.50", "settled up". */
-export function memberNetText(net: Money[]): string {
-  if (net.length === 0) return 'Settled up'
-  return net.map((m) => `${m.amount > 0 ? 'gets back' : 'owes'} ${formatCurrency(Math.abs(m.amount), m.currencyCode)}`).join(' · ')
 }
 
 export type GroupMembers = ExpenseGroupDetail['members']
@@ -43,24 +30,25 @@ export function entrySubline(entry: ExpenseGroupEntry, members: GroupMembers): s
 }
 
 /**
- * What an entry means for the user, signed (+: the group owes them more):
- * "You lent €60.00" / "You borrowed €30.00" / "not involved".
+ * What an entry means for the user: a pill's words and tone, and the amount
+ * (+: the group owes them more). "You lent" €645, "You borrowed" €45,
+ * "You received" €50. Null when they're not on it.
  */
-export function entryForYou(entry: ExpenseGroupEntry, members: GroupMembers): { text: string; tone: PersonStatusTone | 'none' } {
+export function entryForYou(entry: ExpenseGroupEntry, members: GroupMembers): { label: string; tone: BalanceTone; amount: number | null } | null {
   const me = members.find((m) => m.isYou)?.id
-  if (!me) return { text: '', tone: 'none' }
+  if (!me) return null
   const paid = entry.paidBy === me ? entry.amount : 0
   const mine = entry.parts.filter((p) => p.memberId === me).reduce((s, p) => s + p.amount, 0)
   const effect = Math.round((paid - mine) * 100) / 100
   if (entry.kind === 'payment') {
     // A payment only squares things up: neither good nor bad news.
-    if (effect > 0) return { text: `You paid ${formatCurrency(effect, entry.currencyCode)}`, tone: 'settled' }
-    if (effect < 0) return { text: `You received ${formatCurrency(-effect, entry.currencyCode)}`, tone: 'settled' }
-    return { text: 'Not involved', tone: 'none' }
+    if (effect > 0) return { label: 'You paid', tone: 'settled', amount: effect }
+    if (effect < 0) return { label: 'You received', tone: 'settled', amount: -effect }
+    return null
   }
-  if (effect > 0) return { text: `You lent ${formatCurrency(effect, entry.currencyCode)}`, tone: 'owed' }
-  if (effect < 0) return { text: `You borrowed ${formatCurrency(-effect, entry.currencyCode)}`, tone: 'owe' }
-  return paid || mine ? { text: 'Your own part', tone: 'settled' } : { text: 'Not involved', tone: 'none' }
+  if (effect > 0) return { label: 'You lent', tone: 'owed', amount: effect }
+  if (effect < 0) return { label: 'You borrowed', tone: 'owe', amount: -effect }
+  return paid || mine ? { label: 'Your own part', tone: 'settled', amount: null } : null
 }
 
 /** A group's join link: /join/<token> on this site. */
@@ -72,3 +60,9 @@ export function groupJoinUrl(token: string): string {
 export function groupInviteMessage(groupName: string): string {
   return `I’m keeping track of what we spend for ${groupName} on Frugal. Join to add your expenses and see who owes what:`
 }
+
+/** "With Riley, Sam" / "Just you so far". */
+export function groupMembersLine(group: Pick<ExpenseGroupSummary, 'otherNames'>): string {
+  return group.otherNames.length ? `With ${group.otherNames.join(', ')}` : 'Just you so far'
+}
+

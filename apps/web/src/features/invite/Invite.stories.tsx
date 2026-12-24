@@ -8,7 +8,7 @@ import { AddPersonSheet } from '../people/AddPersonSheet'
 import { FrugalUserSearch } from '../people/FrugalUserSearch'
 import { ContactPicker } from '../people/ContactPicker'
 import { PersonDetail } from '../people/PersonDetail'
-import { PeoplePage } from '../people/PeoplePage'
+import { SharedPage } from '../people/SharedPage'
 import { WizardModal } from '../../components/WizardModal'
 import { WizardStep } from '../../components/WizardFooter'
 import { withApiData } from '../../stories/apiData'
@@ -41,6 +41,7 @@ const base = {
   '/contacts': contacts,
   '/people': peopleSummary,
   '/inbox': [],
+  '/expense-groups': [],
   [inviteKey(sam.id)]: samInvite,
   [inviteKey(contacts[1].id)]: { ...samInvite, token: 'Vb7nQ2xLk9PsT4mW1cZr8hYe3uJa6dFg' },
 }
@@ -162,7 +163,7 @@ export const SharedWithYouList: Story = {
 export const Joined: Story = {
   decorators: [withApiData({ ...base, '/accounts': [], '/contacts': [linkedSam, ...contacts.slice(1)], [`/people/${sam.id}`]: linkedSamDetail })],
   parameters: { layout: 'fullscreen' },
-  render: () => <PeoplePage />,
+  render: () => <SharedPage />,
 }
 
 // ── The inviter ───────────────────────────────────────────────────────────

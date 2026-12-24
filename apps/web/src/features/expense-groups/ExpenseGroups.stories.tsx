@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { ExpenseGroupDetail, ExpenseGroupInvitePreview, ExpenseGroupSummary } from 'shared-types'
 import { withApiData } from '../../stories/apiData'
+import { useUrlState } from '../../hooks/useUrlState'
 import { accountSummaries, categories, contacts } from '../../stories/fixtures'
 import { GroupView } from './GroupDetail'
 import { GroupsList } from './GroupsList'
@@ -96,6 +97,30 @@ export const GroupPage: Story = {
   ),
 }
 
+/** Opens the group on one tab (the tab lives in the URL, ?tab=). */
+function OnTab({ tab, group }: { tab: 'balances' | 'totals'; group: ExpenseGroupDetail }) {
+  const [params, update] = useUrlState()
+  useEffect(() => update({ tab }), [tab, update])
+  if (params.get('tab') !== tab) return null
+  return (
+    <div style={{ maxWidth: 760 }} className="person-detail">
+      <GroupView group={group} onBack={() => {}} />
+    </div>
+  )
+}
+
+/** Balances: what each person owes or gets back, and the fewest payments that settle everyone. */
+export const GroupBalances: Story = {
+  decorators: [withApiData(base)],
+  render: () => <OnTab tab="balances" group={detail} />,
+}
+
+/** Totals: what the group spent, your share, the spending per day, and each person's share and what they paid for. */
+export const GroupTotals: Story = {
+  decorators: [withApiData(base)],
+  render: () => <OnTab tab="totals" group={detail} />,
+}
+
 /** Nothing recorded yet. */
 export const EmptyGroup: Story = {
   decorators: [withApiData(base)],
@@ -109,8 +134,8 @@ export const EmptyGroup: Story = {
   ),
 }
 
-/** The People page's list of groups, with one archived. */
-export const GroupsOnPeople: Story = {
+/** The Shared page's list of groups, with one archived. */
+export const ListOfGroups: Story = {
   decorators: [withApiData({})],
   render: function Render() {
     const [selected, setSelected] = useState<string | null>(summary.id)

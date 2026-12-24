@@ -9,6 +9,9 @@ import { formatCurrency } from '../../lib/formatCurrency'
 import { useExpenseGroup, useExpenseGroups } from '../../hooks/useExpenseGroups'
 import { EntryEditor } from './EntryEditor'
 import { NewGroupSheet } from './NewGroupSheet'
+import { SharedRow } from '../people/SharedRow'
+import { GroupAvatar } from './GroupDetail'
+import { groupMembersLine } from './groupText'
 
 /**
  * "Add to a group" on one of the user's transactions: pick the group, then
@@ -34,18 +37,10 @@ export function AddToGroupFlow({ transaction, onClose }: { transaction: Transact
       ) : active.length === 0 ? (
         <EmptyState icon={<PeopleIcon />} title="No groups yet" description="Open one for a trip or an event, then add this to it." />
       ) : (
-        <ul className="people-list group-pick-list" aria-label="Your groups">
+        <ul className="shared-list" aria-label="Your groups">
           {active.map((g) => (
             <li key={g.id}>
-              <button type="button" className="people-list-row" onClick={() => setGroupId(g.id)}>
-                <span className="avatar avatar-fallback person-initials group-tile" aria-hidden="true">
-                  <PeopleIcon />
-                </span>
-                <span className="people-list-name">
-                  <span className="people-list-title">{g.name}</span>
-                  <span className="people-list-status">{g.otherNames.length ? `With ${g.otherNames.join(', ')}` : 'Just you so far'}</span>
-                </span>
-              </button>
+              <SharedRow avatar={<GroupAvatar />} title={g.name} subtitle={groupMembersLine(g)} onClick={() => setGroupId(g.id)} />
             </li>
           ))}
         </ul>

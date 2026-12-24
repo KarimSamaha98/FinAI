@@ -48,7 +48,7 @@ export function InvitePage() {
     setError(null)
     try {
       const { contactId } = await peopleApi.acceptInvite(token)
-      navigate(`/people?selected=${contactId}`, { replace: true })
+      navigate(`/shared?selected=${contactId}`, { replace: true })
     } catch (err) {
       started.current = false
       setRedeeming(false)

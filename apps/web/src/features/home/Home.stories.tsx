@@ -3,7 +3,7 @@ import type { NetWorth, NetWorthSeries } from 'shared-types'
 import { HomeScreen } from './HomeScreen'
 import { withApiData } from '../../stories/apiData'
 import { getPresetRange } from '../../lib/dateRangePresets'
-import { accountSummaries, peopleSummary } from '../../stories/fixtures'
+import { accountSummaries, peopleSummary, groupSummaries } from '../../stories/fixtures'
 
 /**
  * Home: net worth across the top (the eye and the range picker are its
@@ -39,6 +39,7 @@ export const Default: Story = {
       '/accounts/net-worth': netWorth,
       [`/accounts/net-worth-series?${new URLSearchParams({ from: range.from!, to: range.to! })}`]: series,
       '/people': peopleSummary,
+      '/expense-groups': groupSummaries,
     }),
   ],
   render: () => <HomeScreen />,

@@ -1,23 +1,22 @@
 import { useState } from 'react'
-import { Navigate, useNavigate, useParams } from 'react-router-dom'
-import type { PersonSummary } from 'shared-types'
+import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
+import type { Contact, PersonSummary } from 'shared-types'
 import { Card } from '../../components/Card'
 import { Page } from '../../components/Page'
 import { PageHeader } from '../../components/PageHeader'
 import { EmptyState } from '../../components/EmptyState'
-import { BankIcon, InboxIcon, LinkIcon, PeopleIcon, PlusIcon } from '../../components/icons'
+import { BankIcon, InboxIcon, PeopleIcon, PlusIcon } from '../../components/icons'
 import { NoticeBox } from '../../components/NoticeBox'
 import { Button } from '../../components/Button'
 import { Alert } from '../../components/Alert'
 import { Skeleton } from '../../components/Skeleton'
-import { PrivateAmount } from '../../components/PrivateAmount'
 import { PrivacyToggle } from '../../components/PrivacyToggle'
 import { useUrlState } from '../../hooks/useUrlState'
 import { useContacts, useInbox, usePeople } from '../../hooks/usePeople'
 import { useAccounts } from '../../hooks/useAccounts'
 import { PersonInitials } from './PersonInitials'
 import { PersonDetail } from './PersonDetail'
-import { personStatus } from './peopleText'
+import { SharedRow } from './SharedRow'
 import { AddPersonSheet } from './AddPersonSheet'
 import { useExpenseGroups } from '../../hooks/useExpenseGroups'
 import { GroupsList } from '../expense-groups/GroupsList'
@@ -25,13 +24,13 @@ import { GroupDetail } from '../expense-groups/GroupDetail'
 import { NewGroupSheet } from '../expense-groups/NewGroupSheet'
 
 /**
- * People: the user's groups (trips, events) and everyone they've added, each
- * with their balance, and the selected person's (?selected=id, like
- * Transactions' ?selected= for accounts) or group's (?group=id) balance and
- * activity beside them. Home's People rows link here with one selected.
- * On a phone the list and the selection take turns.
+ * Shared: everything the user shares with others, groups and people side by
+ * side, each with their balance, and the selected group's (?group=id) or
+ * person's (?selected=id, like Transactions' ?selected= for accounts)
+ * balance and activity beside them. Home's Shared rows link here with one
+ * selected. On a phone the list and the selection take turns.
  */
-export function PeoplePage() {
+export function SharedPage() {
   const [params, updateParams] = useUrlState()
   const selectedId = params.get('selected')
   const { contacts, loading: contactsLoading, error: contactsError } = useContacts()
@@ -59,15 +58,9 @@ export function PeoplePage() {
 
   return (
     <Page width="wide" className={`people-page-wrap${hasSelection ? ' has-selection' : ''}`}>
-      <PageHeader title="People" description="Everyone you share costs with, your groups for trips and events, and your balance with each." actions={
+      <PageHeader title="Shared" description="Your groups for trips and events, and everyone you split costs with: where you stand with each." actions={
           <>
             <PrivacyToggle variant="filled" size="regular" />
-            <Button variant="secondary" onClick={() => setCreatingGroup(true)}>
-              <PlusIcon /> New group
-            </Button>
-            <Button variant="primary" onClick={() => setAdding(true)}>
-              <PlusIcon /> Add person
-            </Button>
           </>
         }
       />
@@ -96,57 +89,25 @@ export function PeoplePage() {
         <Card>
           <EmptyState
             icon={<PeopleIcon />}
-            title="No one yet"
-            description="Add someone on Frugal to keep the costs you split in sync, or open a transaction in Transactions and choose “Split with people”."
+            title="Nothing shared yet"
+            description="Open a group for a trip or an event and everyone adds what they paid, or add a person to split costs with one by one."
             action={
-              <Button variant="primary" onClick={() => setAdding(true)}>
-                Add person
-              </Button>
+              <div className="sheet-actions">
+                <Button variant="secondary" onClick={() => setAdding(true)}>
+                  Add person
+                </Button>
+                <Button variant="primary" onClick={() => setCreatingGroup(true)}>
+                  New group
+                </Button>
+              </div>
             }
           />
         </Card>
       ) : (
         <div className={`people-page${hasSelection ? ' has-selection' : ''}`}>
           <div className="people-sidebar">
-          <GroupsList groups={groups} selectedId={selectedGroup} onSelect={(id) => updateParams({ group: id, selected: null })} onCreate={() => setCreatingGroup(true)} />
-          {rows.length > 0 && (
-          <Card className="people-list">
-            <ul aria-label="People">
-              {rows.map((contact) => {
-                const balance = balanceById.get(contact.id)
-                const status = personStatus({ net: balance?.net ?? 0 })
-                return (
-                  <li key={contact.id}>
-                    <button
-                      type="button"
-                      className={`people-list-row${contact.id === selected ? ' is-selected' : ''}`}
-                      aria-current={contact.id === selected ? 'true' : undefined}
-                      onClick={() => updateParams({ selected: contact.id, group: null })}
-                    >
-                      <PersonInitials name={contact.displayName} />
-                      <span className="people-list-name">
-                        <span className="people-list-title">
-                          {contact.displayName}
-                          {contact.link && (
-                            <span
-                              className={`people-list-linked${contact.link.status === 'connected' ? '' : ' is-off'}`}
-                              title={contact.link.status === 'connected' ? `Connected on Frugal (@${contact.link.username})` : `On Frugal (@${contact.link.username}), not connected`}
-                              aria-label={contact.link.status === 'connected' ? 'Connected on Frugal' : 'On Frugal, not connected'}
-                            >
-                              <LinkIcon />
-                            </span>
-                          )}
-                        </span>
-                        <span className={`people-list-status is-${status.tone}`}>{status.label}</span>
-                      </span>
-                      {balance && balance.net !== 0 && currency && <PrivateAmount className="mono people-list-amount" amount={Math.abs(balance.net)} currencyCode={currency} />}
-                    </button>
-                  </li>
-                )
-              })}
-            </ul>
-          </Card>
-          )}
+          <GroupsList groups={groups} selectedId={selectedGroup} onSelect={(id) => updateParams({ group: id, selected: null, tab: null })} onCreate={() => setCreatingGroup(true)} />
+          <PeopleList contacts={rows} balanceById={balanceById} currency={currency} selectedId={selected} onSelect={(id) => updateParams({ selected: id, group: null, tab: null })} onAdd={() => setAdding(true)} />
           </div>
           {selectedGroup ? (
             <GroupDetail key={selectedGroup} groupId={selectedGroup} onBack={() => updateParams({ group: null })} />
@@ -154,7 +115,7 @@ export function PeoplePage() {
             <PersonDetail key={selected} contactId={selected} onBack={() => updateParams({ selected: null })} />
           ) : (
             <Card className="people-page-placeholder">
-              <EmptyState icon={<PeopleIcon />} title="Pick someone or a group" description="See your balance and everything you share." />
+              <EmptyState icon={<PeopleIcon />} title="Pick a group or someone" description="See your balance and everything you share." />
             </Card>
           )}
         </div>
@@ -165,8 +126,63 @@ export function PeoplePage() {
   )
 }
 
-/** Old /people/:id links open the People page with that person selected. */
+interface PeopleListProps {
+  contacts: Contact[]
+  balanceById: Map<string, PersonSummary>
+  currency: string | undefined
+  selectedId: string | null
+  onSelect: (contactId: string) => void
+  onAdd: () => void
+}
+
+/** A person's line under their name: whether they're on Frugal with you. */
+function personLine(contact: Contact): string | undefined {
+  const link = contact.link
+  if (!link) return undefined
+  if (link.status === 'connected') return `On Frugal · @${link.username}`
+  return link.status === 'pending' ? 'Request sent' : 'Not connected'
+}
+
+/** Everyone the user has added, beside their groups and laid out the same way. */
+function PeopleList({ contacts, balanceById, currency, selectedId, onSelect, onAdd }: PeopleListProps) {
+  return (
+    <Card className="people-list">
+      <div className="shared-section-head">
+        <h2 className="shared-section-title">People</h2>
+        <button type="button" className="text-button" onClick={onAdd}>
+          <PlusIcon /> Add person
+        </button>
+      </div>
+      {contacts.length === 0 ? (
+        <p className="shared-section-hint">Add someone to split costs with one by one, outside any group.</p>
+      ) : (
+        <ul className="shared-list" aria-label="People">
+          {contacts.map((contact) => (
+            <li key={contact.id}>
+              <SharedRow
+                avatar={<PersonInitials name={contact.displayName} />}
+                title={contact.displayName}
+                subtitle={personLine(contact)}
+                balance={currency ? { amount: balanceById.get(contact.id)?.net ?? 0, currencyCode: currency, subject: 'person' } : undefined}
+                selected={contact.id === selectedId}
+                onClick={() => onSelect(contact.id)}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  )
+}
+
+/** The page used to be People (/people): old links, with their ?selected= or ?group=, land on Shared. */
+export function PeopleRedirect() {
+  const { search } = useLocation()
+  return <Navigate to={`/shared${search}`} replace />
+}
+
+/** Old /people/:id links open Shared with that person selected. */
 export function PersonRedirect() {
   const { contactId = '' } = useParams()
-  return <Navigate to={`/people?selected=${contactId}`} replace />
+  return <Navigate to={`/shared?selected=${contactId}`} replace />
 }

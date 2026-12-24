@@ -4670,31 +4670,7 @@ dialog::backdrop {
   font: var(--type-headline);
 }
 
-/* Who owes whom: tint for money coming to the user. */
-.person-status {
-  display: inline-flex;
-  align-items: center;
-  padding: 0.15rem 0.55rem;
-  border-radius: var(--radius-full);
-  font: var(--type-caption-1);
-  font-weight: 600;
-  white-space: nowrap;
-  background: var(--fill-tertiary);
-  color: var(--text-muted);
-}
-
-.person-status.is-owed {
-  background: var(--tint-soft);
-  color: var(--accent-text);
-}
-
-.person-status.is-owe {
-  background: color-mix(in srgb, var(--outflow) 14%, transparent);
-  color: var(--outflow);
-}
-
-/* Home: People table */
-/* Home's People card, laid out like the Accounts card beside it. */
+/* Home's Shared card, laid out like the Accounts card beside it. */
 .people-card {
   padding-bottom: var(--space-2);
 }
@@ -4709,76 +4685,6 @@ dialog::backdrop {
   color: var(--text-muted);
   font: var(--type-subhead);
   max-width: 40rem;
-}
-
-.people-table {
-  display: flex;
-  flex-direction: column;
-  padding: 0 var(--space-2);
-}
-
-.people-row {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
-  align-items: center;
-  gap: var(--space-3);
-  min-height: 3.25rem;
-  padding: var(--space-2);
-  border-radius: var(--radius-md);
-  color: var(--text);
-  text-decoration: none;
-  transition: background var(--transition);
-}
-
-.people-row:hover {
-  background: var(--fill-quaternary);
-}
-
-.people-row:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
-
-.people-row-name {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  font: var(--type-callout);
-  font-weight: 500;
-}
-
-.people-row-amount {
-  min-width: 5.5rem;
-  text-align: right;
-  font: var(--type-headline);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-@media (max-width: 520px) {
-  .people-row {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    grid-template-areas: 'avatar name amount' 'avatar name status';
-    row-gap: 0.15rem;
-  }
-
-  .people-row > .person-initials {
-    grid-area: avatar;
-  }
-
-  .people-row-name {
-    grid-area: name;
-  }
-
-  .people-row-amount {
-    grid-area: amount;
-    min-width: 0;
-  }
-
-  .people-row > .person-status {
-    grid-area: status;
-    justify-self: end;
-  }
 }
 
 /* People page: the list of everyone beside the selected person (stacked and taking turns on a phone). */
@@ -4811,67 +4717,6 @@ dialog::backdrop {
 
 .people-list li + li {
   border-top: 1px solid var(--separator);
-}
-
-.people-list-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  width: 100%;
-  min-height: var(--hit-min);
-  padding: 0.55rem 0.6rem;
-  border: 0;
-  border-radius: var(--radius-md);
-  background: none;
-  color: var(--text);
-  font: var(--type-body);
-  text-align: left;
-  cursor: pointer;
-  transition: background var(--transition);
-}
-
-.people-list-row:hover {
-  border: 1px solid var(--separator);
-  background: var(--surface);
-}
-
-.people-list-row.is-selected {
-  background: var(--tint-soft);
-}
-
-.people-list-row:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
-
-.people-list-name {
-  display: flex;
-  flex-direction: column;
-  flex: 1 1 auto;
-  min-width: 0;
-  font-weight: 500;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.people-list-status {
-  color: var(--text-muted);
-  font: var(--type-footnote);
-}
-
-.people-list-status.is-owed {
-  color: var(--accent-text);
-}
-
-.people-list-status.is-owe {
-  color: var(--outflow);
-}
-
-.people-list-amount {
-  font: var(--type-headline);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
 }
 
 .people-page-placeholder {
@@ -4947,14 +4792,6 @@ dialog::backdrop {
   align-items: flex-start;
   gap: 0.3rem;
   min-width: 0;
-}
-
-.person-hero-amount {
-  font: var(--type-large-title);
-  font-size: 2.25rem;
-  line-height: 1.1;
-  letter-spacing: -0.02em;
-  font-variant-numeric: tabular-nums;
 }
 
 .person-hero-detail {
@@ -5675,28 +5512,6 @@ dialog::backdrop {
 
 /* ── Connected people (another Frugal user as a person) ──────────────────── */
 
-.people-list-title {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  min-width: 0;
-}
-
-.people-list-linked {
-  display: inline-flex;
-  flex: none;
-  color: var(--accent-text);
-}
-
-.people-list-linked.is-off {
-  color: var(--text-muted);
-}
-
-.people-list-linked svg {
-  width: 0.85rem;
-  height: 0.85rem;
-}
-
 .person-hero-name {
   display: inline-flex;
   flex-wrap: wrap;
@@ -5946,7 +5761,6 @@ dialog::backdrop {
   color: var(--text-muted);
 }
 
-
 /* Invite dialog: the message as it will be sent (a chat bubble, the link a
    chip, never the raw URL), then Copy invite / Share… in the footer. */
 .invite-dialog {
@@ -6118,7 +5932,6 @@ dialog::backdrop {
   flex-direction: column;
   gap: var(--space-3);
 }
-
 
 /* Invite page, step 1: laid out like a person page. Who invited them and
    what they owe, then every cost as a transaction card. */
@@ -6410,61 +6223,17 @@ label.cleanup-check {
   height: 1.1rem;
 }
 
-.group-list-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--space-2) 0.6rem var(--space-1);
-}
-
-.group-list-title {
-  margin: 0;
-  font: var(--type-headline);
-}
-
-.group-list-new,
 .group-list-archived {
   display: inline-flex;
   align-items: center;
   gap: 0.2rem;
 }
 
-.group-list-new svg {
-  width: 1rem;
-  height: 1rem;
-}
-
 .group-list-archived {
   margin: var(--space-1) 0.6rem var(--space-2);
 }
 
-.group-list-empty {
-  margin: 0;
-  padding: 0 0.6rem var(--space-2);
-}
-
-.group-list-names {
-  color: var(--text-muted);
-  font-weight: 400;
-}
-
-.people-list-row.is-archived {
-  opacity: 0.7;
-}
-
-.group-pick-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
 /* Group pane: balances beside the settle-up suggestions. */
-.group-columns {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
-  gap: var(--space-4);
-  align-items: start;
-}
 
 .group-balance-list,
 .group-settle-list,
@@ -6497,11 +6266,6 @@ label.cleanup-check {
   text-overflow: ellipsis;
 }
 
-.group-balance-amount {
-  white-space: normal;
-  text-align: right;
-}
-
 .group-settle-row {
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--separator);
@@ -6517,19 +6281,6 @@ label.cleanup-check {
   font: var(--type-headline);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-}
-
-/* An entry's line in the activity list: what it means for the user. */
-.group-entry-for-you {
-  font-weight: 500;
-}
-
-.group-entry-for-you.is-owed {
-  color: var(--accent-text);
-}
-
-.group-entry-for-you.is-owe {
-  color: var(--outflow);
 }
 
 /* Expense / payment editor */
@@ -6732,20 +6483,349 @@ label.join-choice-row > input[type='radio'] {
   height: 1rem;
 }
 
-.group-entry-for-you.is-settled {
-  color: var(--text-muted);
-}
-
-.group-list .people-list-status {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 label.join-choice-row > input[type='radio'] {
   height: auto;
   padding: 0;
   border: 0;
   box-shadow: none;
   background: none;
+}
+
+/* ── Balance (components/Balance.tsx) ───────────────────────────────────
+   Who owes whom, the same everywhere: the status is a pill and only the
+   pill is coloured; the amount is plain text. */
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  padding: 0.15rem 0.55rem;
+  border-radius: var(--radius-full);
+  font: var(--type-caption-1);
+  font-weight: 600;
+  white-space: nowrap;
+  background: var(--fill-tertiary);
+  color: var(--text-muted);
+}
+
+.status-pill.is-owed {
+  background: var(--tint-soft);
+  color: var(--accent-text);
+}
+
+.status-pill.is-owe {
+  background: color-mix(in srgb, var(--outflow) 14%, transparent);
+  color: var(--outflow);
+}
+
+.balance {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.balance.is-stacked {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.3rem;
+}
+
+.balance-amount {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.balance-amount.is-sm {
+  font: var(--type-footnote);
+  font-weight: 500;
+}
+
+.balance-amount.is-md {
+  font: var(--type-headline);
+}
+
+.balance-amount.is-lg {
+  font: var(--type-large-title);
+  font-size: 2.25rem;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+/* ── Tabs (components/Tabs.tsx) ───────────────────────────────────────── */
+.tabs {
+  display: flex;
+  gap: var(--space-4);
+  border-bottom: 1px solid var(--separator);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.tab {
+  flex: 0 0 auto;
+  min-height: 40px;
+  margin-bottom: -1px;
+  padding: 0 2px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--text-muted);
+  font: var(--type-callout);
+  font-weight: 500;
+  cursor: pointer;
+  transition: color var(--transition), border-color var(--transition);
+}
+
+.tab:hover:not(.is-selected) {
+  color: var(--text);
+}
+
+.tab.is-selected {
+  border-bottom-color: var(--accent);
+  color: var(--text);
+}
+
+.tab:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+  border-radius: var(--radius-sm);
+}
+
+.tab-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+/* A group's expense row: the whole amount, and under it what it means for the user. */
+.group-entry-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.2rem;
+  flex: 0 0 auto;
+}
+
+.group-entry-for-you {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.group-balance-amounts {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-1);
+}
+
+/* A group's Totals tab */
+.group-totals-currency {
+  align-self: flex-start;
+}
+
+.group-totals-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.group-totals-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.group-totals-main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.group-totals-name {
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.group-totals-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.group-totals-bar {
+  display: block;
+  height: 6px;
+  min-width: 2px;
+  border-radius: var(--radius-full);
+}
+
+.group-totals-bar.is-share,
+.group-totals-key.is-share {
+  background: var(--outflow);
+}
+
+.group-totals-bar.is-paid,
+.group-totals-key.is-paid {
+  background: var(--fill-primary);
+}
+
+.group-totals-figures {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  flex: 0 0 auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.group-totals-caption,
+.group-totals-legend {
+  color: var(--text-muted);
+  font: var(--type-footnote);
+}
+
+.group-totals-legend {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-3) 0 0;
+}
+
+.group-totals-key {
+  display: inline-block;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: var(--radius-full);
+}
+
+.group-totals-key.is-paid {
+  margin-left: var(--space-2);
+}
+
+/* ── A person or a group in a list (features/people/SharedRow.tsx) ───── */
+.shared-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.shared-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 3.25rem;
+  padding: 0.55rem 0.6rem;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--text);
+  font: var(--type-body);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background var(--transition);
+}
+
+.shared-row:hover {
+  background: var(--fill-quaternary);
+}
+
+.shared-row.is-selected {
+  background: var(--tint-soft);
+}
+
+.shared-row.is-archived {
+  opacity: 0.7;
+}
+
+.shared-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.shared-row-text {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.shared-row-title,
+.shared-row-subtitle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shared-row-title {
+  font-weight: 500;
+}
+
+.shared-row-subtitle {
+  color: var(--text-muted);
+  font: var(--type-footnote);
+}
+
+.balance.is-stacked.shared-row-balance {
+  align-items: flex-end;
+  gap: 0.15rem;
+  flex: 0 0 auto;
+}
+
+/* A section of the Shared page's sidebar, or of Home's Shared card: Groups, People. */
+.shared-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 0 0.6rem var(--space-1);
+}
+
+.shared-section-title {
+  margin: 0;
+  color: var(--text-muted);
+  font: var(--type-footnote);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.shared-section-hint {
+  margin: 0;
+  padding: 0 0.6rem var(--space-2);
+  color: var(--text-muted);
+  font: var(--type-footnote);
+}
+
+/* Home's Shared card: the overall balance, then Groups and People. */
+.shared-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: 0 var(--space-2);
+}
+
+.shared-card-overall {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) 0.6rem var(--space-3);
+  border-bottom: 1px solid var(--separator);
+}
+
+.shared-card-overall-label {
+  font: var(--type-callout);
+  font-weight: 500;
 }

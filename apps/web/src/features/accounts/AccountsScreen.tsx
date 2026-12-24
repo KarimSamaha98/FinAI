@@ -292,7 +292,7 @@ export function AccountsScreen() {
     // A transaction in a group (a trip, an event) opens there.
     if (row.group) {
       const inGroup = row.group
-      const openGroup: MenuItem = { label: `Open ${inGroup.groupName}`, icon: <PeopleIcon />, onSelect: () => navigate(`/people?group=${inGroup.groupId}`) }
+      const openGroup: MenuItem = { label: `Open ${inGroup.groupName}`, icon: <PeopleIcon />, onSelect: () => navigate(`/shared?group=${inGroup.groupId}`) }
       const transaction = findTransaction(row.sourceTransactionIds[0])
       if (!transaction) return [openGroup, flagAction]
       return [

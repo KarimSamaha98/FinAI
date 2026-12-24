@@ -58,7 +58,7 @@ export function JoinGroupPage() {
     setError(null)
     try {
       const { groupId } = await expenseGroupsApi.join(token, 'memberId' in choice ? { memberId: choice.memberId } : { displayName: choice.name.trim() })
-      navigate(`/people?group=${groupId}`, { replace: true })
+      navigate(`/shared?group=${groupId}`, { replace: true })
     } catch (err) {
       started.current = false
       setJoining(false)

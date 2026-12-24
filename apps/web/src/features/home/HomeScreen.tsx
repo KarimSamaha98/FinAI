@@ -6,7 +6,7 @@ import { useUrlState } from '../../hooks/useUrlState'
 import { useScrollRestoreWhenReady } from '../../hooks/useScrollRestoreWhenReady'
 import { PrivateAmount } from '../../components/PrivateAmount'
 import { PrivacyToggle } from '../../components/PrivacyToggle'
-import { PeopleCard } from '../people/PeopleCard'
+import { SharedCard } from '../people/SharedCard'
 import { formatDate } from '../../lib/formatDate'
 import { AccountMark } from '../accounts/AccountMark'
 import { Card } from '../../components/Card'
@@ -160,7 +160,7 @@ export function HomeScreen() {
             })}
           </Card>
 
-          <PeopleCard />
+          <SharedCard />
         </div>
       )}
 
