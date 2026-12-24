@@ -10,7 +10,6 @@ import { SkeletonList } from '../../components/Skeleton'
 import { Menu } from '../../components/Menu'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { EmptyState } from '../../components/EmptyState'
-import { usePrivacy } from '../../context/PrivacyContext'
 import { isFxUnavailable } from '../../lib/apiClient'
 import { peopleApi, usePerson } from '../../hooks/usePeople'
 import { useAccounts } from '../../hooks/useAccounts'
@@ -24,8 +23,8 @@ import { LinkPersonSheet } from './AddPersonSheet'
 import { LinkedShareModal, LinkedShareRow } from './LinkedShareRow'
 import { LinkedPaymentRow, LinkPaymentModal } from './LinkedPaymentRow'
 import { InviteDialog } from '../invite/InviteDialog'
-import { balancesDetail, linkStatusText } from './peopleText'
-import { Balance } from '../../components/Balance'
+import { linkStatusText } from './peopleText'
+import { Balance, OtherCurrencies } from '../../components/Balance'
 
 interface PersonDetailProps {
   contactId: string
@@ -44,8 +43,6 @@ export function PersonDetail({ contactId, onBack }: PersonDetailProps) {
   const { person, loading, error } = usePerson(contactId)
   const { accounts } = useAccounts()
   const { categories } = useCategories()
-  // Privacy mode hides balances (this one too), never transaction amounts.
-  const { hidden } = usePrivacy()
   const [settling, setSettling] = useState(false)
   // A transaction with them, open as a group (who paid, how it's split).
   const [viewingShared, setViewingShared] = useState<string | null>(null)
@@ -101,7 +98,6 @@ export function PersonDetail({ contactId, onBack }: PersonDetailProps) {
     )
   }
 
-  const detail = summary && !hidden ? balancesDetail(summary) : null
 
   return (
     <section className="person-detail" aria-label={name || 'Person'}>
@@ -128,7 +124,7 @@ export function PersonDetail({ contactId, onBack }: PersonDetailProps) {
               </h2>
               {link && <span className="person-hero-handle">@{link.username}</span>}
               <Balance subject="person" amount={summary.net} currencyCode={summary.homeCurrencyCode} size="lg" stacked />
-              {detail && <span className="person-hero-detail">{detail}</span>}
+              <OtherCurrencies className="person-hero-detail" balances={summary.balances} homeCurrencyCode={summary.homeCurrencyCode} />
             </div>
             <IconButton
               className="person-hero-more"

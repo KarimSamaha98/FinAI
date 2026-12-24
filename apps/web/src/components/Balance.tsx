@@ -66,3 +66,35 @@ export function Balance({ amount, currencyCode, subject, size = 'md', stacked = 
     </span>
   )
 }
+
+interface OtherCurrenciesProps {
+  /** The balance per currency (signed, +: owed to the user). */
+  balances: { currencyCode: string; amount: number }[]
+  /** The currency the main figure is in. */
+  homeCurrencyCode: string
+  className?: string
+}
+
+/**
+ * Under a balance in the home currency, the same balance in the currencies
+ * it's really in: "or €470.00" ("or €470.00 + US$15.00"). Shown only when
+ * more than the home currency is involved. Privacy mode masks the amounts,
+ * never the line, so the page doesn't change size. An amount the other way
+ * from the main balance gets a minus.
+ */
+export function OtherCurrencies({ balances, homeCurrencyCode, className }: OtherCurrenciesProps) {
+  if (balances.length === 0 || (balances.length === 1 && balances[0].currencyCode === homeCurrencyCode)) return null
+  const overall = Math.sign(balances.reduce((sum, b) => sum + b.amount, 0)) || 1
+  return (
+    <span className={className}>
+      or{' '}
+      {balances.map((b, i) => (
+        <span key={b.currencyCode}>
+          {i > 0 && ' + '}
+          {Math.sign(b.amount) === -overall && '−'}
+          <PrivateAmount amount={Math.abs(b.amount)} currencyCode={b.currencyCode} />
+        </span>
+      ))}
+    </span>
+  )
+}

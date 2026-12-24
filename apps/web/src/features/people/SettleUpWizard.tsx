@@ -13,7 +13,7 @@ import { formatCurrency } from '../../lib/formatCurrency'
 import { useAccounts } from '../../hooks/useAccounts'
 import { apiErrorMessage, peopleApi, useSettleUpCandidates } from '../../hooks/usePeople'
 import { TransactionPicker, type PickableTransaction } from '../groups/TransactionPicker'
-import { balancesDetail } from './peopleText'
+import { OtherCurrencies } from '../../components/Balance'
 
 type Step = 'how' | 'match' | 'new'
 
@@ -93,7 +93,7 @@ export function SettleUpWizard({ summary, onClose }: SettleUpWizardProps) {
                 onSelect={() => setStep('new')}
               />
             </div>
-            {balancesDetail(summary) && <p className="wizard-hint">{balancesDetail(summary)}</p>}
+            <OtherCurrencies className="wizard-hint" balances={summary.balances} homeCurrencyCode={summary.homeCurrencyCode} />
             <p className="wizard-hint">To let {name} off instead, edit the split of what they owe for.</p>
           </section>
         </WizardStep>

@@ -9,7 +9,6 @@ import { Menu } from '../../components/Menu'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { SkeletonList } from '../../components/Skeleton'
 import { ChevronLeftIcon, InfoIcon, InviteIcon, MoreIcon, PencilIcon, PeopleIcon, PlusIcon, SplitIcon, TransferIcon, TrashIcon } from '../../components/icons'
-import { usePrivacy } from '../../context/PrivacyContext'
 import { isFxUnavailable } from '../../lib/apiClient'
 import { formatCurrency } from '../../lib/formatCurrency'
 import { expenseGroupsApi, useExpenseGroup } from '../../hooks/useExpenseGroups'
@@ -22,8 +21,7 @@ import { GroupInviteDialog } from './GroupInviteDialog'
 import { GroupMembersSheet } from './GroupMembersSheet'
 import { memberName, paymentTitle } from './groupText'
 import { GroupTotals } from './GroupTotals'
-import { Balance, StatusPill } from '../../components/Balance'
-import { balanceLabel, balanceTone } from '../../lib/balance'
+import { Balance, OtherCurrencies, StatusPill } from '../../components/Balance'
 import { TabPanel, Tabs } from '../../components/Tabs'
 import { pickParam, useUrlState } from '../../hooks/useUrlState'
 
@@ -77,7 +75,6 @@ type GroupTab = (typeof TABS)[number]
 
 /** A loaded group: the part Storybook shows. */
 export function GroupView({ group, onBack }: { group: ExpenseGroupDetail; onBack: () => void }) {
-  const { hidden } = usePrivacy()
   const [params, updateParams] = useUrlState()
   const tab = pickParam<GroupTab>(params, 'tab', TABS, 'transactions')
   const summary = group.group
@@ -88,7 +85,6 @@ export function GroupView({ group, onBack }: { group: ExpenseGroupDetail; onBack
   const [menu, setMenu] = useState<HTMLElement | null>(null)
   const [sheet, setSheet] = useState<'members' | 'invite' | 'rename' | 'delete' | 'leave' | null>(null)
 
-  const multiCurrency = summary.yourNet.length > 1 || (summary.yourNet.length === 1 && summary.yourNet[0].currencyCode !== summary.homeCurrencyCode)
   const idBase = `group-${summary.id}`
 
   return (
@@ -99,11 +95,7 @@ export function GroupView({ group, onBack }: { group: ExpenseGroupDetail; onBack
           <h2 className="person-hero-name">{summary.name}</h2>
           {summary.archived && <span className="person-hero-handle">Archived</span>}
           <Balance subject="you" amount={summary.yourNetHome} currencyCode={summary.homeCurrencyCode} size="lg" stacked />
-          {multiCurrency && !hidden && (
-            <span className="person-hero-detail">
-              {summary.yourNet.map((m) => `In ${m.currencyCode}: ${balanceLabel(balanceTone(m.amount), 'you').toLowerCase()} ${formatCurrency(Math.abs(m.amount), m.currencyCode)}`).join(' · ')}
-            </span>
-          )}
+          <OtherCurrencies className="person-hero-detail" balances={summary.yourNet} homeCurrencyCode={summary.homeCurrencyCode} />
         </div>
         <IconButton className="person-hero-more" variant="plain" label={`More actions for ${summary.name}`} icon={<MoreIcon />} aria-haspopup="menu" onClick={(e) => setMenu(e.currentTarget)} />
         <div className="person-hero-actions">

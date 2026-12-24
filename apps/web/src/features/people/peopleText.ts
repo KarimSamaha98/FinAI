@@ -1,19 +1,5 @@
-import type { ContactLink, LinkedPaymentItem, PersonSummary } from 'shared-types'
+import type { ContactLink, LinkedPaymentItem } from 'shared-types'
 import { formatCurrency } from '../../lib/formatCurrency'
-
-/** A signed balance in words: "owes you $5.00", "you owe $5.00", "settled". */
-export function balanceText(amount: number, currencyCode: string): string {
-  if (amount > 0) return `owes you ${formatCurrency(amount, currencyCode)}`
-  if (amount < 0) return `you owe ${formatCurrency(-amount, currencyCode)}`
-  return 'settled'
-}
-
-/** "In USD: owes you $29.00 · In CAD: you owe $14.11" — only when more than the home currency is involved. */
-export function balancesDetail(person: PersonSummary): string | null {
-  const { balances, homeCurrencyCode } = person
-  if (balances.length === 0 || (balances.length === 1 && balances[0].currencyCode === homeCurrencyCode)) return null
-  return balances.map((b) => `In ${b.currencyCode}: ${balanceText(b.amount, b.currencyCode)}`).join(' · ')
-}
 
 /** A linked person's connection, for their page: a short badge and one sentence on what's in sync. */
 export function linkStatusText(link: ContactLink, name: string): { badge: string; note: string } {
