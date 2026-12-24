@@ -4700,7 +4700,8 @@ dialog::backdrop {
 
 .people-page {
   display: grid;
-  grid-template-columns: minmax(15rem, 20rem) minmax(0, 1fr);
+  /* Wide enough for a name, the status pill, the amount and the chevron on one line. */
+  grid-template-columns: minmax(20rem, 26rem) minmax(0, 1fr);
   align-items: start;
   gap: var(--space-5);
 }
@@ -6611,6 +6612,17 @@ label.join-choice-row > input[type='radio'] {
 
 .shared-row-balance .balance-amount {
   font: var(--type-callout);
+  font-weight: 600;
+}
+
+.people-sidebar .shared-row-title {
+  /* The Shared page's list reads at body size (Home's card keeps the account rows' callout). */
+  font: var(--type-body);
+  font-weight: 500;
+}
+
+.people-sidebar .shared-row-balance .balance-amount {
+  font: var(--type-body);
   font-weight: 600;
 }
 
