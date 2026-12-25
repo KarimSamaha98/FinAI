@@ -24,6 +24,9 @@
 
 :root {
   color-scheme: light dark;
+  /* Always keep room for the vertical scrollbar, so a page tall enough to scroll
+     (Settings, Insights) doesn't sit a few pixels left of one that isn't. */
+  scrollbar-gutter: stable;
 }
 
 :root[data-theme='light'] {
