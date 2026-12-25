@@ -1,16 +1,10 @@
-import { useState, type CSSProperties } from 'react'
+import type { CSSProperties } from 'react'
 import { CategoryIconKeySchema, type Category, type CategoryIconKey, type LinkedPaymentItem } from 'shared-types'
 import { MoreIcon } from '../../components/icons'
 import { CategoryIcon } from '../../components/categoryIcons'
-import { Button } from '../../components/Button'
-import { Alert } from '../../components/Alert'
 import { categoryColor } from '../../lib/categoryColor'
 import { formatCurrency } from '../../lib/formatCurrency'
-import { formatDate } from '../../lib/formatDate'
-import { LinkTransactionSection, type LinkCandidate } from '../shared/LinkTransactionSection'
-import { apiErrorMessage, peopleApi, usePaymentCandidates } from '../../hooks/usePeople'
 import { paymentSentence } from './peopleText'
-import { PaybackSheet } from './PaybackSheet'
 
 /** Their category as the user sees it: the user's own of the same name, else their icon in grey. */
 function categoryFor(item: LinkedPaymentItem, categories: Category[]) {
@@ -95,75 +89,5 @@ export function LinkedPaymentRow({ item, name, categories, onClick }: LinkedPaym
       ariaLabel={`${description}, ${total}, ${paymentSentence(item, name)}, only ${name} recorded it: link your transaction`}
       onClick={onClick}
     />
-  )
-}
-
-interface LinkPaymentModalProps {
-  item: LinkedPaymentItem
-  contactId: string
-  name: string
-  onClose: () => void
-}
-
-/**
- * A reimbursement the other person recorded: what it was, that it already
- * counts in the balance, and Link a transaction — the user's side of the same
- * money (same amount and currency, the other direction), closest in date
- * first. Linking puts it in the user's books and the two count once.
- */
-export function LinkPaymentModal({ item, contactId, name, onClose }: LinkPaymentModalProps) {
-  const { candidates, loading, error } = usePaymentCandidates(contactId, item.shareId)
-  const [picked, setPicked] = useState<LinkCandidate | null>(null)
-  const [saving, setSaving] = useState(false)
-  const [saveError, setSaveError] = useState<string | null>(null)
-  const theyPaid = item.transactionAmount < 0
-  const amount = formatCurrency(Math.abs(item.transactionAmount), item.currencyCode)
-
-  async function link() {
-    if (!picked) return
-    setSaving(true)
-    setSaveError(null)
-    try {
-      await peopleApi.saveSplit(picked.id, { shares: [{ contactId, amount: Math.abs(picked.amount) }], kind: 'payment', counterpartShareId: item.shareId })
-      onClose()
-    } catch (err) {
-      setSaveError(apiErrorMessage(err, 'We couldn’t link it. Try again.'))
-      setSaving(false)
-    }
-  }
-
-  // The same payback view as everywhere (PaybackSheet), with your side still to link.
-  return (
-    <PaybackSheet
-      onClose={onClose}
-      theyPaid={theyPaid}
-      name={name}
-      date={item.date}
-      currencyCode={item.currencyCode}
-      connected
-      you={{ who: 'You', meta: 'Not in your accounts yet', amount: null }}
-      them={{ who: name, meta: [item.description, formatDate(item.date)].filter(Boolean).join(' · '), amount: Math.abs(item.transactionAmount) }}
-      actions={
-        <>
-          <Button variant="secondary" onClick={onClose}>
-            Not now
-          </Button>
-          <Button variant="primary" disabled={!picked} loading={saving} onClick={() => void link()}>
-            Link transaction
-          </Button>
-        </>
-      }
-    >
-      <LinkTransactionSection
-        candidates={candidates}
-        loading={loading}
-        error={error}
-        selectedId={picked?.id ?? null}
-        onPick={setPicked}
-        hint={`It already counts in your balance. Pick the ${theyPaid ? 'money you received' : 'money you sent'}, so it’s confirmed by both.`}
-        emptyText={`No ${amount} ${theyPaid ? 'coming in' : 'going out'} in your accounts yet. Link it when it shows up; it counts in your balance meanwhile.`}
-      />
-      {saveError && <Alert variant="error">{saveError}</Alert>}
-    </PaybackSheet>
   )
 }

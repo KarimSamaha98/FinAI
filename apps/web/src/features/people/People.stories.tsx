@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { useState } from 'react'
 import type { FrugalUserMatch, PersonDetail as PersonDetailData } from 'shared-types'
 import { PersonDetail } from './PersonDetail'
-import { LinkPaymentModal } from './LinkedPaymentRow'
+import { PaymentRecordModal } from './PaymentRecordModal'
 import { SharedPage } from './SharedPage'
 import { SharedCard } from './SharedCard'
 import { PersonInitials } from './PersonInitials'
@@ -95,10 +95,26 @@ export const LinkSamsPayback: Story = {
   decorators: [
     withApiData({
       ...base,
-      [`/people/${sam.id}/payments/${samRecordedPayback.shareId}/candidates`]: [{ ...paymentCandidates[1], description: 'Interac e-Transfer from Sam Lee', amount: 2, date: '2026-11-28' }],
+      [`/people/payments/${samRecordedPayback.shareId}`]: {
+        shareId: samRecordedPayback.shareId,
+        contactId: sam.id,
+        contactName: 'Sam',
+        theyPaid: true,
+        amount: 2,
+        currencyCode: 'USD',
+        date: samRecordedPayback.date,
+        description: samRecordedPayback.description,
+        record: true,
+        recordedByYou: false,
+        inTheirAccounts: true,
+        transaction: null,
+        connected: true,
+        theirs: { date: samRecordedPayback.date, description: 'In their accounts', transactionAmount: -2 },
+      },
+      [`/people/payments/${samRecordedPayback.shareId}/candidates`]: [{ ...paymentCandidates[1], description: 'Interac e-Transfer from Sam Lee', amount: 2, date: '2026-11-28', likely: true }],
     }),
   ],
-  render: () => <LinkPaymentModal item={samRecordedPayback} contactId={sam.id} name="Sam" onClose={() => {}} />,
+  render: () => <PaymentRecordModal shareId={samRecordedPayback.shareId} onClose={() => {}} />,
 }
 
 /** The user asked Sam to connect and Sam hasn't answered: usable, but nothing is in sync. */

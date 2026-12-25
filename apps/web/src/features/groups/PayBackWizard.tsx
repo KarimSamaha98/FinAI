@@ -76,17 +76,13 @@ export function PayBackWizard({ transaction, currentContactId, onClose }: PayBac
     setSaving(true)
     setError(null)
     try {
-      if (link?.mine) {
-        // A payment the user recorded in Shared: this transaction is their side of it.
+      if (link) {
+        // A payment already in the ledger with them (yours or theirs): this transaction is your side of it.
         await peopleApi.linkPayment(link.shareId, transaction.id)
         onClose()
         return
       }
-      await peopleApi.saveSplit(transaction.id, {
-        shares: [{ contactId, amount: Math.abs(transaction.amount) }],
-        kind: 'payment',
-        ...(link ? { counterpartShareId: link.shareId } : {}),
-      })
+      await peopleApi.saveSplit(transaction.id, { shares: [{ contactId, amount: Math.abs(transaction.amount) }], kind: 'payment' })
       onClose()
     } catch (err) {
       setError(apiErrorMessage(err, 'We couldn’t save. Try again.'))

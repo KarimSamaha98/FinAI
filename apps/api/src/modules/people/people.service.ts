@@ -999,6 +999,7 @@ export class PeopleService {
         description: entry.row.description || 'Payment',
         record: true,
         recordedByYou: sides.recordedByYou,
+        inTheirAccounts: sides.inTheirAccounts,
         transaction,
         connected,
         theirs:

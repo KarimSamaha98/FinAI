@@ -21,7 +21,7 @@ import { SettleUpWizard } from './SettleUpWizard'
 import { RenameSheet } from './RenameSheet'
 import { LinkPersonSheet } from './AddPersonSheet'
 import { LinkedShareModal, LinkedShareRow } from './LinkedShareRow'
-import { LinkedPaymentRow, LinkPaymentModal, PaymentCard } from './LinkedPaymentRow'
+import { LinkedPaymentRow, PaymentCard } from './LinkedPaymentRow'
 import { PaymentRecordModal } from './PaymentRecordModal'
 import { formatCurrency } from '../../lib/formatCurrency'
 import { InviteDialog } from '../invite/InviteDialog'
@@ -50,8 +50,6 @@ export function PersonDetail({ contactId, onBack }: PersonDetailProps) {
   const [viewingShared, setViewingShared] = useState<string | null>(null)
   // A cost they split with you, open read-only (who paid, how it's split).
   const [viewingTheirs, setViewingTheirs] = useState<LinkedShareItem | null>(null)
-  // A reimbursement they recorded: link it to the user's own transaction.
-  const [linkingPayment, setLinkingPayment] = useState<LinkedPaymentItem | null>(null)
   // A payment the user recorded here (with or without their transaction).
   const [viewingRecord, setViewingRecord] = useState<string | null>(null)
   const [editMenu, setEditMenu] = useState<HTMLElement | null>(null)
@@ -72,8 +70,8 @@ export function PersonDetail({ contactId, onBack }: PersonDetailProps) {
   // Once connected everything syncs, so only paybacks get a note: whether both of you have a
   // transaction for it (confirmed) or only you do. (Theirs that only they recorded are their own cards.)
   const shareByTransaction = new Map((person?.shares ?? []).flatMap((s) => (s.transactionId ? [[s.transactionId, s] as const] : [])))
-  // Payments recorded here without a transaction: their own cards ("Not in your accounts").
-  const records = (person?.shares ?? []).filter((s) => s.transactionId === null)
+  // Payments recorded here without a transaction of the user's: their own cards ("Not in your accounts").
+  const records = (person?.shares ?? []).filter((s) => s.transactionId === null && s.kind === 'payment')
   const noteFor = (transactionId: string): { label: string; tone: 'sync' | 'local' } | undefined => {
     const share = shareByTransaction.get(transactionId)
     if (link?.status !== 'connected' || share?.kind !== 'payment') return undefined
@@ -193,7 +191,7 @@ export function PersonDetail({ contactId, onBack }: PersonDetailProps) {
                   ) : 'theirs' in entry ? (
                     <LinkedShareRow item={entry.theirs} name={name} categories={categories} onClick={() => setViewingTheirs(entry.theirs)} />
                   ) : (
-                    <LinkedPaymentRow item={entry.theirPayment} name={name} categories={categories} onClick={() => setLinkingPayment(entry.theirPayment)} />
+                    <LinkedPaymentRow item={entry.theirPayment} name={name} categories={categories} onClick={() => setViewingRecord(entry.theirPayment.shareId)} />
                   )}
                 </Fragment>
               ))}
@@ -258,7 +256,6 @@ export function PersonDetail({ contactId, onBack }: PersonDetailProps) {
       {linking && <LinkPersonSheet contactId={contactId} name={name} onClose={() => setLinking(false)} />}
       {renaming && <RenameSheet contactId={contactId} name={name} onClose={() => setRenaming(false)} />}
       {settling && summary && <SettleUpWizard summary={summary} onClose={() => setSettling(false)} />}
-      {linkingPayment && <LinkPaymentModal item={linkingPayment} contactId={contactId} name={name} onClose={() => setLinkingPayment(null)} />}
       {viewingRecord && <PaymentRecordModal shareId={viewingRecord} onClose={() => setViewingRecord(null)} />}
       {viewingTheirs && <LinkedShareModal item={viewingTheirs} name={name} onClose={() => setViewingTheirs(null)} />}
       {viewingShared && (

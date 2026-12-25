@@ -592,6 +592,8 @@ export const PaymentRecordSchema = z.object({
   record: z.boolean(),
   /** The user recorded it: they can edit or delete it. Anyone can link their own transaction. */
   recordedByYou: z.boolean(),
+  /** The person has their own transaction on it (then who paid, amount and currency are fixed). */
+  inTheirAccounts: z.boolean(),
   /** The user's transaction for it, if any. */
   transaction: z
     .object({
