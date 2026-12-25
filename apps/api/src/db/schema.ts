@@ -177,7 +177,6 @@ export const transactionGroupMembers = pgTable('transaction_group_members', {
     .references(() => transactionGroups.id),
   transactionId: uuid('transaction_id')
     .notNull()
-    .unique()
     .references(() => transactions.id),
 })
 
@@ -197,7 +196,7 @@ export const monthSplits = pgTable(
 
 
 
-// ── People (see supabase/migrations/*_people_shares_and_transfers.sql) ─────
+// ── People (see supabase/migrations/*_people_shares_and_transfers.sql and *_people_as_direct_ledgers.sql) ─────
 
 export const contacts = pgTable('contacts', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -206,35 +205,10 @@ export const contacts = pgTable('contacts', {
   // The Frugal user this person is (see *_linked_people.sql); null = just a name.
   // Connected while that user's contact links back.
   linkedUserId: uuid('linked_user_id'),
-  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-})
-
-/**
- * A person's share of a transaction, signed like a balance (+ they owe the
- * user). A payment can also be recorded in Shared without a transaction
- * (see *_payments_without_transaction.sql): it then has its own date,
- * currency and description, and the user's transaction can be linked later.
- */
-export const transactionShares = pgTable('transaction_shares', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  userId: uuid('user_id').notNull(),
-  // Null: a payment recorded in Shared, not linked to a transaction (yet).
-  transactionId: uuid('transaction_id').references(() => transactions.id),
-  contactId: uuid('contact_id')
-    .notNull()
-    .references(() => contacts.id),
-  amount: numeric('amount', { precision: 14, scale: 2 }).notNull(),
-  // split: their part of money the user paid out (syncs to a connected user);
-  // payment: settle up / paid back (syncs too; see *_shared_reimbursements.sql).
-  kind: text('kind', { enum: ['split', 'payment'] }).notNull().default('split'),
-  // On a payment with a connected person: the other person's payment share
-  // for the same money (see *_shared_reimbursements.sql). A matched pair counts once.
-  counterpartShareId: uuid('counterpart_share_id'),
-  // A payment recorded in Shared (all three set, or none): its own date,
-  // currency and description, kept when a transaction is linked.
-  date: date('date'),
-  currencyCode: text('currency_code').references(() => currencies.code),
-  description: text('description'),
+  // The two-member ledger behind this person (see *_people_as_direct_ledgers.sql):
+  // connected people's contacts point at the same one. Made on first use
+  // (ensure_direct_ledger).
+  directGroupId: uuid('direct_group_id').references(() => expenseGroups.id),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 })
 
@@ -276,6 +250,9 @@ export const contactInvites = pgTable('contact_invites', {
 
 export const expenseGroups = pgTable('expense_groups', {
   id: uuid('id').primaryKey().defaultRandom(),
+  // group: a trip, an event (the Groups UI). direct: the ledger between the
+  // user and one person (the People UI), two members.
+  kind: text('kind', { enum: ['group', 'direct'] }).notNull().default('group'),
   name: text('name').notNull(),
   currencyCode: text('currency_code')
     .notNull()
@@ -312,6 +289,9 @@ export const expenseGroupEntries = pgTable('expense_group_entries', {
     .notNull()
     .references(() => currencies.code),
   amount: numeric('amount', { precision: 14, scale: 2 }).notNull(),
+  // A direct ledger's split with people outside the pair: how much of the
+  // payer's part is theirs (display only; the payer's part includes it).
+  outsideAmount: numeric('outside_amount', { precision: 14, scale: 2 }).notNull().default('0'),
   paidBy: uuid('paid_by')
     .notNull()
     .references(() => expenseGroupMembers.id),
@@ -332,7 +312,7 @@ export const expenseGroupEntryParts = pgTable('expense_group_entry_parts', {
   amount: numeric('amount', { precision: 14, scale: 2 }).notNull(),
 })
 
-/** A user's own transaction for a group entry (unique per transaction, and per entry and user). */
+/** A user's own transaction for a group entry (unique per entry and user; a transaction can be on several direct entries: a split with several people). */
 export const expenseGroupLinks = pgTable('expense_group_links', {
   id: uuid('id').primaryKey().defaultRandom(),
   userId: uuid('user_id').notNull(),
@@ -341,7 +321,6 @@ export const expenseGroupLinks = pgTable('expense_group_links', {
     .references(() => expenseGroupEntries.id),
   transactionId: uuid('transaction_id')
     .notNull()
-    .unique()
     .references(() => transactions.id),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 })
