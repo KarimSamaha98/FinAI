@@ -1,17 +1,16 @@
 import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common'
 import { and, desc, eq, gte, inArray, isNotNull, isNull, lte } from 'drizzle-orm'
-import { sharesProblem, type CategorizeTransactionsInput, type CreateTransactionInput, type DuplicateSet, type FlagTransactionsInput, type Transaction, type UpdateTransactionInput } from 'shared-types'
+import { type CategorizeTransactionsInput, type CreateTransactionInput, type DuplicateSet, type FlagTransactionsInput, type Transaction, type UpdateTransactionInput } from 'shared-types'
 import { DB } from '../../db/db.module.js'
 import type { Db } from '../../db/client.js'
 import { runInTenantContext } from '../../db/tenant-context.js'
-import { transactionGroupMembers, transactionShares, transactions } from '../../db/schema.js'
+import { transactionGroupMembers, transactions } from '../../db/schema.js'
 import { loadHomeCurrency } from '../../common/profile.js'
 import { mapPostgresError } from '../../common/postgres-error.js'
 import type { ListTransactionsFilter } from '../reporting/reporting-query.service.js'
 import { ExchangeRatesService } from '../exchange-rates/exchange-rates.service.js'
 import { type TransactionConversion } from '../exchange-rates/conversion.js'
 import { groupIdsOf, loadGroups, pruneGroups } from '../groups/group-store.js'
-import { loadShares } from '../people/people-store.js'
 import { groupLinkedTransactionIds } from '../expense-groups/expense-group-store.js'
 
 type TransactionRow = typeof transactions.$inferSelect
@@ -124,34 +123,22 @@ export class TransactionsService {
       if (!row) throw new NotFoundException('Transaction not found')
       // Groups and people depend on this amount and currency: a link stays in
       // one currency, a transfer side keeps its direction (its currency can
-      // change), and people's shares must still fit (same sign, no more than
-      // the amount).
+      // change), and an entry with people or in a group is the same money.
       const amountChanges = input.amount !== undefined && Number(input.amount) !== Number(row.amount)
       const currencyChanges = input.currencyCode !== undefined && input.currencyCode !== row.currencyCode
       if (amountChanges || currencyChanges) {
         const groups = await loadGroups(tx, await groupIdsOf(tx, [id]))
-        const shares = await loadShares(tx, { transactionIds: [id] })
         const nextAmount = amountChanges ? Number(input.amount) : Number(row.amount)
         const signFlips = Math.sign(nextAmount) !== Math.sign(Number(row.amount))
         if (currencyChanges && groups.some((g) => g.group.kind === 'link')) {
           throw new ConflictException('This transaction is linked. Unlink it before changing its currency.')
         }
-        if (currencyChanges && shares.length) {
-          throw new ConflictException('This transaction is shared with people. Take them off before changing its currency.')
-        }
         if (signFlips && groups.some((g) => g.group.kind === 'transfer')) {
           throw new ConflictException('This transaction is one side of a transfer. Unmatch it before changing money out to money in.')
         }
-        // In a group (a trip, an event), the transaction is the user's side of an entry: same money.
+        // Shared with people or in a group (a trip, an event): the transaction is the user's side of an entry, the same money.
         if ((await groupLinkedTransactionIds(tx, [id])).size) {
-          throw new ConflictException('This transaction is in a group. Unlink it there before changing its amount or currency.')
-        }
-        // Linked to a payment recorded in Shared: the transaction is the user's side of that record, same money.
-        if (shares.some((s) => s.share.date !== null)) {
-          throw new ConflictException('This transaction is linked to a payment in Shared. Unlink it there before changing its amount or currency.')
-        }
-        if (shares.length && sharesProblem(nextAmount, shares.map((s) => Number(s.share.amount)))) {
-          throw new ConflictException('People’s shares wouldn’t fit in that amount. Change the split first.')
+          throw new ConflictException('This transaction is shared with people or in a group. Take them off (or unlink it) before changing its amount or currency.')
         }
       }
       return { row, homeCurrencyCode: await loadHomeCurrency(tx, userId) }
@@ -264,8 +251,7 @@ export class TransactionsService {
       for (let i = 0; i < ids.length; i += 1000) {
         const chunk = ids.slice(i, i + 1000)
         const grouped = await tx.select({ id: transactionGroupMembers.transactionId }).from(transactionGroupMembers).where(inArray(transactionGroupMembers.transactionId, chunk))
-        const shared = await tx.selectDistinct({ id: transactionShares.transactionId }).from(transactionShares).where(inArray(transactionShares.transactionId, chunk))
-        for (const { id } of [...grouped, ...shared]) if (id) linked.add(id)
+        for (const { id } of grouped) linked.add(id)
         for (const id of await groupLinkedTransactionIds(tx, chunk)) linked.add(id)
       }
 

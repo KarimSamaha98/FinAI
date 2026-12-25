@@ -308,9 +308,9 @@ export const PersonShareSchema = z.object({
   amount: z.number(),
   kind: ShareKindSchema,
   /**
-   * A payment recorded in Shared (its own date, amount and currency), rather
-   * than made from a transaction: the transaction is only linked to it, and
-   * can be unlinked without losing the payment.
+   * A payment: its own record in the ledger with the person (date, amount,
+   * currency), with each person's transaction linked to it or not. Unlinking
+   * keeps the payment.
    */
   record: z.boolean(),
 });
@@ -417,8 +417,10 @@ export const PersonShareItemSchema = z.object({
    * "Recorded by …"). null: a split, or not connected.
    */
   match: z.enum(["matched", "recorded"]).nullable(),
-  /** Recorded in Shared (see PersonShare.record). */
+  /** A payment (every payment is its own record; see PersonShare.record). */
   record: z.boolean(),
+  /** The user recorded it (else the person did, and the user linked their transaction to it). Only whoever recorded it can change it. */
+  recordedByYou: z.boolean(),
 });
 export type PersonShareItem = z.infer<typeof PersonShareItemSchema>;
 
@@ -586,8 +588,10 @@ export const PaymentRecordSchema = z.object({
   currencyCode: CurrencyCodeSchema,
   date: z.string().date(),
   description: z.string(),
-  /** Recorded in Shared (else made from its transaction: "Not a payback" removes it). */
+  /** Always true now: every payment is its own record in the ledger with the person. */
   record: z.boolean(),
+  /** The user recorded it: they can edit or delete it. Anyone can link their own transaction. */
+  recordedByYou: z.boolean(),
   /** The user's transaction for it, if any. */
   transaction: z
     .object({
@@ -599,7 +603,7 @@ export const PaymentRecordSchema = z.object({
     .nullable(),
   /** Whether the person is connected (then each side can have its own record). */
   connected: z.boolean(),
-  /** Their record of the same money, when the two are matched. */
+  /** The person's side: they recorded it or have their transaction on it (description says which). */
   theirs: z.object({ date: z.string().date(), description: z.string(), transactionAmount: z.number() }).nullable(),
 });
 export type PaymentRecord = z.infer<typeof PaymentRecordSchema>;

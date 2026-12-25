@@ -1,14 +1,15 @@
 import { Inject, Injectable } from '@nestjs/common'
 import { and, desc, eq, gte, inArray, lte } from 'drizzle-orm'
-import { entryUserPart, userPart, type DateRangeFilter, type DisplayRow, type DisplayRowPeople, type TransactionView } from 'shared-types'
+import { entryUserPart, type DateRangeFilter, type DisplayRow, type DisplayRowPeople, type TransactionView } from 'shared-types'
 import { DB } from '../../db/db.module.js'
 import type { Db } from '../../db/client.js'
 import { runInTenantContext } from '../../db/tenant-context.js'
 import { monthSplits, transactionGroupMembers, transactions } from '../../db/schema.js'
 import { roundMoney } from '../exchange-rates/conversion.js'
 import { anchorOf, linkNet, loadGroups, transferNet, transferSides } from '../groups/group-store.js'
-import { contactNames, loadShares, toPersonShare } from '../people/people-store.js'
-import { loadMyLinks } from '../expense-groups/expense-group-store.js'
+import { contactsByLedger } from '../people/people-store.js'
+import { directUserPart } from '../people/direct-ledger.js'
+import { loadMyLinks, type MyGroupLink } from '../expense-groups/expense-group-store.js'
 
 type TransactionRow = typeof transactions.$inferSelect
 
@@ -128,40 +129,45 @@ export class ReportingQueryService {
         : []
       const groupByTransactionId = new Map(touchedMemberships.map((m) => [m.transactionId, m.groupId]))
 
-      // People: transactions shared with them (money out split with them, or
-      // money in from them).
-      const sharedLoaded = windowIds.length ? await loadShares(tx, { transactionIds: windowIds }) : []
-      const names = sharedLoaded.length ? await contactNames(tx) : new Map<string, string>()
-      // Groups (trips, events): the user's transactions attached to a group entry.
-      const groupLinks = new Map((windowIds.length ? await loadMyLinks(tx, windowIds) : []).map((l) => [l.transactionId, l]))
+      // People and groups: the user's transactions on entries — with a person
+      // (one per person of a split, money in from them, money out to them),
+      // or in a group (a trip, an event).
+      const myLinks = windowIds.length ? await loadMyLinks(tx, windowIds) : []
+      const linksByTransaction = new Map<string, MyGroupLink[]>()
+      for (const l of myLinks) linksByTransaction.set(l.transactionId, [...(linksByTransaction.get(l.transactionId) ?? []), l])
+      const people = await contactsByLedger(tx, [...new Set(myLinks.filter((l) => l.groupKind === 'direct').map((l) => l.groupId))])
 
       /**
        * A row's people (or group) and, in the real view, its amount: the
        * user's part (a reimbursement nets to 0 and is hidden).
        */
       const withPeople = (row: TransactionRow, display: DisplayRow): DisplayRow | null => {
-        const link = groupLinks.get(row.id)
-        if (link) {
-          const group = { groupId: link.groupId, groupName: link.groupName, entryId: link.entry.row.id, entryKind: link.entry.kind }
+        const links = linksByTransaction.get(row.id) ?? []
+        if (links.length === 0) return display
+        const amount = Number(row.amount)
+        const inGroup = links.find((l) => l.groupKind === 'group')
+        if (inGroup) {
+          const group = { groupId: inGroup.groupId, groupName: inGroup.groupName, entryId: inGroup.entry.row.id, entryKind: inGroup.entry.kind }
           if (view === 'nominal') return { ...display, group }
           // Their own part of an expense they paid; all of a payment they made; nothing of one they received.
-          const amount = Number(row.amount)
-          const mine = entryUserPart(amount, link.entry, link.memberId)
+          const mine = entryUserPart(amount, inGroup.entry, inGroup.memberId)
           return Math.abs(mine) < 0.005 ? null : { ...withAmount(display, mine, amount), group }
         }
-        const shares = sharedLoaded.filter((l) => l.transaction.id === row.id).map((l) => toPersonShare(l, names))
-        if (!shares.length) return display
-        const amount = Number(row.amount)
-        const people: DisplayRowPeople = {
+        const withPerson = links.flatMap((l) => {
+          const person = people.get(l.groupId)
+          return person ? [{ link: l, person }] : []
+        })
+        if (withPerson.length === 0) return display
+        const sharedWith: DisplayRowPeople = {
           // A reimbursement either way (money in from them, or money out paying them back) is a payment.
-          role: amount < 0 && shares.every((s) => s.kind === 'split') ? 'split' : 'payment',
-          names: shares.map((s) => s.contactName),
-          contactIds: shares.map((s) => s.contactId),
+          role: amount < 0 && withPerson.every(({ link }) => link.entry.kind === 'cost') ? 'split' : 'payment',
+          names: withPerson.map(({ person }) => person.displayName),
+          contactIds: withPerson.map(({ person }) => person.id),
         }
-        if (view === 'nominal') return { ...display, people }
+        if (view === 'nominal') return { ...display, people: sharedWith }
         // The user's part: their portion of a split, all of a payback they made, nothing of one they received.
-        const mine = userPart(amount, shares)
-        return Math.abs(mine) < 0.005 ? null : { ...withAmount(display, mine, amount), people }
+        const mine = directUserPart(amount, withPerson.map(({ link }) => ({ entry: link.entry, me: link.memberId })))
+        return Math.abs(mine) < 0.005 ? null : { ...withAmount(display, mine, amount), people: sharedWith }
       }
 
       if (view === 'nominal') {

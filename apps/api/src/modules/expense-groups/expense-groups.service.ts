@@ -81,7 +81,7 @@ export class ExpenseGroupsService {
   async list(userId: string): Promise<ExpenseGroupSummary[]> {
     const home = await this.warm(userId)
     return runInTenantContext(this.db, userId, async (tx) => {
-      const ledgers = await loadLedgers(tx, await loadMyGroupIds(tx))
+      const ledgers = await loadLedgers(tx, await loadMyGroupIds(tx, 'group'))
       const summaries = await Promise.all(ledgers.map((l) => this.summarize(l, userId, home)))
       return summaries.sort((a, b) => Number(a.archived) - Number(b.archived) || b.lastActivity.localeCompare(a.lastActivity))
     })
@@ -400,10 +400,10 @@ export class ExpenseGroupsService {
 
   // ── Helpers ──────────────────────────────────────────────────────────────
 
-  /** The group's ledger, if the user is a member (otherwise 404: RLS hides it). */
+  /** The group's ledger, if the user is a member (otherwise 404: RLS hides it). A person's ledger is the People API's. */
   private async requireLedger(tx: Db, groupId: string, userId: string): Promise<GroupLedger> {
     const [ledger] = await loadLedgers(tx, [groupId])
-    if (!ledger || !myMemberId(ledger, userId)) throw new NotFoundException('Group not found')
+    if (!ledger || ledger.group.kind !== 'group' || !myMemberId(ledger, userId)) throw new NotFoundException('Group not found')
     return ledger
   }
 

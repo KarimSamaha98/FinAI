@@ -20,8 +20,10 @@ import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { createDb } from '../db/client.js'
 import { runInTenantContext } from '../db/tenant-context.js'
-import { accounts, categories, contacts, importProfiles, monthSplits, profiles, transactionGroupMembers, transactionGroups, transactionShares, transactions } from '../db/schema.js'
+import { accounts, categories, contacts, importProfiles, monthSplits, profiles, transactionGroupMembers, transactionGroups, transactions } from '../db/schema.js'
 import { shareKindFor } from '../modules/people/linked-shares.js'
+import { entryForShare } from '../modules/people/direct-ledger.js'
+import { ensureDirectLedger, insertDirectEntry, loadDirectLedgers } from '../modules/people/people-store.js'
 import { validateEnv } from '../config/env.js'
 import { ExchangeRatesService } from '../modules/exchange-rates/exchange-rates.service.js'
 import { FrankfurterProvider } from '../modules/exchange-rates/frankfurter.provider.js'
@@ -196,18 +198,19 @@ async function main(): Promise<void> {
         : []
       const contactIdByName = new Map(contactRows.map((c) => [c.displayName, c.id]))
       if (dataset.shares.length > 0) {
-        // Money in shared with someone is always them paying the user back (a payment, never synced);
-        // the API decides this with shareKindFor, so the seed must too (the column defaults to 'split').
-        const amountById = new Map(dataset.transactions.map((t) => [t.id, t.amount]))
-        await tx.insert(transactionShares).values(
-          dataset.shares.map((share) => ({
-            userId,
-            transactionId: share.transactionId,
-            contactId: contactIdByName.get(share.contactName)!,
-            amount: String(share.amount),
-            kind: shareKindFor(amountById.get(share.transactionId) ?? 0),
-          })),
-        )
+        // Each share is an entry in the ledger with that person, linked to the transaction, as the
+        // API writes it: money in is them paying the user back; money out a split (one entry per
+        // person, the rest of the transaction the user's).
+        const byId = new Map(dataset.transactions.map((t) => [t.id, t]))
+        for (const share of dataset.shares) {
+          const t = byId.get(share.transactionId)!
+          const contactId = contactIdByName.get(share.contactName)!
+          await ensureDirectLedger(tx, contactId)
+          const [direct] = await loadDirectLedgers(tx, userId, contactId)
+          const others = dataset.shares.filter((o) => o.transactionId === share.transactionId && o !== share).reduce((sum, o) => sum + Math.abs(o.amount), 0)
+          const draft = entryForShare({ kind: shareKindFor(t.amount), transactionAmount: t.amount, share: Math.abs(share.amount), outside: others })
+          await insertDirectEntry(tx, userId, direct, draft, { date: t.date, description: t.description, currencyCode: t.currencyCode, transactionId: t.id })
+        }
       }
 
       if (dataset.monthSplits.length > 0) {
