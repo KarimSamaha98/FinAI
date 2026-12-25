@@ -10,7 +10,6 @@ import { NoticeBox } from '../../components/NoticeBox'
 import { Button } from '../../components/Button'
 import { Alert } from '../../components/Alert'
 import { Skeleton } from '../../components/Skeleton'
-import { PrivacyToggle } from '../../components/PrivacyToggle'
 import { useUrlState } from '../../hooks/useUrlState'
 import { useContacts, useNotifications, usePeople } from '../../hooks/usePeople'
 import { useAccounts } from '../../hooks/useAccounts'
@@ -58,9 +57,12 @@ export function SharedPage() {
 
   return (
     <Page width="wide" className={`people-page-wrap${hasSelection ? ' has-selection' : ''}`}>
-      <PageHeader title="Shared" description="Your groups for trips and events, and everyone you split costs with: where you stand with each." actions={
+      <PageHeader
+        title="Shared"
+        description="Your groups for trips and events, and everyone you split costs with: where you stand with each."
+        privacyToggle
+        actions={
           <>
-            <PrivacyToggle variant="filled" size="regular" />
             <Button variant="secondary" onClick={() => setCreatingGroup(true)}>
               <PlusIcon /> Add group
             </Button>

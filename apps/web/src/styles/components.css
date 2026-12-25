@@ -1257,7 +1257,7 @@ dialog::backdrop {
   gap: var(--space-3);
 }
 
-/* The eye (hide balances) and the range picker, as one toolbar. */
+/* The net worth chart's range picker. (The eye lives in the page header.) */
 .home-hero-tools {
   display: flex;
   align-items: center;
@@ -4312,7 +4312,7 @@ dialog::backdrop {
    Introduction (bordered surfaces, overlay border + shadow, tokens only).
    ═══════════════════════════════════════════════════════════════════════════ */
 
-/* A balance with its eye beside it (account card on Transactions). */
+/* The big balance on Transactions' balance card. (The eye lives in the page header.) */
 .balance-line {
   display: flex;
   align-items: center;

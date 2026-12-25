@@ -55,7 +55,7 @@ export function SettingsPage() {
 
   return (
     <Page width="narrow">
-      <PageHeader title="Settings" />
+      <PageHeader title="Settings" description="Your profile, how Frugal looks and your categories." />
       {error && <Alert variant="error">{error}</Alert>}
       {loading && <LoadingState label="Loading your profile…" />}
 

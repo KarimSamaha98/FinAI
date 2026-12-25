@@ -81,6 +81,8 @@ function toFormValues(transaction: Transaction): TransactionFormValues {
 /** From this many uncategorized transactions, the notice opens categorize-by-merchant instead of the one-at-a-time deck. */
 const MERCHANT_MODAL_THRESHOLD = 25
 
+const TRANSACTIONS_DESCRIPTION = 'Your accounts, their balances and every transaction in them.'
+
 export function AccountsScreen() {
   const navigate = useNavigate()
   // Every ledger setting lives in the URL, so Back (from account settings,
@@ -372,7 +374,7 @@ export function AccountsScreen() {
   if (isFxUnavailable(accountsError) || isFxUnavailable(error) || isFxUnavailable(rowsError)) {
     return (
       <Page>
-        <PageHeader title="Transactions" />
+        <PageHeader title="Transactions" description={TRANSACTIONS_DESCRIPTION} privacyToggle />
         <Card>
           <EmptyState
             tone="error"
@@ -404,6 +406,8 @@ export function AccountsScreen() {
     <Page>
       <PageHeader
         title="Transactions"
+        description={TRANSACTIONS_DESCRIPTION}
+        privacyToggle
         actions={
           <>
             <Button variant="secondary" onClick={() => setShowAccountForm(true)}>
