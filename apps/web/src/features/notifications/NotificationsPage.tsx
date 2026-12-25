@@ -196,7 +196,7 @@ function UpdateRow({ item, isNew }: { item: Update; isNew: boolean }) {
   return (
     <li>
       {contactId ? (
-        <Link className={`${className} notification-item--link`} to={`/people?selected=${contactId}`}>
+        <Link className={`${className} notification-item--link`} to={`/shared?selected=${contactId}`}>
           {content}
           <ChevronRightIcon />
         </Link>
