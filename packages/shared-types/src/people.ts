@@ -118,6 +118,9 @@ const UpdateFields = {
  *   they joined or connected from the user's invite link instead);
  * - shared_with_you: a connected user split money they paid out with the user
  *   (`amount`: the user's part, what they owe now; it syncs);
+ * - group_added_you: another member added the user to a group;
+ * - group_entry: another member recorded a cost in a group the user paid or
+ *   has a part in, or a payment to the user;
  * - paid_you_back: a connected user recorded paying the user back (`amount`,
  *   positive). It syncs to the user's balance; if the user records the same
  *   money too, they link the two on the person's page.
@@ -170,6 +173,31 @@ export const NotificationItemSchema = z.discriminatedUnion("kind", [
     date: z.string(),
     currencyCode: z.string(),
     /** What they paid the user (positive). */
+    amount: z.number(),
+    ...UpdateFields,
+  }),
+  z.object({
+    kind: z.literal("group_added_you"),
+    /** The membership row (the user's member in the group). */
+    memberId: z.string().uuid(),
+    groupId: z.string().uuid(),
+    groupName: z.string(),
+    /** Who added them, as the group calls them. */
+    by: z.string(),
+    ...UpdateFields,
+  }),
+  z.object({
+    kind: z.literal("group_entry"),
+    entryId: z.string().uuid(),
+    groupId: z.string().uuid(),
+    groupName: z.string(),
+    /** Who recorded it, as the group calls them. */
+    by: z.string(),
+    /** cost: a cost the user paid or has a part in; payment: one paid to the user. */
+    entryKind: z.enum(["cost", "payment"]),
+    description: z.string(),
+    currencyCode: z.string(),
+    /** The entry's whole amount (positive). */
     amount: z.number(),
     ...UpdateFields,
   }),

@@ -17,7 +17,35 @@ import { AcceptRequestSheet } from '../people/AddPersonSheet'
 type Request = Extract<NotificationItem, { kind: 'connection_request' }>
 type Update = Exclude<NotificationItem, Request>
 
-const updateKey = (u: Update) => `${u.kind}-${'shareId' in u ? u.shareId : u.requestId}`
+function updateKey(u: Update): string {
+  switch (u.kind) {
+    case 'shared_with_you':
+    case 'paid_you_back':
+      return `${u.kind}-${u.shareId}`
+    case 'group_added_you':
+      return `${u.kind}-${u.memberId}`
+    case 'group_entry':
+      return `${u.kind}-${u.entryId}`
+    default:
+      return `${u.kind}-${u.requestId}`
+  }
+}
+
+/** Who the row is about (their initials), and where it opens (null: nowhere). */
+function rowTarget(u: Update): { name: string; to: string | null } {
+  switch (u.kind) {
+    case 'connection_answer':
+      return { name: u.to.displayName, to: null }
+    case 'group_added_you':
+    case 'group_entry':
+      // Group activity opens the group on the Shared page.
+      return { name: u.by, to: `/shared?group=${u.groupId}` }
+    default:
+      // Connections, costs and pay-backs open the person: their balance and
+      // the transactions are there, and a pay-back gets recorded there.
+      return { name: u.from.displayName, to: u.contactId ? `/shared?selected=${u.contactId}` : null }
+  }
+}
 
 /**
  * Notifications: one list, each row one line. Two kinds:
@@ -26,8 +54,10 @@ const updateKey = (u: Update) => `${u.kind}-${'shareId' in u ? u.shareId : u.req
  * - Updates: something to know, nothing to do: the user accepted a request
  *   (the request's row becomes "You're now connected with …"; a declined
  *   one just goes), someone answered the user's request, split a cost with
- *   them, or paid them back (all but answers open that person). Opening this page marks them seen up to the newest one
- *   shown, which clears the rail's dot; the ones that were new keep their
+ *   them, or paid them back (all but answers open that person), and group
+ *   activity by other members: added you to a group, a cost you're in, a
+ *   payment to you (these open the group). Opening this page marks them
+ *   seen up to the newest one shown, which clears the rail's dot; the ones that were new keep their
  *   marker until the user leaves. The first page lists 20 updates (or every
  *   new one); "Show more" adds 20 older ones at a time, back to the start.
  */
@@ -176,12 +206,12 @@ function RequestRow({ item, onAccept }: { item: Request; onAccept: () => void })
 }
 
 function UpdateRow({ item, isNew }: { item: Update; isNew: boolean }) {
-  const who = item.kind === 'connection_answer' ? item.to : item.from
+  const target = rowTarget(item)
   const className = `notification-item${isNew ? ' is-new' : ''}`
   const content = (
     <>
       <span className="notification-item-dot" aria-hidden="true" />
-      <PersonInitials name={who.displayName} />
+      <PersonInitials name={target.name} />
       <div className="notification-item-text">
         <span className="notification-item-title">
           {isNew && <span className="visually-hidden">New: </span>}
@@ -190,13 +220,10 @@ function UpdateRow({ item, isNew }: { item: Update; isNew: boolean }) {
       </div>
     </>
   )
-  // Connections, costs and pay-backs open the person: their balance and the
-  // transactions are there, and a pay-back gets recorded there (Settle up).
-  const contactId = item.kind === 'connection_answer' ? null : item.contactId
   return (
     <li>
-      {contactId ? (
-        <Link className={`${className} notification-item--link`} to={`/shared?selected=${contactId}`}>
+      {target.to ? (
+        <Link className={`${className} notification-item--link`} to={target.to}>
           {content}
           <ChevronRightIcon />
         </Link>
@@ -209,6 +236,22 @@ function UpdateRow({ item, isNew }: { item: Update; isNew: boolean }) {
 
 function UpdateTitle({ item }: { item: Update }) {
   switch (item.kind) {
+    case 'group_added_you':
+      return (
+        <>
+          <strong>{item.by}</strong> added you to <strong>{item.groupName}</strong>
+        </>
+      )
+    case 'group_entry':
+      return item.entryKind === 'payment' ? (
+        <>
+          <strong>{item.by}</strong> paid you back <strong>{formatCurrency(item.amount, item.currencyCode)}</strong> in {item.groupName}
+        </>
+      ) : (
+        <>
+          <strong>{item.by}</strong> added <strong>{item.description}</strong> to {item.groupName}
+        </>
+      )
     case 'connection_accepted_by_you':
       return (
         <>

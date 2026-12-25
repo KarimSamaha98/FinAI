@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common'
-import { and, desc, eq, gt, inArray, lt, lte, notInArray, sql } from 'drizzle-orm'
+import { and, desc, eq, gt, inArray, lt, lte, ne, notInArray, or, sql } from 'drizzle-orm'
 import { format } from 'date-fns'
 import {
   sharesProblem,
@@ -31,7 +31,7 @@ import {
 import { DB } from '../../db/db.module.js'
 import type { Db } from '../../db/client.js'
 import { runInTenantContext } from '../../db/tenant-context.js'
-import { accounts, categories, connectionRequests, contacts, monthSplits, profiles, transactionGroupMembers, transactionShares, transactions } from '../../db/schema.js'
+import { accounts, categories, connectionRequests, contacts, expenseGroupEntries, expenseGroupEntryParts, expenseGroupMembers, expenseGroups, monthSplits, profiles, transactionGroupMembers, transactionShares, transactions } from '../../db/schema.js'
 import { loadHomeCurrency } from '../../common/profile.js'
 import { mapPostgresError } from '../../common/postgres-error.js'
 import { ExchangeRatesService } from '../exchange-rates/exchange-rates.service.js'
@@ -324,12 +324,74 @@ export class PeopleService {
         else items.push({ kind: 'paid_you_back', ...common })
       }
 
+      items.push(...(await this.groupNotices(tx, userId, seenAt, readLimit, before)))
+
       items.sort((a, b) => b.sortAt.localeCompare(a.sortAt))
       const requests = items.filter((i) => i.kind === 'connection_request')
       const updates = items.filter((i) => i.kind !== 'connection_request')
       const { listed, hasMore } = pickUpdates(updates, !!before)
       return { items: [...requests, ...listed].map(({ sortAt: _sortAt, ...item }) => item), hasMore }
     })
+  }
+
+  /**
+   * Group activity for Notifications, from other members (newest first, at
+   * most `limit`, older than `before` when given): someone added the user to
+   * a group, recorded a cost the user paid or has a part in, or recorded a
+   * payment to the user. Edits don't notify; a deleted entry takes its notice
+   * with it. Read in the user's tenant context: RLS lets a Frugal member read
+   * everything in their groups. Names are what the group calls each member.
+   */
+  private async groupNotices(tx: Db, userId: string, seenAt: Date, limit: number, before?: Date): Promise<(NotificationItem & { sortAt: string })[]> {
+    const mine = await tx.select({ id: expenseGroupMembers.id, groupId: expenseGroupMembers.groupId, addedBy: expenseGroupMembers.addedBy, createdAt: expenseGroupMembers.createdAt }).from(expenseGroupMembers).where(eq(expenseGroupMembers.userId, userId))
+    if (mine.length === 0) return []
+    const groupIds = [...new Set(mine.map((m) => m.groupId))]
+    const myMemberIds = mine.map((m) => m.id)
+    const groups = new Map((await tx.select({ id: expenseGroups.id, name: expenseGroups.name }).from(expenseGroups).where(inArray(expenseGroups.id, groupIds))).map((g) => [g.id, g.name]))
+    // What each group calls each Frugal user in it.
+    const names = new Map<string, string>()
+    for (const m of await tx.select({ groupId: expenseGroupMembers.groupId, userId: expenseGroupMembers.userId, displayName: expenseGroupMembers.displayName }).from(expenseGroupMembers).where(inArray(expenseGroupMembers.groupId, groupIds))) {
+      if (m.userId) names.set(`${m.groupId}:${m.userId}`, m.displayName)
+    }
+    const nameIn = (groupId: string, otherUserId: string) => names.get(`${groupId}:${otherUserId}`) ?? 'Someone'
+    const update = (at: Date) => ({ at: at.toISOString(), seen: at <= seenAt, sortAt: at.toISOString() })
+    const out: (NotificationItem & { sortAt: string })[] = []
+
+    for (const m of mine) {
+      if (!m.addedBy || m.addedBy === userId || (before && m.createdAt >= before)) continue
+      out.push({ kind: 'group_added_you', memberId: m.id, groupId: m.groupId, groupName: groups.get(m.groupId) ?? 'a group', by: nameIn(m.groupId, m.addedBy), ...update(m.createdAt) })
+    }
+
+    // The user is in it: a cost they paid or have a part in; a payment they receive (their part).
+    const hasMyPart = sql`exists (select 1 from ${expenseGroupEntryParts} p where p.entry_id = ${expenseGroupEntries.id} and p.member_id in ${myMemberIds})`
+    const entries = await tx
+      .select()
+      .from(expenseGroupEntries)
+      .where(
+        and(
+          inArray(expenseGroupEntries.groupId, groupIds),
+          ne(expenseGroupEntries.recordedBy, userId),
+          before ? lt(expenseGroupEntries.createdAt, before) : undefined,
+          or(and(eq(expenseGroupEntries.kind, 'cost'), or(inArray(expenseGroupEntries.paidBy, myMemberIds), hasMyPart)), and(eq(expenseGroupEntries.kind, 'payment'), hasMyPart)),
+        ),
+      )
+      .orderBy(desc(expenseGroupEntries.createdAt))
+      .limit(limit)
+    for (const e of entries) {
+      out.push({
+        kind: 'group_entry',
+        entryId: e.id,
+        groupId: e.groupId,
+        groupName: groups.get(e.groupId) ?? 'a group',
+        by: e.recordedBy ? nameIn(e.groupId, e.recordedBy) : 'Someone',
+        entryKind: e.kind,
+        description: e.description || 'Untitled',
+        currencyCode: e.currencyCode,
+        amount: Math.abs(roundMoney(Number(e.amount))),
+        ...update(e.createdAt),
+      })
+    }
+    return out
   }
 
   /**
