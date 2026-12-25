@@ -431,3 +431,73 @@ the payback view.
   person recorded it already, their record has settled the balance, so
   there's usually nothing left to settle.
 
+
+## 12. Payments recorded in Shared (2026-12-25)
+
+A payment with a person no longer has to be one of your transactions. It
+works the way a payment in a group already did: **record it first** (cash,
+or a transfer that isn't imported yet), and **link your transaction to it
+later**, or never.
+
+### Model
+
+Migration `20261225120000_payments_without_transaction.sql`; drizzle in
+`apps/api/src/db/schema.ts`; rules in `people/payment-records.ts` (tested in
+`apps/api/test/people/payment-records.test.ts`).
+
+- `transaction_shares.transaction_id` is nullable for payments. A payment
+  **recorded in Shared** has its own `date`, `currency_code` and
+  `description` (all three or none, payments only; no transaction → must be
+  a record). The amount is the share's, signed like a balance as before:
+  − they paid you, + you paid them.
+- **Effective date, currency, description** (`effectiveOf`): the record's
+  own values; otherwise the transaction's. A linked transaction never moves
+  a record's date.
+- **Linking** (`fitsRecord`): your transaction of the same currency and
+  amount, the other way round (they paid you → money in), not used for
+  anything else (`usedTransactionIds`). It's then a shared transaction like
+  any payback: the real view and Insights apply the payback rules (§7), and
+  its amount and currency are locked.
+- **Unlinking**, or **deleting the transaction**, takes the record back to
+  standalone (the before-delete trigger `transactions_unlink_recorded_payments`
+  clears the link instead of cascading). Paybacks made from a transaction
+  (no own columns) still go with it, as before.
+- **Balances, net worth, sync and matching** read the effective values, so a
+  record counts like any payback from the day it's recorded.
+  `linked_incoming_payments()`, `linked_share_notices()` and
+  `contact_invite_preview()` were redefined with a left join to read a
+  record's own columns. They are still read-only, scoped to the caller and
+  `app_service` only. A connected person sees your record as "Only *you*
+  recorded it" and can link their transaction to it (§11).
+
+### What the user sees
+
+| Where | What |
+| --- | --- |
+| **Person page** | **Record payment** is always in the hero (it was **Settle up**, and only shown with a balance), the same as in a group. A record without a transaction is a card like the others: the note (or "Payment"), **Not in your accounts**, the amount. A record with a transaction is the transaction's card. |
+| **Record payment** (`SettleUpWizard`) | **Who paid?** (*name* paid you / You paid *name*, preset from the balance), then **Match a transaction**, **Add a new transaction**, or **Just record it**. The last one is the shared payment form (`features/shared/PaymentFields`, also the group's Record payment): amount, currency, from/to, an optional note and the date. It starts from what's owed in that currency. |
+| **Opening a payment you recorded** (`PaymentRecordModal`) | The payback view (`PaybackSheet`). **You**: your transaction, or "Recorded here · not in your accounts". Then **Link your transaction** (`features/shared/LinkTransactionSection`: the same money, closest date first, "Likely match" within a week), or **Unlink transaction**, **Edit payment** (who paid, amount and currency are locked while linked) and **Delete**. Opening the linked transaction from Transactions shows the same view. |
+| **Someone paid you back / You paid someone back** | Your own unlinked records of the same money are offered like the other person's: "You recorded this payment" in step 1, **Link to the payment you recorded** in step 2. |
+
+### API
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| `POST` | `/api/people/:id/payments` | `RecordPaymentInput { theyPaid, amount, currencyCode, date, description?, transactionId? }` → `PaymentRecord` |
+| `GET` | `/api/people/payments/:shareId` | `PaymentRecord`: who paid, amount, date, note, `record`, your `transaction`, `connected`, `theirs` (any payment share, not only records) |
+| `PATCH` / `DELETE` | `/api/people/payments/:shareId` | Records only for `PATCH`. `DELETE` takes any payment off; a linked transaction stays in the accounts. |
+| `GET` | `/api/people/payments/:shareId/candidates` | Your transactions that could be its side |
+| `PUT` / `DELETE` | `/api/people/payments/:shareId/transaction` | Link `{ transactionId }` / unlink (records only) |
+| `POST` | `/api/people/:id/settle-up` | Also takes `theyPaid` (pay the other way round from the balance, or with nothing owed). `GET …/settle-up/candidates?theyPaid=` likewise. |
+| `GET` | `/api/people/payments/open?transaction=` | Also lists your own unlinked records of the same money (`PaymentMatch.mine`) |
+
+### Not done
+
+- **Matching your record with theirs** from your side: if both of you
+  record the same cash payment in Shared, each counts. Either person can
+  still link a *transaction* to the other's record (§11).
+- **One data model for people and groups.** A person could be a hidden
+  two-member group. That would remove the mirror and matching layer, but it
+  means migrating every share, the invite and notification functions and the
+  real view, and it reverses the "each user only writes their own rows"
+  rule. Not attempted here.

@@ -102,6 +102,19 @@ A group never moves an account balance. Only the user's own transactions do.
   with people (today's rate now, each bucket's rate over time). Rates for
   group currencies are warmed first (`linkedCurrencyCodes`).
 
+### Shared with payments to people
+
+Since 2026-12-25 a payment with a **person** works like a group payment:
+it's a record first, and your transaction is linked to it then or later
+(`docs/linked-people.md` §12). Both use the same pieces:
+- **API**: `common/own-transactions.ts`. `sameMoneyCandidates` returns
+  entry candidates, a person's payment candidates and candidates for their
+  payback. It leaves out transactions dated in the future (group candidates
+  didn't before). `usedTransactionIds` is the one check for "already used".
+- **Web**: `features/shared/PaymentFields` (the Record payment form, here
+  and with a person) and `LinkTransactionSection` (the entry modal's
+  **Link your transaction**; picking a row links it).
+
 ## 4. API
 
 | Method | Path | Notes |
