@@ -5,13 +5,16 @@
  *
  * - The demo user paid the apartment (€860, four ways) and recorded Sam's
  *   airport taxi (€60, Sam and the demo user).
- * - Riley recorded the fado dinner they paid (€180, four ways), in Riley's
- *   own tenant context: each user writes their own entries.
+ * - Riley recorded the fado dinner they paid (€180, four ways) and, two
+ *   days ago, paying the demo user back €40 in cash, in Riley's own tenant
+ *   context: each user writes their own entries. Both are dated when they
+ *   happened, after the demo user last opened Notifications, so they're
+ *   new updates there ("Riley Chen added Fado dinner to Lisbon trip",
+ *   "Riley Chen paid you back €40.00 in Lisbon trip").
  * - The demo user recorded Priya paying them back €100 in cash.
  *
- * Nets (paid − parts): the demo user +470 (860 − 215 − 30 − 45 − 100),
- * Riley −80, Sam −230, Priya −160. Riley's net is negative even though they
- * paid a dinner: their part of the apartment is bigger.
+ * Nets (paid − parts): the demo user +430 (860 − 215 − 30 − 45 − 100 − 40),
+ * Riley −40 (180 + 40 − 215 − 45), Sam −230, Priya −160.
  */
 import { format, subDays } from 'date-fns'
 import { eq } from 'drizzle-orm'
@@ -61,15 +64,21 @@ export async function seedDemoGroup({ db, demoUserId, demoName, friendUserId, fr
       [demo.id, 30],
     ])
     await entry('payment', 4, 'Cash', 100, priya.id, [[demo.id, 100]])
-    return { groupId: group.id, riley: riley.id, everyone }
+    return { groupId: group.id, demo: demo.id, riley: riley.id, everyone }
   })
 
-  // Riley's own expense, recorded by Riley.
+  // Riley's own entries, recorded by Riley on the day (Notifications dates them by when they were recorded).
+  const recordedAt = (daysAgo: number) => new Date(`${day(reference, daysAgo)}T19:00:00Z`)
   await runInTenantContext(db, friendUserId, async (tx) => {
-    const [row] = await tx
+    const [dinner] = await tx
       .insert(expenseGroupEntries)
-      .values({ groupId: ids.groupId, kind: 'cost', date: day(reference, 10), description: 'Fado dinner', currencyCode: 'EUR', amount: '180.00', paidBy: ids.riley, recordedBy: friendUserId })
+      .values({ groupId: ids.groupId, kind: 'cost', date: day(reference, 10), description: 'Fado dinner', currencyCode: 'EUR', amount: '180.00', paidBy: ids.riley, recordedBy: friendUserId, createdAt: recordedAt(10), updatedAt: recordedAt(10) })
       .returning()
-    await tx.insert(expenseGroupEntryParts).values(ids.everyone.map((memberId) => ({ entryId: row.id, memberId, amount: '45.00' })))
+    await tx.insert(expenseGroupEntryParts).values(ids.everyone.map((memberId) => ({ entryId: dinner.id, memberId, amount: '45.00' })))
+    const [payback] = await tx
+      .insert(expenseGroupEntries)
+      .values({ groupId: ids.groupId, kind: 'payment', date: day(reference, 2), description: 'Cash', currencyCode: 'EUR', amount: '40.00', paidBy: ids.riley, recordedBy: friendUserId, createdAt: recordedAt(2), updatedAt: recordedAt(2) })
+      .returning()
+    await tx.insert(expenseGroupEntryParts).values({ entryId: payback.id, memberId: ids.demo, amount: '40.00' })
   })
 }

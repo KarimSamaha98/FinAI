@@ -6,7 +6,8 @@
  * Idempotent: Riley's connection is added only if the demo user has no
  * person linked to Riley, and Morgan's waiting request only if Morgan has
  * no person linked to the demo user (so after accepting or declining it,
- * run with --reset-requests to get a fresh pending request).
+ * run with --reset-requests to get a fresh pending request, and the demo
+ * user's updates from Riley marked new again).
  *
  * Logins are shared: riley@ / morgan@ are created through the Supabase admin
  * API (the main database's auth) if missing. A preview database is a copy of
@@ -15,6 +16,7 @@
  */
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { and, eq } from 'drizzle-orm'
+import { subDays } from 'date-fns'
 import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { createDb } from '../db/client.js'
@@ -97,6 +99,10 @@ async function main(): Promise<void> {
         await tx.update(connectionRequests).set({ status: 'cancelled' }).where(and(eq(connectionRequests.fromUserId, requesterUserId), eq(connectionRequests.status, 'pending')))
         await tx.delete(contacts).where(eq(contacts.linkedUserId, demoUserId))
       })
+      // And the demo user's updates (Riley's answer and splits) are new again.
+      await runInTenantContext(db, demoUserId, async (tx) => {
+        await tx.update(profiles).set({ notificationsSeenAt: subDays(new Date(), 60) }).where(eq(profiles.id, demoUserId))
+      })
     }
 
     const morganHasDemo = await runInTenantContext(db, requesterUserId, async (tx) => {
@@ -115,7 +121,7 @@ async function main(): Promise<void> {
     }
     if (!morganHasDemo) {
       await seedPendingRequest({ db, demoUserId, demoName: demo.name, requesterUserId })
-      added.push('Morgan’s request, waiting in the demo user’s Inbox')
+      added.push('Morgan’s request, waiting in the demo user’s Notifications')
     }
     if (added.length) {
       // Home-currency values for the new transactions (fetches rates; needs network).

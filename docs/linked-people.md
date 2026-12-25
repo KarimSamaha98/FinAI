@@ -25,7 +25,7 @@ still the sum of shares.
 > other user, synced payments too, and matched payments recorded on both
 > sides. It now:
 > - uses **usernames** and a search dropdown;
-> - asks for **consent** through requests and an Inbox;
+> - asks for **consent** through requests in Notifications;
 > - syncs **splits only**.
 >
 > The matching layer is gone.
@@ -48,7 +48,7 @@ still the sum of shares.
 | **People → Add person** | **On Frugal**: type an email or username. Matches drop down as you type, showing name and `@username` (never an email). You must pick one before **Send request** is enabled. **Just a name** works as before. |
 | **Person page** | A connection badge: **Connected**, **Request sent**, **Declined** or **Not connected**, plus `@username` and a one-line explanation. A **⋯ More actions** menu has **Unlink** / **Cancel request** (connecting a plain-name person is in the **Invite** dialog, §10). Below that is **one list, like Transactions** (day headers), mixing two kinds of row with the same card layout: category tile, description, category, a payback's note where it applies (§11), and the amount. No account and no "who paid" on the card. Your own transactions with them open the shared view, where you can edit. Every card shows the transaction's **full amount**, whoever paid it, **without a sign and in the neutral colour**. The list reads as a history; which way the money went (and your part) is in the view a card opens. Clicking a cost they paid and split with you opens *Who paid* / *How it's split* read-only, since only they can change it. Since 2026-12-13 everything syncs, so only paybacks carry a note (§11). |
 | **Transactions → an expense** | **Split with people**, and now **You paid someone back**: the whole expense was you paying a person back. It comes off what you owe them, and like "Someone paid you back" on money in, it stays in your own books. |
-| **Inbox** (sidebar, with a count) | Requests to answer: **Accept** (as a new person, or as someone already in your People) or **Decline**. Answers to your requests: **Acknowledge**. The People page also shows a banner when requests are waiting. |
+| **Notifications** (sidebar, bell) | One list, one line per row, requests first. **Requests**, things to answer: **Accept** (as a new person, or as someone already in your People) or **Decline**. Accepting turns the row into an update, "You're now connected with Morgan Lee" (already seen; it opens them); declining just removes it, so a later request from them is a fresh one (as Instagram does with follow requests). **Updates**, things to know: someone accepted or declined your request, or joined Frugal from your invite; a connected person **split a cost with you** ("Riley split *Concert tickets* with you"); a connected person **paid you back** ("Riley paid you back $60"; it syncs to your balance, and if you recorded the same money you can link the two on their page, §11); and **group activity** by other members (added you to a group, a cost you're in, a payment to you; these open the group, see `docs/expense-groups.md`). No buttons; the split and pay-back rows open that person. Opening the page marks them seen (a dot marks the ones that were new until you leave), and seen ones stay: the page lists 20 updates (or every new one), and **Show more** adds 20 older ones at a time, back to the very first. Nothing is stored for this: notifications are read from live rows, so a deleted split, an unlink, a declined request or a deleted person takes its notifications with it. The sidebar shows a **count** of requests to answer, or, with none, a **dot** for updates not seen yet. The Shared page also shows a banner when requests are waiting. |
 | **Balances** | The balance with a connected person (People page, Home card, settle up, net worth now and over time) includes the costs they split with you. |
 
 ### Example
@@ -57,7 +57,7 @@ still the sum of shares.
    Bob is in Alice's People right away, marked **Request sent**.
 2. Alice splits a $100 dinner with Bob for $25. Alice sees "Bob owes you $25";
    the dinner isn't in sync yet, so it has no label.
-3. Bob opens his Inbox and accepts. He chooses "Already in my People →
+3. Bob opens Notifications and accepts. He chooses "Already in my People →
    Alice", attaching the request to the plain "Alice" he already had. They're
    **Connected**, and the dinner now shows for Bob too: Bob sees "You owe
    Alice $25", with Alice's dinner in his list (Alice paid $100, his part
@@ -81,7 +81,8 @@ mirror is in `apps/api/src/db/schema.ts`.
 | `contacts.linked_user_id` | The Frugal user this person is. `null` means just a name. Unique per owner, and can't be yourself. **Connected** = both users' contacts link each other. |
 | `transaction_shares.kind` | `split` (their part of money you paid out) or `payment` (a reimbursement). Both sync (§11). Money in is always a payment. Money out is a split unless saved with `kind: 'payment'`: "You paid someone back" (one person, the whole amount) or Settle up. |
 | `transaction_shares.counterpart_share_id` | On a payment with a connected person: the **other person's** payment share for the same money (unique). A matched pair counts once. Migration `20261220120100_shared_reimbursements.sql`. |
-| `connection_requests` | `from_user_id`, `to_user_id`, `status` (`pending` / `accepted` / `declined` / `cancelled`), `responded_at`, `sender_dismissed_at`. At most one pending request per direction. |
+| `profiles.notifications_seen_at` | Updates up to this time have been seen: one watermark per user for every kind of update (an update is new when it happened after it). Starts at sign-up; existing users started at the migration. |
+| `connection_requests` | `from_user_id`, `to_user_id`, `status` (`pending` / `accepted` / `declined` / `cancelled`), `responded_at`. (`sender_dismissed_at` was dropped: answers are seen through `profiles.notifications_seen_at`.) At most one pending request per direction. |
 
 **Each user only writes their own rows.** Sending a request links *your*
 contact. Accepting links one of *theirs*. Nobody creates or edits anyone
@@ -91,7 +92,7 @@ else's contact or shares.
 sender and the recipient read it. A guard trigger (`connection_requests_guard`)
 fixes who can change what:
 - only the recipient can answer a pending request (accept or decline);
-- only the sender can cancel it, or dismiss the answer;
+- only the sender can cancel it, or mark the answer seen;
 - answered requests never change again.
 
 ### Link status (`linkStatus` in `people/linked-shares.ts`)
@@ -161,17 +162,17 @@ now and over time. Currency warming includes their currencies
 | `POST` | `/api/contacts/link` | `{ username, displayName? }` | Adds them as a person and sends a request (or accepts theirs). 404 for an unknown username or your own; 409 if they're already in your People. |
 | `POST` | `/api/contacts/:id/link` | `{ username }` | Connects an existing person. Once accepted, the costs you split with this person sync. |
 | `DELETE` | `/api/contacts/:id/link` | | Unlinks your side and withdraws a waiting request. Their side shows "Not connected". |
-| `GET` | `/api/inbox` | | `InboxItem[]`: `connection_request` (to answer) and `connection_answer` (to dismiss). |
+| `GET` | `/api/notifications?before=` | | `NotificationsPage { items, hasMore }`. `items`: `connection_request` (to answer) and updates with `at` and `seen`: `connection_accepted_by_you` (always seen), `connection_answer`, `shared_with_you`, `paid_you_back`, `group_added_you`, `group_entry`. First page: requests, then every unseen update and seen ones up to 20 updates. `?before=<at>` ("Show more"): the next 20 updates strictly older, no requests. |
+| `POST` | `/api/notifications/seen` | `{ upTo? }` | Moves the watermark up to `upTo` (the newest update shown; now if left out, never back). The page calls it on open. |
 | `POST` | `/api/connections/requests/:id/accept` | `{ contactId? , displayName? }` | Links an existing unlinked person, or a new one named after them (numbered if taken). |
 | `POST` | `/api/connections/requests/:id/decline` | | |
-| `POST` | `/api/connections/requests/:id/dismiss` | | Sender only. |
 
 Shape changes (`packages/shared-types`):
 - `Profile.username` and `UpdateProfileInput.username`;
 - `Contact.link: { status, username, frugalName } | null`;
 - `PersonShareItem.kind`;
 - `PersonDetail.linkedShares` (their splits);
-- `LinkContactInput { username }`, `FrugalUserMatch`, `InboxItem`, `AcceptConnectionInput`.
+- `LinkContactInput { username }`, `FrugalUserMatch`, `NotificationItem`, `AcceptConnectionInput`.
 
 ## 6. Design decisions
 
@@ -190,9 +191,16 @@ Shape changes (`packages/shared-types`):
   become visible to her. The sheet says so.
 - **Unlinking is one-sided.** You stop seeing their splits and they stop
   seeing yours; each keeps their own records.
-- **The Inbox is derived from `connection_requests`**, not a generic
-  notifications table. `InboxItem` has a `kind`, so other notices can be added
-  later.
+- **Notifications are derived** from `connection_requests` and, for splits and
+  pay-backs, from the other user's `transaction_shares` through the read-only
+  `linked_share_notices(max_rows, before)` (newest first, older than `before` for "Show more"; connected links only; their money out only;
+  only who, the share, and the transaction's description, date, currency and
+  total). There's no notifications table: "seen" is one watermark per user.
+  Only a **new** share notifies (editing an amount keeps the row); edits,
+  deletions and unlinking don't. `NotificationItem` has a `kind`, so other notices can be
+  added later. It was called the Inbox; it became Notifications because
+  answers to your requests are news, not to-dos: requests to answer are
+  counted, updates only get a dot that clears when you look.
 - **The migration was rewritten in place** (it's unmerged). Anyone who
   applied the first version locally needs `supabase db reset`.
 
@@ -211,11 +219,13 @@ your part of each shared transaction (`userPart`):
 ## 8. Demo data and branch previews
 
 `pnpm seed:demo` creates both demo friends: Riley connected, and Morgan's
-request waiting in the demo user's Inbox. A branch preview's database is a
+request waiting in the demo user's Notifications. The demo user also starts
+with new updates (Riley accepted, Riley's two splits). A branch preview's database is a
 copy of the main one plus the branch's migrations, so it has no connections.
 Run `pnpm seed:demo:friends -- --database preview_t6` (any preview's name) to
 add whatever is missing. It's idempotent. `--reset-requests` gives Morgan a
-fresh pending request after you've answered it. Logins are shared with the
+fresh pending request after you've answered it, and makes the demo user's
+updates new again. Logins are shared with the
 main database, so `riley@` and `morgan@` must exist there before the preview
 copy is made; the script creates them if needed and tells you to rebuild the
 preview if they were missing from it.
@@ -231,9 +241,9 @@ preview if they were missing from it.
   kind of app, but the API has no rate limiting.
 - **Re-requesting after a decline is allowed**, and there's no block-list
   yet. Repeated requests are possible.
-- **No push or email notifications.** Only the Inbox count and the People
-  page banner. The Inbox refreshes when pages reload or after an action,
-  not live.
+- **No push or email notifications.** Only the sidebar's count or dot and
+  the Shared page banner. Notifications refresh when pages reload or after
+  an action, not live.
 - **Their category is shown by name.** Categories are per user. If you have
   a category of the same name, its icon and colour are used; otherwise
   theirs shows in grey. You can't recategorize their transaction.
@@ -256,7 +266,7 @@ yet"** is the fallback, the last option of the search.
 | Invitee | **`/invite/<token>`, step 1: What's shared** (public) | Laid out like a person page: Alice's initials, "Alice invited you to Frugal", a status chip (**You owe Alice**) and the amount, then **every** cost Alice split with them **in full**, as transaction cards under day headers (category tile, description, category, the whole amount, neutral; up to 100, then "and N older costs"). Then **Sign up to keep these**, or **Already on Frugal? Log in to add these**. |
 | Invitee | **step 2: Your account** | A one-line summary ("3 costs from Alice · You owe Alice …") with Back. Then **sign-up**: the name Alice gave them filled in, country and currency guessed from the browser (falling back to the shared costs' currency). Or **log in**. A browser that's **already signed in** shows **Continue as *email*** or **Use a different account**. |
 | Invitee | after sign-up or log in | The invite is redeemed at once: they land on **Alice's person page**, connected, with Alice's costs and paybacks showing for both. With no accounts yet, People shows a **Set up your first account** hint (`NoticeBox`) that opens Transactions with the Add account form (`/accounts?add=account`). If connecting fails, the page says why and offers **Try again**. |
-| Inviter | **Inbox** | "Jamie Chen @jamie **joined Frugal from your invite**". Jamie's person is now **Connected**, and what they split syncs both ways. |
+| Inviter | **Notifications** | "Jamie Chen @jamie **joined Frugal from your invite**". Jamie's person is now **Connected**, and what they split syncs both ways. |
 
 **Nothing connects by itself.** Sessions are per browser, so a link opened in
 another tab of a signed-in browser sees that login. The page only connects
@@ -287,7 +297,7 @@ Migration `supabase/migrations/20261220120000_contact_invites.sql`; drizzle
 | Column / table | Meaning |
 | --- | --- |
 | `contact_invites` | `user_id` (the inviter), `contact_id`, `token` (32 url-safe characters, made by the API), `accepted_by`/`accepted_at`, `revoked_at`. At most one open invite per person. RLS: owner only. |
-| `connection_requests.via_invite` | The accepted request recorded when someone joins from an invite (the Inbox notice). |
+| `connection_requests.via_invite` | The accepted request recorded when someone joins from an invite (the Notifications update). |
 
 - **The token is the capability.** It's single-use and revocable, and only its owner can read it.
 - **`contact_invite_preview(token)`** (read-only, SECURITY DEFINER, `app_service` only) backs the **unauthenticated** `GET /api/invites/:token`. It never reads `current_app_user_id()`. It returns the inviter's name and username, the name they gave the person, the status, and (while open) the inviter's **split** shares on that person (at most 100, newest first, plus `totalCount`). Never payments, accounts, notes or anyone else on a cost.
@@ -310,7 +320,7 @@ Migration `supabase/migrations/20261220120000_contact_invites.sql`; drizzle
 | `POST` | `/api/invites/:token/accept` | `{ displayName? }` → `{ contactId }`. 404 / 409 with a sentence (`inviteErrorMessage`); `account_not_ready` (409) when the account has no row in this database (only possible on a preview). |
 
 Shape changes: `Contact.invite` (the open link, `GET /contacts` only),
-`InboxItem.connection_answer.viaInvite`, `ContactInvite`, `InvitePreview`,
+`NotificationItem.connection_answer.viaInvite`, `ContactInvite`, `InvitePreview`,
 `AcceptInviteInput`, `AcceptInviteResult`.
 
 ### Design decisions
@@ -415,8 +425,8 @@ the payback view.
 - **Disputes** ("I didn't receive this"): only the person who recorded a
   payback can change or delete it.
 - **Amounts that differ** (a fee): matching needs the same amount.
-- **Inbox notice** for a payback the other person recorded: it shows on the
-  person page and in the pay-back flow instead.
+- ~~Inbox notice for a payback the other person recorded~~: done in
+  Notifications ("Riley paid you back $60", opening their page).
 - **Matching in Settle up:** Settle up records a new payback. If the other
   person recorded it already, their record has settled the balance, so
   there's usually nothing left to settle.

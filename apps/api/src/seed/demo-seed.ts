@@ -242,7 +242,7 @@ async function main(): Promise<void> {
   console.log(`  accounts:  ${dataset.accounts.length} — ${dataset.accounts.map((a) => `${a.name} (${a.type}, ${a.currencyCode})`).join('; ')}`)
   console.log(`  tx count:  ${dataset.transactions.length}`)
   console.log(`  friends:   ${friendEmail} / ${demoPassword} — ${FRIEND_NAME}, connected (demo owes Riley 45)`)
-  console.log(`             ${requesterEmail} / ${demoPassword} — ${REQUESTER_NAME}, waiting in the demo user's Inbox`)
+  console.log(`             ${requesterEmail} / ${demoPassword} — ${REQUESTER_NAME}, waiting in the demo user's Notifications`)
   console.log(`  group:     Lisbon trip (EUR) with ${FRIEND_NAME}, Sam and Priya (not on Frugal)`)
   console.log(`  groups:    ${dataset.groups.length}, shared with people: ${new Set(dataset.shares.map((s) => s.transactionId)).size}, month splits: ${dataset.monthSplits.length}`)
   console.log('  note:      foreign balances convert to home automatically via Frankfurter; per-transaction rates can be overridden in the form.')

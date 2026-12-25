@@ -5,14 +5,14 @@ import { Card } from '../../components/Card'
 import { Page } from '../../components/Page'
 import { PageHeader } from '../../components/PageHeader'
 import { EmptyState } from '../../components/EmptyState'
-import { BankIcon, InboxIcon, PeopleIcon, PlusIcon } from '../../components/icons'
+import { BankIcon, BellIcon, PeopleIcon, PlusIcon } from '../../components/icons'
 import { NoticeBox } from '../../components/NoticeBox'
 import { Button } from '../../components/Button'
 import { Alert } from '../../components/Alert'
 import { Skeleton } from '../../components/Skeleton'
 import { PrivacyToggle } from '../../components/PrivacyToggle'
 import { useUrlState } from '../../hooks/useUrlState'
-import { useContacts, useInbox, usePeople } from '../../hooks/usePeople'
+import { useContacts, useNotifications, usePeople } from '../../hooks/usePeople'
 import { useAccounts } from '../../hooks/useAccounts'
 import { PersonInitials } from './PersonInitials'
 import { PersonDetail } from './PersonDetail'
@@ -51,7 +51,7 @@ export function SharedPage() {
   const currency = people?.homeCurrencyCode
   const [adding, setAdding] = useState(false)
   const navigate = useNavigate()
-  const requests = useInbox().items.filter((i) => i.kind === 'connection_request').length
+  const { requests } = useNotifications()
   // No accounts yet (e.g. just joined from an invite): the next step is setting one up.
   const { accounts, loading: accountsLoading } = useAccounts()
   const needsAccount = !accountsLoading && accounts.length === 0
@@ -74,10 +74,10 @@ export function SharedPage() {
       {requests > 0 && (
         <NoticeBox
           tone="attention"
-          icon={<InboxIcon />}
+          icon={<BellIcon />}
           title={requests === 1 ? 'Someone wants to connect' : `${requests} people want to connect`}
           description="Accept to keep the costs you split in sync."
-          onClick={() => navigate('/inbox')}
+          onClick={() => navigate('/notifications')}
         />
       )}
       {needsAccount && (

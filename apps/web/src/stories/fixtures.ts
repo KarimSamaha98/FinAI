@@ -1,5 +1,5 @@
 /** Deterministic sample data for stories (shapes from shared-types). */
-import type { Account, AccountSummary, Category, CategoryIconKey, Contact, ContactInvite, DisplayRow, ExpenseGroupSummary, InboxItem, InvitePreview, LinkedPaymentItem, PeopleSummary, PersonDetail, PersonShareItem, PersonSummary, SettleUpCandidate, SplitGroup } from 'shared-types'
+import type { Account, AccountSummary, Category, CategoryIconKey, Contact, ContactInvite, DisplayRow, ExpenseGroupSummary, NotificationItem, InvitePreview, LinkedPaymentItem, PeopleSummary, PersonDetail, PersonShareItem, PersonSummary, SettleUpCandidate, SplitGroup } from 'shared-types'
 
 const NOW = '2026-11-28T12:00:00.000Z'
 const USER = '00000000-0000-4000-8000-000000000001'
@@ -160,11 +160,65 @@ export const linkedSamDetail: PersonDetail = {
 export const pendingSam: Contact = { ...sam, link: { status: 'pending', username: 'samlee', frugalName: 'Sam Lee' } }
 export const pendingSamDetail: PersonDetail = { ...samDetail, summary: { ...samSummary, contact: pendingSam } }
 
-/** The Inbox: a request to answer, and an answer to one of the user's. */
-export const inboxItems: InboxItem[] = [
+/** Notifications: a request to answer; new updates (a split, a pay-back, group activity, an answer to the user's request); a request the user accepted; one answer already seen. */
+export const notificationItems: NotificationItem[] = [
   { kind: 'connection_request', requestId: id(801), from: { username: 'morgan', displayName: 'Morgan Lee' }, createdAt: '2026-11-27T10:00:00.000Z' },
-  { kind: 'connection_answer', requestId: id(802), to: { username: 'samlee', displayName: 'Sam Lee' }, accepted: true, viaInvite: false, answeredAt: '2026-11-26T09:00:00.000Z' },
-  { kind: 'connection_answer', requestId: id(803), to: { username: 'priya.p', displayName: 'Priya Patel' }, accepted: true, viaInvite: true, answeredAt: '2026-11-25T18:00:00.000Z' },
+  {
+    kind: 'shared_with_you',
+    shareId: id(804),
+    from: { username: 'samlee', displayName: 'Sam Lee' },
+    contactId: sam.id,
+    description: 'Concert tickets',
+    date: '2026-11-26',
+    currencyCode: 'USD',
+    amount: 45,
+    total: 90,
+    at: '2026-11-26T18:00:00.000Z',
+    seen: false,
+  },
+  {
+    kind: 'paid_you_back',
+    shareId: id(805),
+    from: { username: 'samlee', displayName: 'Sam Lee' },
+    contactId: sam.id,
+    description: 'E-transfer to Alex',
+    date: '2026-11-26',
+    currencyCode: 'USD',
+    amount: 30,
+    at: '2026-11-26T12:00:00.000Z',
+    seen: false,
+  },
+  {
+    kind: 'group_entry',
+    entryId: id(808),
+    groupId: id(901),
+    groupName: 'Lisbon trip',
+    by: 'Riley Chen',
+    entryKind: 'payment',
+    description: 'Cash',
+    currencyCode: 'EUR',
+    amount: 40,
+    at: '2026-11-26T11:00:00.000Z',
+    seen: false,
+  },
+  {
+    kind: 'group_entry',
+    entryId: id(809),
+    groupId: id(901),
+    groupName: 'Lisbon trip',
+    by: 'Riley Chen',
+    entryKind: 'cost',
+    description: 'Fado dinner',
+    currencyCode: 'EUR',
+    amount: 180,
+    at: '2026-11-26T10:00:00.000Z',
+    seen: false,
+  },
+  { kind: 'group_added_you', memberId: id(810), groupId: id(902), groupName: 'Ski weekend', by: 'Sam Lee', at: '2026-11-21T09:00:00.000Z', seen: true },
+  { kind: 'connection_answer', requestId: id(802), to: { username: 'samlee', displayName: 'Sam Lee' }, accepted: true, viaInvite: false, at: '2026-11-26T09:00:00.000Z', seen: false },
+  { kind: 'connection_answer', requestId: id(807), to: { username: 'jordan', displayName: 'Jordan Reyes' }, accepted: true, viaInvite: true, at: '2026-11-25T18:00:00.000Z', seen: false },
+  { kind: 'connection_accepted_by_you', requestId: id(806), from: { username: 'priyap', displayName: 'Priya Patel' }, contactId: priya.id, at: '2026-11-20T08:00:00.000Z', seen: true },
+  { kind: 'connection_answer', requestId: id(803), to: { username: 'alexk', displayName: 'Alex Kim' }, accepted: false, viaInvite: false, at: '2026-11-12T16:00:00.000Z', seen: true },
 ]
 
 /** Sam isn't on Frugal yet: the user's open invite link for them. */

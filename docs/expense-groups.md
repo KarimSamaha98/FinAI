@@ -162,7 +162,15 @@ ledger rows attached to an entry.
   archiving stops it. There's no rate limiting on the public preview.
 - **Deleting an entry** drops other members' links to it (a cascade). Their
   transactions stay in their accounts, simply no longer attached.
-- **No notifications**: being added to a group shows only on People.
+- **Notifications** (`docs/linked-people.md`): other members' activity
+  shows as updates, opening the group: "Riley added you to **Lisbon trip**",
+  "Riley added **Fado dinner** to Lisbon trip" (a cost you paid or have a
+  part in), "Riley paid you back **€40.00** in Lisbon trip" (a payment to
+  you). Only entries recorded by someone else, only when they're created
+  (edits don't notify; a deleted entry takes its notice with it). Read from
+  the group tables under RLS (`PeopleService.groupNotices`), no schema of
+  its own. Not notified: someone joining through the link (no join time is
+  stored), renames, archiving.
 - **Not done**: categories on group entries (the attached transaction has
   the category), receipts, recurring entries, a per-member "your share of
   the trip" chart, adding a group member to your People, merging two
