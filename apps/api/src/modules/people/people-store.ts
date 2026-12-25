@@ -3,6 +3,7 @@ import type { ContactLink, PersonShare } from 'shared-types'
 import type { Db } from '../../db/client.js'
 import { connectionRequests, contacts, transactionShares, transactions } from '../../db/schema.js'
 import { groupCurrencyCodes, groupLinkedTransactionIds, loadGroupEvents } from '../expense-groups/expense-group-store.js'
+import { effectiveOf, isRecord } from './payment-records.js'
 import { linkStatus, mirrorPayments, mirrorSplits, type IncomingPayment, type IncomingSplit, type SentRequestStatus } from './linked-shares.js'
 
 /**
@@ -39,6 +40,35 @@ export async function loadShares(tx: Db, filter: { transactionIds?: string[]; co
     )
 }
 
+/** A share with its transaction when it has one (a payment recorded in Shared may not), and what it counts with. */
+export interface LoadedPersonShare {
+  share: ShareRow
+  transaction: TransactionRow | null
+  /** The record's own date/currency/description, else its transaction's (effectiveOf). */
+  date: string
+  currencyCode: string
+  description: string
+}
+
+/**
+ * Every share with a person (or all people, or these share ids), including
+ * payments recorded in Shared without a transaction.
+ */
+export async function loadPersonShares(tx: Db, filter: { contactId?: string; shareIds?: string[] } = {}): Promise<LoadedPersonShare[]> {
+  if (filter.shareIds?.length === 0) return []
+  const rows = await tx
+    .select({ share: transactionShares, transaction: transactions })
+    .from(transactionShares)
+    .leftJoin(transactions, eq(transactionShares.transactionId, transactions.id))
+    .where(
+      and(
+        filter.contactId ? eq(transactionShares.contactId, filter.contactId) : undefined,
+        filter.shareIds ? inArray(transactionShares.id, filter.shareIds) : undefined,
+      ),
+    )
+  return rows.map(({ share, transaction }) => ({ share, transaction, ...effectiveOf(share, transaction) }))
+}
+
 /**
  * Which of these transactions are shared with people: shares, or attached to
  * an entry in a group (a trip, an event). Either way it can't also be linked,
@@ -53,7 +83,7 @@ export async function sharedTransactionIds(tx: Db, transactionIds?: string[]): P
       .where(transactionIds ? inArray(transactionShares.transactionId, transactionIds) : undefined),
     groupLinkedTransactionIds(tx, transactionIds),
   ])
-  return new Set([...rows.map((r) => r.id), ...inGroups])
+  return new Set([...rows.flatMap((r) => (r.id ? [r.id] : [])), ...inGroups])
 }
 
 /** Display names by contact id. */
@@ -63,7 +93,7 @@ export async function contactNames(tx: Db): Promise<Map<string, string>> {
 }
 
 /** A loaded share as the API returns it. */
-export function toPersonShare(loaded: LoadedShare, names: Map<string, string>): PersonShare {
+export function toPersonShare(loaded: Pick<LoadedShare, 'share'>, names: Map<string, string>): PersonShare {
   const amount = Number(loaded.share.amount)
   return {
     shareId: loaded.share.id,
@@ -71,6 +101,7 @@ export function toPersonShare(loaded: LoadedShare, names: Map<string, string>): 
     contactName: names.get(loaded.share.contactId) ?? 'Someone',
     amount,
     kind: loaded.share.kind,
+    record: isRecord(loaded.share),
   }
 }
 
@@ -93,12 +124,12 @@ export interface PersonEvent {
  * A balance is the sum; at a date, the sum of what's dated on or before it.
  */
 export async function loadPersonEvents(tx: Db, contactId?: string): Promise<PersonEvent[]> {
-  const own = await loadShares(tx, { contactId })
-  const ownEvents = own.map(({ share, transaction }) => ({
+  const own = await loadPersonShares(tx, { contactId })
+  const ownEvents = own.map(({ share, currencyCode, date }) => ({
     contactId: share.contactId,
-    currencyCode: transaction.currencyCode,
+    currencyCode,
     amount: Number(share.amount),
-    date: transaction.date,
+    date,
   }))
   const [splits, payments] = await Promise.all([loadIncomingSplits(tx), loadIncomingPayments(tx)])
   // Matching looks at all of the user's payments (a pair is per share, whichever person page it's on).
@@ -116,7 +147,7 @@ export async function loadOwnPayments(tx: Db): Promise<{ shareId: string; counte
   return rows
 }
 
-function ownPaymentsOf(loaded: LoadedShare[]): { shareId: string; counterpartShareId: string | null }[] {
+function ownPaymentsOf(loaded: Pick<LoadedShare, 'share'>[]): { shareId: string; counterpartShareId: string | null }[] {
   return loaded.filter((l) => l.share.kind === 'payment').map((l) => ({ shareId: l.share.id, counterpartShareId: l.share.counterpartShareId }))
 }
 

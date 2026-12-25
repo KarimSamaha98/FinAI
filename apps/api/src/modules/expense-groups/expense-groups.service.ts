@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, HttpException, Inject, Injectable, NotFoundException } from '@nestjs/common'
-import { and, eq, inArray, notInArray, sql } from 'drizzle-orm'
+import { and, eq, inArray, sql } from 'drizzle-orm'
 import { format } from 'date-fns'
 import {
   entryProblem,
@@ -25,11 +25,12 @@ import {
 import { DB } from '../../db/db.module.js'
 import type { Db } from '../../db/client.js'
 import { runInTenantContext } from '../../db/tenant-context.js'
-import { accounts, contacts, expenseGroupEntries, expenseGroupEntryParts, expenseGroupLinks, expenseGroupMembers, expenseGroups, monthSplits, profiles, transactionGroupMembers, transactions } from '../../db/schema.js'
+import { contacts, expenseGroupEntries, expenseGroupEntryParts, expenseGroupLinks, expenseGroupMembers, expenseGroups, profiles, transactions } from '../../db/schema.js'
 import { loadHomeCurrency } from '../../common/profile.js'
 import { roundMoney } from '../exchange-rates/conversion.js'
 import { ExchangeRatesService } from '../exchange-rates/exchange-rates.service.js'
-import { contactLinks, sharedTransactionIds } from '../people/people-store.js'
+import { contactLinks } from '../people/people-store.js'
+import { sameMoneyCandidates, usedTransactionIds } from '../../common/own-transactions.js'
 import { isInviteToken, newInviteToken } from '../people/invites.js'
 import { groupCurrencyCodes, loadLedgers, loadMyGroupIds, myMemberId, type GroupLedger, type LoadedEntry, type MemberRow } from './expense-group-store.js'
 
@@ -46,15 +47,8 @@ const ENTRY_PROBLEMS: Record<Exclude<EntryProblem, null>, string> = {
   self_payment: 'Someone can’t pay themself back',
 }
 
-/** Within this many days of an entry, a transaction of the same amount is likely the same money. */
-const LIKELY_DAYS = 7
-
 function todayISO(): string {
   return format(new Date(), 'yyyy-MM-dd')
-}
-
-function daysBetween(a: string, b: string): number {
-  return Math.abs(Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) / 86_400_000
 }
 
 /** A Postgres error's message (drizzle may wrap it as `cause`). */
@@ -339,33 +333,7 @@ export class ExpenseGroupsService {
       const me = myMemberId(ledger, userId)!
       const sign = this.sideOf(entry, me)
       if (!sign) return []
-      const used = await this.usedTransactionIds(tx)
-      const rows = await tx
-        .select({ t: transactions, accountName: accounts.name })
-        .from(transactions)
-        .leftJoin(accounts, eq(transactions.accountId, accounts.id))
-        .where(
-          and(
-            eq(transactions.currencyCode, entry.currencyCode),
-            eq(transactions.amount, ((sign * cents(entry.amount)) / 100).toFixed(2)),
-            used.length ? notInArray(transactions.id, used) : undefined,
-          ),
-        )
-      return rows
-        .map(({ t, accountName }) => ({
-          id: t.id,
-          date: t.date,
-          description: t.description || 'Untitled',
-          amount: Number(t.amount),
-          currencyCode: t.currencyCode,
-          accountId: t.accountId,
-          accountName,
-          likely: daysBetween(t.date, entry.row.date) <= LIKELY_DAYS,
-          days: daysBetween(t.date, entry.row.date),
-        }))
-        .sort((a, b) => a.days - b.days)
-        .slice(0, 30)
-        .map(({ days: _days, ...c }) => c)
+      return sameMoneyCandidates(tx, { amount: (sign * cents(entry.amount)) / 100, currencyCode: entry.currencyCode, date: entry.row.date })
     })
   }
 
@@ -471,18 +439,9 @@ export class ExpenseGroupsService {
 
   /** Not shared with people, linked, in a transfer, split across months or in another group entry. */
   private async requireFree(tx: Db, transactionId: string): Promise<void> {
-    if ((await this.usedTransactionIds(tx, [transactionId])).length) {
+    if ((await usedTransactionIds(tx, [transactionId])).length) {
       throw new ConflictException('That transaction is already used: shared with people, linked, in a transfer, split across months or in a group. Take it out first.')
     }
-  }
-
-  private async usedTransactionIds(tx: Db, ids?: string[]): Promise<string[]> {
-    const [splits, grouped, shared] = await Promise.all([
-      tx.select({ id: monthSplits.transactionId }).from(monthSplits).where(ids ? inArray(monthSplits.transactionId, ids) : undefined),
-      tx.select({ id: transactionGroupMembers.transactionId }).from(transactionGroupMembers).where(ids ? inArray(transactionGroupMembers.transactionId, ids) : undefined),
-      sharedTransactionIds(tx, ids),
-    ])
-    return [...new Set([...splits.map((r) => r.id), ...grouped.map((r) => r.id), ...shared])]
   }
 
   private toMember(m: MemberRow, userId: string, usernames: Map<string, string>) {

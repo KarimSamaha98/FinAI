@@ -146,6 +146,10 @@ export class TransactionsService {
         if ((await groupLinkedTransactionIds(tx, [id])).size) {
           throw new ConflictException('This transaction is in a group. Unlink it there before changing its amount or currency.')
         }
+        // Linked to a payment recorded in Shared: the transaction is the user's side of that record, same money.
+        if (shares.some((s) => s.share.date !== null)) {
+          throw new ConflictException('This transaction is linked to a payment in Shared. Unlink it there before changing its amount or currency.')
+        }
         if (shares.length && sharesProblem(nextAmount, shares.map((s) => Number(s.share.amount)))) {
           throw new ConflictException('People’s shares wouldn’t fit in that amount. Change the split first.')
         }
@@ -261,7 +265,7 @@ export class TransactionsService {
         const chunk = ids.slice(i, i + 1000)
         const grouped = await tx.select({ id: transactionGroupMembers.transactionId }).from(transactionGroupMembers).where(inArray(transactionGroupMembers.transactionId, chunk))
         const shared = await tx.selectDistinct({ id: transactionShares.transactionId }).from(transactionShares).where(inArray(transactionShares.transactionId, chunk))
-        for (const { id } of [...grouped, ...shared]) linked.add(id)
+        for (const { id } of [...grouped, ...shared]) if (id) linked.add(id)
         for (const id of await groupLinkedTransactionIds(tx, chunk)) linked.add(id)
       }
 

@@ -1,5 +1,16 @@
 import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, Put, Query, UseGuards } from '@nestjs/common'
-import { AcceptConnectionInputSchema, CreateContactInputSchema, LinkContactInputSchema, MarkNotificationsSeenInputSchema, SaveSplitInputSchema, SettleUpInputSchema, UpdateContactInputSchema } from 'shared-types'
+import {
+  AcceptConnectionInputSchema,
+  CreateContactInputSchema,
+  LinkContactInputSchema,
+  LinkPaymentTransactionInputSchema,
+  MarkNotificationsSeenInputSchema,
+  RecordPaymentInputSchema,
+  SaveSplitInputSchema,
+  SettleUpInputSchema,
+  UpdateContactInputSchema,
+  UpdatePaymentInputSchema,
+} from 'shared-types'
 import { SupabaseAuthGuard } from '../auth/supabase-auth.guard.js'
 import { CurrentUserId } from '../auth/current-user-id.decorator.js'
 import { PeopleService } from './people.service.js'
@@ -82,6 +93,41 @@ export class PeopleController {
     return this.people.openPayments(userId, transactionId)
   }
 
+  // ── Payments recorded in Shared (with or without a transaction) ──
+
+  /** One payment with a person, for its view. */
+  @Get('payments/:shareId')
+  payment(@CurrentUserId() userId: string, @Param('shareId') shareId: string) {
+    return this.people.paymentRecord(userId, shareId)
+  }
+
+  @Patch('payments/:shareId')
+  updatePayment(@CurrentUserId() userId: string, @Param('shareId') shareId: string, @Body() body: unknown) {
+    return this.people.updatePayment(userId, shareId, UpdatePaymentInputSchema.parse(body))
+  }
+
+  @Delete('payments/:shareId')
+  @HttpCode(204)
+  deletePayment(@CurrentUserId() userId: string, @Param('shareId') shareId: string) {
+    return this.people.deletePayment(userId, shareId)
+  }
+
+  /** The user's transactions that could be their side of one of their payments recorded in Shared. */
+  @Get('payments/:shareId/candidates')
+  recordCandidates(@CurrentUserId() userId: string, @Param('shareId') shareId: string) {
+    return this.people.recordCandidates(userId, shareId)
+  }
+
+  @Put('payments/:shareId/transaction')
+  linkPayment(@CurrentUserId() userId: string, @Param('shareId') shareId: string, @Body() body: unknown) {
+    return this.people.linkPayment(userId, shareId, LinkPaymentTransactionInputSchema.parse(body).transactionId)
+  }
+
+  @Delete('payments/:shareId/transaction')
+  unlinkPayment(@CurrentUserId() userId: string, @Param('shareId') shareId: string) {
+    return this.people.unlinkPayment(userId, shareId)
+  }
+
   @Get(':contactId')
   person(@CurrentUserId() userId: string, @Param('contactId') contactId: string) {
     return this.people.person(userId, contactId)
@@ -89,8 +135,14 @@ export class PeopleController {
 
   /** Transactions that could settle up with this person ("Match a transaction"). */
   @Get(':contactId/settle-up/candidates')
-  settleUpCandidates(@CurrentUserId() userId: string, @Param('contactId') contactId: string) {
-    return this.people.settleUpCandidates(userId, contactId)
+  settleUpCandidates(@CurrentUserId() userId: string, @Param('contactId') contactId: string, @Query('theyPaid') theyPaid: string | undefined) {
+    return this.people.settleUpCandidates(userId, contactId, theyPaid === undefined ? undefined : theyPaid === 'true')
+  }
+
+  /** Records a payment with this person in Shared, with or without the user's transaction. */
+  @Post(':contactId/payments')
+  recordPayment(@CurrentUserId() userId: string, @Param('contactId') contactId: string, @Body() body: unknown) {
+    return this.people.recordPayment(userId, contactId, RecordPaymentInputSchema.parse(body))
   }
 
 
