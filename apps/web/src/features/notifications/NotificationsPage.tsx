@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import type { FrugalUserMatch, NotificationItem } from 'shared-types'
-import { Page } from '../../components/Page'
+import { Page, PageColumn } from '../../components/Page'
 import { PageHeader } from '../../components/PageHeader'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
@@ -114,47 +114,49 @@ export function NotificationsPage() {
   }, [unseenKey, newestUnseen])
 
   return (
-    <Page width="narrow">
+    <Page width="wide">
       <PageHeader title="Notifications" description="Requests to answer, and news from the people you’re connected with." />
-      {error && <Alert variant="error">{error}</Alert>}
-      {loading ? (
-        <Card>
-          <SkeletonList rows={3} />
-        </Card>
-      ) : items.length === 0 ? (
-        <Card>
-          <EmptyState
-            icon={<BellIcon />}
-            title="You’re all caught up"
-            description="When someone on Frugal asks to connect, answers your request, splits a cost with you or pays you back, it shows up here."
-          />
-        </Card>
-      ) : (
-        // One list: requests to answer first, then updates, newest first.
-        <Card flush>
-          <ul className="notification-list" aria-label="Notifications">
-            {requests.map((item) => (
-              <RequestRow key={item.requestId} item={item} onAccept={() => setAccepting({ requestId: item.requestId, from: item.from })} />
-            ))}
-            {updates.map((item) => (
-              <UpdateRow key={updateKey(item)} item={item} isNew={newKeys.has(updateKey(item)) || !item.seen} />
-            ))}
-          </ul>
-          {moreError && (
-            <div className="notification-more">
-              <Alert variant="error">{moreError}</Alert>
-            </div>
-          )}
-          {hasMore && (
-            <div className="notification-more">
-              <Button variant="ghost" loading={loadingMore} onClick={() => void showMore()}>
-                Show more
-              </Button>
-            </div>
-          )}
-        </Card>
-      )}
-      {accepting && <AcceptRequestSheet requestId={accepting.requestId} from={accepting.from} onClose={() => setAccepting(null)} />}
+      <PageColumn>
+        {error && <Alert variant="error">{error}</Alert>}
+        {loading ? (
+          <Card>
+            <SkeletonList rows={3} />
+          </Card>
+        ) : items.length === 0 ? (
+          <Card>
+            <EmptyState
+              icon={<BellIcon />}
+              title="You’re all caught up"
+              description="When someone on Frugal asks to connect, answers your request, splits a cost with you or pays you back, it shows up here."
+            />
+          </Card>
+        ) : (
+          // One list: requests to answer first, then updates, newest first.
+          <Card flush>
+            <ul className="notification-list" aria-label="Notifications">
+              {requests.map((item) => (
+                <RequestRow key={item.requestId} item={item} onAccept={() => setAccepting({ requestId: item.requestId, from: item.from })} />
+              ))}
+              {updates.map((item) => (
+                <UpdateRow key={updateKey(item)} item={item} isNew={newKeys.has(updateKey(item)) || !item.seen} />
+              ))}
+            </ul>
+            {moreError && (
+              <div className="notification-more">
+                <Alert variant="error">{moreError}</Alert>
+              </div>
+            )}
+            {hasMore && (
+              <div className="notification-more">
+                <Button variant="ghost" loading={loadingMore} onClick={() => void showMore()}>
+                  Show more
+                </Button>
+              </div>
+            )}
+          </Card>
+        )}
+        {accepting && <AcceptRequestSheet requestId={accepting.requestId} from={accepting.from} onClose={() => setAccepting(null)} />}
+      </PageColumn>
     </Page>
   )
 }

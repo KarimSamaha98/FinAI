@@ -373,7 +373,7 @@ export function AccountsScreen() {
   // fail loudly (like Home) rather than showing misleading partial totals.
   if (isFxUnavailable(accountsError) || isFxUnavailable(error) || isFxUnavailable(rowsError)) {
     return (
-      <Page>
+      <Page width="wide">
         <PageHeader title="Transactions" description={TRANSACTIONS_DESCRIPTION} privacyToggle />
         <Card>
           <EmptyState
@@ -403,7 +403,7 @@ export function AccountsScreen() {
   }
 
   return (
-    <Page>
+    <Page width="wide">
       <PageHeader
         title="Transactions"
         description={TRANSACTIONS_DESCRIPTION}

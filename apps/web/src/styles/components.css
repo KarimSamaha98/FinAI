@@ -530,7 +530,7 @@
 }
 
 /* ── Page + page header ────────────────────────────────────────────── */
-/* Every routed screen is a Page: one centred column at one of three widths,
+/* Every routed screen is a Page: one centred column at one of three widths (wide for every main-menu screen),
    sections stacked at a single rhythm, so screens line up with each other. */
 
 .page {
@@ -552,6 +552,15 @@
 
 .page--wide {
   max-width: var(--page-wide);
+}
+
+/* Narrow content on a wide main-menu screen (Settings, Notifications): left-aligned under the header. */
+.page-column {
+  width: 100%;
+  max-width: var(--page-narrow);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
 }
 
 @media (max-width: 767px) {

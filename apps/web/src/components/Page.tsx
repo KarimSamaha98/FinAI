@@ -4,9 +4,10 @@ export type PageWidth = 'narrow' | 'default' | 'wide'
 
 interface PageProps extends HTMLAttributes<HTMLElement> {
   /**
-   * narrow (640px): forms, settings, single-column flows.
-   * default (960px): lists and mixed content.
-   * wide (1120px): dashboards with side-by-side cards.
+   * Every screen in the main menu is `wide` (1120px), so the header doesn't
+   * move when you switch tabs; narrow content goes in a PageColumn.
+   * Sub-pages and flows reached with a back button may pick their own:
+   * narrow (640px) for forms and single-column flows, default (960px) for lists.
    */
   width?: PageWidth
 }
@@ -17,4 +18,13 @@ interface PageProps extends HTMLAttributes<HTMLElement> {
  */
 export function Page({ width = 'default', className, ...rest }: PageProps) {
   return <main className={['page', `page--${width}`, className].filter(Boolean).join(' ')} {...rest} />
+}
+
+/**
+ * Narrow content (settings, a list of notifications) on a main-menu screen:
+ * a left-aligned 640px column under the page's wide header, its sections
+ * stacked at the page's gap. Keeps cards readable without moving the header.
+ */
+export function PageColumn({ className, ...rest }: HTMLAttributes<HTMLDivElement>) {
+  return <div className={['page-column', className].filter(Boolean).join(' ')} {...rest} />
 }
