@@ -56,7 +56,7 @@ export function SharedPage() {
   const needsAccount = !accountsLoading && accounts.length === 0
 
   return (
-    <Page width="wide" className={`people-page-wrap${hasSelection ? ' has-selection' : ''}`}>
+    <Page width="wide">
       <PageHeader
         title="Shared"
         description="Your groups for trips and events, and everyone you split costs with: where you stand with each."
