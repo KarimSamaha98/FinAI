@@ -5,7 +5,6 @@ import { rangeFromParams, rangeToParams, type DateRangePreset } from '../../lib/
 import { useUrlState } from '../../hooks/useUrlState'
 import { useScrollRestoreWhenReady } from '../../hooks/useScrollRestoreWhenReady'
 import { PrivateAmount } from '../../components/PrivateAmount'
-import { PrivacyToggle } from '../../components/PrivacyToggle'
 import { SharedCard } from '../people/SharedCard'
 import { formatDate } from '../../lib/formatDate'
 import { AccountMark } from '../accounts/AccountMark'
@@ -85,12 +84,14 @@ export function HomeScreen() {
   const { series, loading: seriesLoading, error: seriesError, refresh: refreshSeries } = useNetWorthSeries(rangeSelection.range)
   useScrollRestoreWhenReady(!loading && !seriesLoading)
 
+  const header = <PageHeader title="Home" description="Your net worth, your accounts and where you stand with people." privacyToggle />
+
   // A failed exchange-rate fetch means the totals can't be computed: show a
   // retry screen instead of misleading partial numbers.
   if (isFxUnavailable(error) || isFxUnavailable(seriesError)) {
     return (
       <Page width="wide">
-        <PageHeader title="Home" />
+        {header}
         <Card>
           <EmptyState
             tone="error"
@@ -118,7 +119,7 @@ export function HomeScreen() {
 
   return (
     <Page width="wide">
-      <PageHeader title="Home" />
+      {header}
       {error && <Alert variant="error">{error}</Alert>}
       {loading && <HomeSkeleton />}
 
@@ -132,7 +133,6 @@ export function HomeScreen() {
                 <span className="home-hero-asof">as of {formatDate(netWorth.asOf)}</span>
               </div>
               <div className="home-hero-tools">
-                <PrivacyToggle variant="filled" size="regular" />
                 <DateRangePresetPicker value={rangeSelection} onChange={(next) => updateParams(rangeToParams(next, HOME_DEFAULT_RANGE))} />
               </div>
             </div>

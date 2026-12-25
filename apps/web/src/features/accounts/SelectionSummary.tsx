@@ -2,7 +2,6 @@ import type { AccountSummary } from 'shared-types'
 import { Card } from '../../components/Card'
 import { useCombinedBalance } from '../../hooks/useCombinedBalance'
 import { PrivateAmount } from '../../components/PrivateAmount'
-import { PrivacyToggle } from '../../components/PrivacyToggle'
 
 interface SelectionSummaryProps {
   /** The accounts currently selected (every account when allSelected). */
@@ -25,7 +24,6 @@ export function SelectionSummary({ accounts, allSelected }: SelectionSummaryProp
       <div className="balance-line">
         <span className="visually-hidden">Combined total </span>
         <PrivateAmount amount={total} currencyCode={homeCurrency} className={`mono balance-card-amount${total < 0 ? ' is-negative' : ''}`} />
-        <PrivacyToggle />
       </div>
     </Card>
   )

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { BackButton } from './BackButton'
+import { PrivacyToggle } from './PrivacyToggle'
 
 interface PageHeaderProps {
   title: ReactNode
@@ -14,10 +15,15 @@ interface PageHeaderProps {
   backTo?: string
   /** Always go to `backTo` instead of the previous page (e.g. leaving a multi-step flow). */
   backAlways?: boolean
+  /**
+   * Show the Hide/Show balances eye. Every screen with balances on it sets this,
+   * so the eye always sits in the same place: the first page action, top right.
+   */
+  privacyToggle?: boolean
 }
 
 /** The header every screen starts with: optional back button, page title, description and actions. */
-export function PageHeader({ title, description, actions, backTo, backAlways = false }: PageHeaderProps) {
+export function PageHeader({ title, description, actions, backTo, backAlways = false, privacyToggle = false }: PageHeaderProps) {
   return (
     <header className="page-header">
       <div className="page-header-main">
@@ -27,7 +33,12 @@ export function PageHeader({ title, description, actions, backTo, backAlways = f
           {description && <p className="page-description">{description}</p>}
         </div>
       </div>
-      {actions && <div className="page-header-actions">{actions}</div>}
+      {(actions || privacyToggle) && (
+        <div className="page-header-actions">
+          {privacyToggle && <PrivacyToggle variant="filled" size="regular" />}
+          {actions}
+        </div>
+      )}
     </header>
   )
 }

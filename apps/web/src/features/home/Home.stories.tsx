@@ -7,8 +7,9 @@ import { getPresetRange } from '../../lib/dateRangePresets'
 import { accountSummaries, peopleSummary, groupSummaries } from '../../stories/fixtures'
 
 /**
- * Home: net worth across the top (the eye and the range picker are its
- * toolbar), Accounts and People side by side under it. Net worth always
+ * Home: net worth across the top (its range picker in the card; the eye is
+ * in the page header, as on every screen with balances), Accounts and People
+ * side by side under it. Net worth always
  * counts what people owe you and what you owe them.
  */
 const meta = {

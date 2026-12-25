@@ -10,7 +10,6 @@ import { NoticeBox } from '../../components/NoticeBox'
 import { Button } from '../../components/Button'
 import { Alert } from '../../components/Alert'
 import { Skeleton } from '../../components/Skeleton'
-import { PrivacyToggle } from '../../components/PrivacyToggle'
 import { useUrlState } from '../../hooks/useUrlState'
 import { useContacts, useNotifications, usePeople } from '../../hooks/usePeople'
 import { useAccounts } from '../../hooks/useAccounts'
@@ -57,10 +56,13 @@ export function SharedPage() {
   const needsAccount = !accountsLoading && accounts.length === 0
 
   return (
-    <Page width="wide" className={`people-page-wrap${hasSelection ? ' has-selection' : ''}`}>
-      <PageHeader title="Shared" description="Your groups for trips and events, and everyone you split costs with: where you stand with each." actions={
+    <Page width="wide">
+      <PageHeader
+        title="Shared"
+        description="Your groups for trips and events, and everyone you split costs with: where you stand with each."
+        privacyToggle
+        actions={
           <>
-            <PrivacyToggle variant="filled" size="regular" />
             <Button variant="secondary" onClick={() => setCreatingGroup(true)}>
               <PlusIcon /> Add group
             </Button>
@@ -99,11 +101,11 @@ export function SharedPage() {
             description="Open a group for a trip or an event and everyone adds what they paid, or add a person to split costs with one by one."
             action={
               <div className="sheet-actions">
-                <Button variant="secondary" onClick={() => setAdding(true)}>
-                  Add person
-                </Button>
-                <Button variant="primary" onClick={() => setCreatingGroup(true)}>
+                <Button variant="secondary" onClick={() => setCreatingGroup(true)}>
                   Add group
+                </Button>
+                <Button variant="primary" onClick={() => setAdding(true)}>
+                  Add person
                 </Button>
               </div>
             }

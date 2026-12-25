@@ -57,7 +57,11 @@ export function InsightTransactionsPage() {
         }
       />
       {error && <Alert variant="error">{error}</Alert>}
-      {loading && <SkeletonList rows={8} />}
+      {loading && (
+        <Card>
+          <SkeletonList rows={8} />
+        </Card>
+      )}
       {!loading && !error && matching.length === 0 && (
         <Card>
           <EmptyState icon={<TransactionIcon />} title="No transactions" description="Nothing in this breakdown for the period." />

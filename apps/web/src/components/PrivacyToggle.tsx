@@ -4,14 +4,16 @@ import { EyeIcon, EyeOffIcon } from './icons'
 
 interface PrivacyToggleProps {
   className?: string
-  /** plain + small beside a balance (default); filled + regular in a toolbar, next to other controls. */
+  /** filled + regular in a page header (PageHeader's `privacyToggle`); plain + small inline, e.g. in a story. */
   variant?: 'plain' | 'filled'
   size?: 'small' | 'regular'
 }
 
 /**
- * The eye beside a balance: hides or shows your balances app-wide (every
- * instance flips the same setting). An IconButton; pressed = hidden.
+ * The Hide/Show balances eye: hides or shows your balances app-wide (every
+ * instance flips the same setting). An IconButton; pressed = hidden. Screens
+ * don't place it themselves: PageHeader's `privacyToggle` puts it first among
+ * the page actions, so it's in the same spot on every screen.
  */
 export function PrivacyToggle({ className, variant = 'plain', size = 'small' }: PrivacyToggleProps) {
   const { hidden, toggle } = usePrivacy()
