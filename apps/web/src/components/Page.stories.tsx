@@ -3,16 +3,20 @@ import { Page } from './Page'
 import { PageHeader } from './PageHeader'
 import { Card } from './Card'
 import { Button } from './Button'
+import { withApiData } from '../stories/apiData'
 
 /**
  * Every routed screen: Page (one of three widths, sections stacked at
- * --space-4) with a PageHeader first. The back button always leads.
+ * --space-4) with a PageHeader first. The back button always leads; on a
+ * screen with balances the Hide/Show eye (`privacyToggle`) is the first action.
  */
 const meta = {
   title: 'Components/Page & PageHeader',
   component: PageHeader,
   parameters: { layout: 'fullscreen' },
-  args: { title: 'Transactions' },
+  // The eye reads the privacy setting.
+  decorators: [withApiData({})],
+  args: { title: 'Transactions', description: 'Your accounts, their balances and every transaction in them.', privacyToggle: true },
 } satisfies Meta<typeof PageHeader>
 
 export default meta
@@ -37,7 +41,7 @@ export const WithActions: Story = {
 }
 
 export const SubPage: Story = {
-  args: { title: 'Everyday Checking', description: 'Account settings', backTo: '/accounts' },
+  args: { title: 'Everyday Checking', description: 'Account settings', backTo: '/accounts', privacyToggle: false },
   render: (args) => (
     <Page width="narrow">
       <PageHeader {...args} />

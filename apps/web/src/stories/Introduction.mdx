@@ -33,7 +33,9 @@ popovers, tooltips, dialogs) are solid surfaces with `--overlay-border` and `--o
 ### 3. Every screen starts the same way
 `Page` sets one of three widths (`narrow` for forms and settings, `default` for lists and flows, `wide` for
 dashboards) and the vertical rhythm (`--space-4`). `PageHeader` is always first: optional back button before
-the title, a page title, an optional one-line description, and page actions on the right. Multi-step flows add
+the title, a page title, a one-line description (every main screen has one), and page actions on the right. A
+screen that shows balances sets `privacyToggle`: the Hide/Show balances eye is then the first page action, so
+it's in the same place on every screen (never inside a card). Multi-step flows add
 a `Stepper` under the header and keep one stable title.
 
 ### 4. Every section introduces itself the same way
