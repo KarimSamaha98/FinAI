@@ -669,6 +669,10 @@ export class PeopleService {
     if (counterpartShareId) await this.requireMatchable(tx, transaction, shares, kind, counterpartShareId)
 
     const existing = await tx.select().from(transactionShares).where(eq(transactionShares.transactionId, transaction.id))
+    // Linked to a payment recorded in Shared: that payment owns it (unlink it there; it isn't a share to replace).
+    if (existing.some((e) => isRecord(e))) {
+      throw new ConflictException('This transaction is linked to a payment in Shared. Open the payment to unlink it first.')
+    }
     const removed = existing.filter((e) => !contactIds.includes(e.contactId)).map((e) => e.id)
     if (removed.length) await tx.delete(transactionShares).where(inArray(transactionShares.id, removed))
     // A split (money out) syncs to a connected person; a payment stays in the user's books.
