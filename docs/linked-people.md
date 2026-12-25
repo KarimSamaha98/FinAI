@@ -12,6 +12,11 @@ This builds on the People feature (contacts, shares, settle up; #49). A share is
 one person's part of one transaction, signed like a balance, and a balance is
 still the sum of shares.
 
+> **Revision, 2026-12-25 (owner decision): people are two-member ledgers.**
+> A person is now an expense group of two (§12). Connected people share
+> it, so there's nothing to mirror or match any more. Each person links
+> their own transaction to an entry. Where older sections disagree, §12 wins.
+>
 > **Revision, 2026-12-13 (owner decision): paybacks sync too.** Splits-only
 > sync let two people's balances drift until both recorded every payment,
 > which breaks long-running tabs and invite previews. Now reimbursements sync
@@ -432,72 +437,94 @@ the payback view.
   there's usually nothing left to settle.
 
 
-## 12. Payments recorded in Shared (2026-12-25)
+## 12. People are two-member ledgers (2026-12-25)
 
-A payment with a person no longer has to be one of your transactions. It
-works the way a payment in a group already did: **record it first** (cash,
-or a transfer that isn't imported yet), and **link your transaction to it
-later**, or never.
+> **Owner decision:** "A peer-to-peer is simply a group of 2 people in the
+> backend. The frontend can still look different." §2–§4 and §11 describe
+> the model this replaced (shares, mirroring, `counterpart_share_id`). Where
+> they disagree with this section, this section wins.
 
 ### Model
 
-Migration `20261225120000_payments_without_transaction.sql`; drizzle in
-`apps/api/src/db/schema.ts`; rules in `people/payment-records.ts` (tested in
-`apps/api/test/people/payment-records.test.ts`).
+Migration `20261225120000_people_as_direct_ledgers.sql`; drizzle in
+`apps/api/src/db/schema.ts`.
 
-- `transaction_shares.transaction_id` is nullable for payments. A payment
-  **recorded in Shared** has its own `date`, `currency_code` and
-  `description` (all three or none, payments only; no transaction → must be
-  a record). The amount is the share's, signed like a balance as before:
-  − they paid you, + you paid them.
-- **Effective date, currency, description** (`effectiveOf`): the record's
-  own values; otherwise the transaction's. A linked transaction never moves
-  a record's date.
-- **Linking** (`fitsRecord`): your transaction of the same currency and
-  amount, the other way round (they paid you → money in), not used for
-  anything else (`usedTransactionIds`). It's then a shared transaction like
-  any payback: the real view and Insights apply the payback rules (§7), and
-  its amount and currency are locked.
-- **Unlinking**, or **deleting the transaction**, takes the record back to
-  standalone (the before-delete trigger `transactions_unlink_recorded_payments`
-  clears the link instead of cascading). Paybacks made from a transaction
-  (no own columns) still go with it, as before.
-- **Balances, net worth, sync and matching** read the effective values, so a
-  record counts like any payback from the day it's recorded.
-  `linked_incoming_payments()`, `linked_share_notices()` and
-  `contact_invite_preview()` were redefined with a left join to read a
-  record's own columns. They are still read-only, scoped to the caller and
-  `app_service` only. A connected person sees your record as "Only *you*
-  recorded it" and can link their transaction to it (§11).
+- **A person is an expense group** of `kind = 'direct'` with two members:
+  the user and them (a Frugal user when connected, otherwise a name).
+  `contacts.direct_group_id` points at it. `ensure_direct_ledger(contact)`
+  (SECURITY DEFINER, caller's contact only) makes it on first use.
+- **Connected people share one ledger.** Both contacts point at the same
+  group, so whatever either records is the other's too, and balances agree by
+  construction. There's no mirroring (`linked_incoming_*` are gone) and no
+  matching (`counterpart_share_id` is gone with `transaction_shares`).
+- **Entries.**
+  - A split is a `cost` entry paid by the user: one entry per person, the
+    whole transaction as the amount. The user's part includes everyone
+    outside the pair; `outside_amount` says how much, for display only.
+  - A payback is a `payment` entry, the whole amount, from the payer to the
+    payee. It can be recorded with no transaction.
+  - The rules are in `people/direct-ledger.ts`.
+- **Links.** Each person links **their own** transaction to an entry
+  (`expense_group_links`, one per entry and user): the payer their money
+  out, the payee their money in, now or later. A payback with both people's
+  transactions is *Confirmed by both*. A transaction can be on several
+  entries (a split with several people), so `expense_group_links` lost its
+  unique `transaction_id`.
+- **Who writes what.** An entry is written only by whoever recorded it; a
+  link only by its owner (the expense-group RLS). The only cross-user writes
+  are:
+  - the `contacts` trigger (`contacts_direct_ledgers`, SECURITY DEFINER, the
+    pair only). Connecting merges the two ledgers (`direct_connect`: one
+    moves into the other, its members mapped). Unlinking splits it
+    (`direct_disconnect`): the contact that changed gets a new ledger with
+    the entries its owner recorded, the old one stays with the other side
+    with the owner as a plain name, and links across the two halves go
+    (everyone's transactions stay in their accounts);
+  - `redeem_contact_invite` (unchanged; the trigger does the rest).
+- **Deleting a transaction** drops the splits the user recorded from it
+  (`transactions_drop_direct_splits`). Payments stay; only the link goes.
+- **Existing data:**
+  - each share became an entry plus its owner's link;
+  - a matched payback pair became one entry (the first recorded) with both
+    links;
+  - connected pairs' ledgers were merged.
+
+  Then `transaction_shares` and `linked_incoming_shares()`,
+  `linked_incoming_payments()` and `linked_share_notices()` were dropped.
+  `contact_invite_preview()` reads the ledger (no category any more: it lived
+  on the transaction).
+
+### API (same contracts, new meaning)
+
+| What | Now |
+| --- | --- |
+| `shareId` everywhere | An entry id |
+| `PUT /shares/:transactionId` | Replaces the entries with people the transaction is on. Taking someone off deletes the user's own entry, or only the user's link on theirs. `counterpartShareId` links the transaction to their entry. |
+| `GET /people/:id` | `shares`: entries the user recorded or has a transaction on (`recordedByYou`). `linkedShares` / `linkedPayments`: entries the person recorded that the user hasn't linked. `transactions`: the user's linked transactions. |
+| `POST /people/:id/payments` | Records a payment (optionally linked straight away) |
+| `GET /people/payments/:shareId` | Any payment with a person: who paid, `recordedByYou`, your `transaction`, `inTheirAccounts`, `theirs` |
+| `PATCH` / `DELETE /people/payments/:shareId` | Whoever recorded it. Money is fixed once anyone has a transaction on it. |
+| `GET …/candidates`, `PUT` / `DELETE …/transaction` | Your transactions of the same money; link / unlink **yours** |
+| `GET /people/payments/open?transaction=` | Payments with people this transaction could be your side of (`mine`: you recorded it) |
+| Notifications | `shared_with_you` / `paid_you_back` come from entries the person recorded. Groups' notices skip people's ledgers. |
+| Net worth | `loadGroupEvents` over every ledger (people's and groups'), counted once |
 
 ### What the user sees
 
 | Where | What |
 | --- | --- |
-| **Person page** | **Record payment** is always in the hero (it was **Settle up**, and only shown with a balance), the same as in a group. A record without a transaction is a card like the others: the note (or "Payment"), **Not in your accounts**, the amount. A record with a transaction is the transaction's card. |
-| **Record payment** (`SettleUpWizard`) | **Who paid?** (*name* paid you / You paid *name*, preset from the balance), then **Match a transaction**, **Add a new transaction**, or **Just record it**. The last one is the shared payment form (`features/shared/PaymentFields`, also the group's Record payment): amount, currency, from/to, an optional note and the date. It starts from what's owed in that currency. |
-| **Opening a payment you recorded** (`PaymentRecordModal`) | The payback view (`PaybackSheet`). **You**: your transaction, or "Recorded here · not in your accounts". Then **Link your transaction** (`features/shared/LinkTransactionSection`: the same money, closest date first, "Likely match" within a week), or **Unlink transaction**, **Edit payment** (who paid, amount and currency are locked while linked) and **Delete**. Opening the linked transaction from Transactions shows the same view. |
-| **Someone paid you back / You paid someone back** | Your own unlinked records of the same money are offered like the other person's: "You recorded this payment" in step 1, **Link to the payment you recorded** in step 2. |
+| **Person page** | **Record payment** is always in the hero, as in a group. The wizard asks **Who paid?**, then **Match a transaction**, **Add a new transaction** or **Just record it**. A payment with no transaction of yours is a card ("Not in your accounts"). The person's own paybacks you haven't linked are "Only *name* recorded it". |
+| **Any payback** (`PaymentRecordModal`) | One view, whoever recorded it. **You**: your transaction, "Recorded here · not in your accounts", or "Not in your accounts yet". **Them**: in their accounts, recorded, or not yet. **Link your transaction** (`LinkTransactionSection`) or **Unlink transaction**. **Edit payment** / **Delete** only for whoever recorded it. Opening a payback from Transactions shows the same view. |
+| **Someone paid you back / You paid someone back** | Step 2 offers the payments already in the ledger of the same money: "Link to the payment you recorded" or "Link to *name*'s record". Both link your transaction to that entry. |
 
-### API
+### Trade-offs and not done
 
-| Method | Path | Notes |
-| --- | --- | --- |
-| `POST` | `/api/people/:id/payments` | `RecordPaymentInput { theyPaid, amount, currencyCode, date, description?, transactionId? }` → `PaymentRecord` |
-| `GET` | `/api/people/payments/:shareId` | `PaymentRecord`: who paid, amount, date, note, `record`, your `transaction`, `connected`, `theirs` (any payment share, not only records) |
-| `PATCH` / `DELETE` | `/api/people/payments/:shareId` | Records only for `PATCH`. `DELETE` takes any payment off; a linked transaction stays in the accounts. |
-| `GET` | `/api/people/payments/:shareId/candidates` | Your transactions that could be its side |
-| `PUT` / `DELETE` | `/api/people/payments/:shareId/transaction` | Link `{ transactionId }` / unlink (records only) |
-| `POST` | `/api/people/:id/settle-up` | Also takes `theyPaid` (pay the other way round from the balance, or with nothing owed). `GET …/settle-up/candidates?theyPaid=` likewise. |
-| `GET` | `/api/people/payments/open?transaction=` | Also lists your own unlinked records of the same money (`PaymentMatch.mine`) |
-
-### Not done
-
-- **Matching your record with theirs** from your side: if both of you
-  record the same cash payment in Shared, each counts. Either person can
-  still link a *transaction* to the other's record (§11).
-- **One data model for people and groups.** A person could be a hidden
-  two-member group. That would remove the mirror and matching layer, but it
-  means migrating every share, the invite and notification functions and the
-  real view, and it reverses the "each user only writes their own rows"
-  rule. Not attempted here.
+- A transaction on an entry (people or group) can't change amount or
+  currency. Take the people off (or unlink it) first. Before, a split could
+  change amount as long as the shares fit.
+- Their category isn't shown on their splits and paybacks. It lived on their
+  transaction, which you can't read.
+- After an unlink and a relink, links across the halves have to be made
+  again.
+- If both people *record* the same cash payment as two entries, each counts.
+  Delete one and link to the other.

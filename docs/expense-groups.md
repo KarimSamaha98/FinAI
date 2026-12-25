@@ -102,18 +102,26 @@ A group never moves an account balance. Only the user's own transactions do.
   with people (today's rate now, each bucket's rate over time). Rates for
   group currencies are warmed first (`linkedCurrencyCodes`).
 
-### Shared with payments to people
+### People are groups of two
 
-Since 2026-12-25 a payment with a **person** works like a group payment:
-it's a record first, and your transaction is linked to it then or later
-(`docs/linked-people.md` §12). Both use the same pieces:
-- **API**: `common/own-transactions.ts`. `sameMoneyCandidates` returns
-  entry candidates, a person's payment candidates and candidates for their
-  payback. It leaves out transactions dated in the future (group candidates
-  didn't before). `usedTransactionIds` is the one check for "already used".
-- **Web**: `features/shared/PaymentFields` (the Record payment form, here
-  and with a person) and `LinkTransactionSection` (the entry modal's
-  **Link your transaction**; picking a row links it).
+Since 2026-12-25 a person is an expense group too: `kind = 'direct'`, two
+members, behind `contacts.direct_group_id` (`docs/linked-people.md` §12).
+- **One model.** Entries, parts, links (each user links their own
+  transaction) and RLS are all shared. People's ledgers are hidden from the
+  Groups list and refused by the group endpoints (`requireLedger` checks
+  `kind`). The People API reads and writes them instead.
+- `expense_group_entries.outside_amount` is for direct ledgers only: a split
+  with several people is one entry per person.
+- `expense_group_links` no longer has a unique `transaction_id`: a split with
+  several people links the transaction to one entry per person.
+- **Shared helpers.**
+  - API: `common/own-transactions.ts`. `sameMoneyCandidates` (not
+    future-dated; group candidates didn't check this before) and
+    `usedTransactionIds`.
+  - Web: `features/shared/`. `PaymentFields` (Record payment, in a group and
+    with a person) and `LinkTransactionSection` (**Link your transaction**).
+- **Net worth** is `loadGroupEvents` over every ledger.
+- **Notifications:** group notices cover `kind = 'group'` only.
 
 ## 4. API
 
