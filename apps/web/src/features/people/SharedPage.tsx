@@ -101,11 +101,11 @@ export function SharedPage() {
             description="Open a group for a trip or an event and everyone adds what they paid, or add a person to split costs with one by one."
             action={
               <div className="sheet-actions">
-                <Button variant="secondary" onClick={() => setAdding(true)}>
-                  Add person
-                </Button>
-                <Button variant="primary" onClick={() => setCreatingGroup(true)}>
+                <Button variant="secondary" onClick={() => setCreatingGroup(true)}>
                   Add group
+                </Button>
+                <Button variant="primary" onClick={() => setAdding(true)}>
+                  Add person
                 </Button>
               </div>
             }

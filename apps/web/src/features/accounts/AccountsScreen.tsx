@@ -468,28 +468,36 @@ export function AccountsScreen() {
         <SearchInput value={search} onChange={setSearch} aria-label="Search transactions by description" />
       </div>
 
-      {(loading || rowsLoading) && <SkeletonList rows={8} />}
+      {(loading || rowsLoading) && (
+        <Card>
+          <SkeletonList rows={8} />
+        </Card>
+      )}
       {(error || rowsError) && <Alert variant="error">{error ?? rowsError}</Alert>}
       {!loading && !rowsLoading && rows.length === 0 && (
-        <EmptyState
-          icon={<TransactionIcon />}
-          title={flaggedOnly ? 'Nothing flagged' : 'No transactions in this range'}
-          description={
-            flaggedOnly
-              ? rangeSelection.preset === 'all'
-                ? 'Use “Flag for later” on a transaction to come back to it.'
-                : 'Nothing flagged in this range. Try All dates.'
-              : 'Try a longer date range, or add a transaction or import a bank export.'
-          }
-          action={
-            <Button variant="tinted" onClick={() => setShowAddForm(true)}>
-              Add transaction
-            </Button>
-          }
-        />
+        <Card>
+          <EmptyState
+            icon={<TransactionIcon />}
+            title={flaggedOnly ? 'Nothing flagged' : 'No transactions in this range'}
+            description={
+              flaggedOnly
+                ? rangeSelection.preset === 'all'
+                  ? 'Use “Flag for later” on a transaction to come back to it.'
+                  : 'Nothing flagged in this range. Try All dates.'
+                : 'Try a longer date range, or add a transaction or import a bank export.'
+            }
+            action={
+              <Button variant="tinted" onClick={() => setShowAddForm(true)}>
+                Add transaction
+              </Button>
+            }
+          />
+        </Card>
       )}
       {!loading && !rowsLoading && rows.length > 0 && visibleRows.length === 0 && (
-        <EmptyState icon={<SearchIcon />} title="No matches" description="No transactions match your search or filters." />
+        <Card>
+          <EmptyState icon={<SearchIcon />} title="No matches" description="No transactions match your search or filters." />
+        </Card>
       )}
 
       {visibleRows.length > 0 && (
