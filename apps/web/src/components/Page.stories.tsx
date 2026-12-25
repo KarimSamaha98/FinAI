@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { Page } from './Page'
+import { Page, PageColumn } from './Page'
 import { PageHeader } from './PageHeader'
 import { Card } from './Card'
 import { Button } from './Button'
@@ -24,7 +24,7 @@ type Story = StoryObj<typeof meta>
 
 export const WithActions: Story = {
   render: (args) => (
-    <Page>
+    <Page width="wide">
       <PageHeader
         {...args}
         actions={
@@ -36,6 +36,20 @@ export const WithActions: Story = {
       />
       <Card title="Section" description="Sections stack at one rhythm." />
       <Card title="Another section" />
+    </Page>
+  ),
+}
+
+/** Settings, Notifications: the header lines up with every other tab; the cards keep a readable width. */
+export const NarrowContent: Story = {
+  args: { title: 'Settings', description: 'Your profile, how Frugal looks and your categories.', privacyToggle: false },
+  render: (args) => (
+    <Page width="wide">
+      <PageHeader {...args} />
+      <PageColumn>
+        <Card title="Profile" />
+        <Card title="Appearance" />
+      </PageColumn>
     </Page>
   ),
 }

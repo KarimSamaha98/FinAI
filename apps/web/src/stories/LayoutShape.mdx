@@ -14,11 +14,16 @@ controls in a row `--space-2`.
 
 ## Page widths
 
+Every screen in the main menu (Home, Transactions, Insights, Shared, Notifications, Settings) is `wide`, so
+the title and the header's actions stay in the same place when you switch tabs. Narrow content on those
+screens (Settings' cards, the notification list) goes in a `PageColumn`: a left-aligned 640px column under the
+wide header. Sub-pages and flows reached with a back button pick the width that fits them.
+
 | Token | Width | Use |
 | --- | --- | --- |
-| `--page-narrow` | 640px | Forms, settings, single-column flows (Settings, Account settings, Import) |
-| `--page-default` | 960px | Lists and mixed content (Transactions, Insights) |
-| `--page-wide` | 1120px | Dashboards with side-by-side cards (Home) |
+| `--page-wide` | 1120px | Every main-menu screen |
+| `--page-narrow` | 640px | `PageColumn` on a main-menu screen; sub-pages that are forms or single-column flows (Account settings, Import) |
+| `--page-default` | 960px | Sub-pages that are lists (Insights' "Show all", Import's review) |
 
 ## Radii
 

@@ -31,8 +31,9 @@ The **page** (`--bg`, a faint grey) holds **cards** (`--surface`, white / near-b
 popovers, tooltips, dialogs) are solid surfaces with `--overlay-border` and `--overlay-shadow`.
 
 ### 3. Every screen starts the same way
-`Page` sets one of three widths (`narrow` for forms and settings, `default` for lists and flows, `wide` for
-dashboards) and the vertical rhythm (`--space-4`). `PageHeader` is always first: optional back button before
+`Page` sets the width and the vertical rhythm (`--space-4`). Every main-menu screen is `wide`, so the header
+never moves between tabs; narrow content (settings, a list of notifications) sits in a left-aligned
+`PageColumn` under it. Sub-pages and flows reached with a back button use `narrow` (forms) or `default` (lists). `PageHeader` is always first: optional back button before
 the title, a page title, a one-line description (every main screen has one), and page actions on the right. A
 screen that shows balances sets `privacyToggle`: the Hide/Show balances eye is then the first page action, so
 it's in the same place on every screen (never inside a card). Multi-step flows add
