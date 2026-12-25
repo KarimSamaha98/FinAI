@@ -1,0 +1,75 @@
+/**
+ * A group for the demo (see docs/expense-groups.md): "Lisbon trip", in EUR,
+ * with the demo user, Riley (connected, so Riley sees it too) and two people
+ * not on Frugal yet (Sam and Priya, who could join with the group's link).
+ *
+ * - The demo user paid the apartment (€860, four ways) and recorded Sam's
+ *   airport taxi (€60, Sam and the demo user).
+ * - Riley recorded the fado dinner they paid (€180, four ways), in Riley's
+ *   own tenant context: each user writes their own entries.
+ * - The demo user recorded Priya paying them back €100 in cash.
+ *
+ * Nets (paid − parts): the demo user +470 (860 − 215 − 30 − 45 − 100),
+ * Riley −80, Sam −230, Priya −160. Riley's net is negative even though they
+ * paid a dinner: their part of the apartment is bigger.
+ */
+import { format, subDays } from 'date-fns'
+import { eq } from 'drizzle-orm'
+import type { Db } from '../db/client.js'
+import { runInTenantContext } from '../db/tenant-context.js'
+import { expenseGroupEntries, expenseGroupEntryParts, expenseGroupMembers, expenseGroups } from '../db/schema.js'
+
+interface SeedGroupInput {
+  db: Db
+  demoUserId: string
+  demoName: string
+  /** Riley: must already be connected with the demo user (a Frugal member can only be added by someone connected with them). */
+  friendUserId: string
+  friendName: string
+  reference?: Date
+}
+
+const day = (reference: Date, daysAgo: number) => format(subDays(reference, daysAgo), 'yyyy-MM-dd')
+
+/** Whether the demo user is in any group already (seeding is idempotent). */
+export async function demoHasGroup(db: Db, demoUserId: string): Promise<boolean> {
+  return runInTenantContext(db, demoUserId, async (tx) => {
+    const [row] = await tx.select({ id: expenseGroupMembers.id }).from(expenseGroupMembers).where(eq(expenseGroupMembers.userId, demoUserId)).limit(1)
+    return !!row
+  })
+}
+
+export async function seedDemoGroup({ db, demoUserId, demoName, friendUserId, friendName, reference = new Date() }: SeedGroupInput): Promise<void> {
+  const ids = await runInTenantContext(db, demoUserId, async (tx) => {
+    const [group] = await tx.insert(expenseGroups).values({ name: 'Lisbon trip', currencyCode: 'EUR', createdBy: demoUserId }).returning()
+    const [demo] = await tx.insert(expenseGroupMembers).values({ groupId: group.id, displayName: demoName, userId: demoUserId, addedBy: demoUserId }).returning()
+    const [riley] = await tx.insert(expenseGroupMembers).values({ groupId: group.id, displayName: friendName, userId: friendUserId, addedBy: demoUserId }).returning()
+    const [sam] = await tx.insert(expenseGroupMembers).values({ groupId: group.id, displayName: 'Sam', addedBy: demoUserId }).returning()
+    const [priya] = await tx.insert(expenseGroupMembers).values({ groupId: group.id, displayName: 'Priya', addedBy: demoUserId }).returning()
+    const everyone = [demo.id, riley.id, sam.id, priya.id]
+
+    const entry = async (kind: 'cost' | 'payment', daysAgo: number, description: string, amount: number, paidBy: string, parts: [string, number][]) => {
+      const [row] = await tx
+        .insert(expenseGroupEntries)
+        .values({ groupId: group.id, kind, date: day(reference, daysAgo), description, currencyCode: 'EUR', amount: amount.toFixed(2), paidBy, recordedBy: demoUserId })
+        .returning()
+      await tx.insert(expenseGroupEntryParts).values(parts.map(([memberId, a]) => ({ entryId: row.id, memberId, amount: a.toFixed(2) })))
+    }
+    await entry('cost', 12, 'Apartment', 860, demo.id, everyone.map((m) => [m, 215]))
+    await entry('cost', 12, 'Airport taxi', 60, sam.id, [
+      [sam.id, 30],
+      [demo.id, 30],
+    ])
+    await entry('payment', 4, 'Cash', 100, priya.id, [[demo.id, 100]])
+    return { groupId: group.id, riley: riley.id, everyone }
+  })
+
+  // Riley's own expense, recorded by Riley.
+  await runInTenantContext(db, friendUserId, async (tx) => {
+    const [row] = await tx
+      .insert(expenseGroupEntries)
+      .values({ groupId: ids.groupId, kind: 'cost', date: day(reference, 10), description: 'Fado dinner', currencyCode: 'EUR', amount: '180.00', paidBy: ids.riley, recordedBy: friendUserId })
+      .returning()
+    await tx.insert(expenseGroupEntryParts).values(ids.everyone.map((memberId) => ({ entryId: row.id, memberId, amount: '45.00' })))
+  })
+}

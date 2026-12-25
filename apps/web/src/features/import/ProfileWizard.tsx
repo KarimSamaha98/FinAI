@@ -299,6 +299,7 @@ export function ProfileWizard({ accountId, account, accountCurrency, defaultName
         flagged: false,
         people: null,
         transfer: null,
+        group: null,
       })
     }
   }

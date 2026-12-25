@@ -1,5 +1,5 @@
 /** Deterministic sample data for stories (shapes from shared-types). */
-import type { Account, AccountSummary, Category, CategoryIconKey, Contact, ContactInvite, DisplayRow, InboxItem, InvitePreview, LinkedPaymentItem, PeopleSummary, PersonDetail, PersonShareItem, PersonSummary, SettleUpCandidate, SplitGroup } from 'shared-types'
+import type { Account, AccountSummary, Category, CategoryIconKey, Contact, ContactInvite, DisplayRow, ExpenseGroupSummary, InboxItem, InvitePreview, LinkedPaymentItem, PeopleSummary, PersonDetail, PersonShareItem, PersonSummary, SettleUpCandidate, SplitGroup } from 'shared-types'
 
 const NOW = '2026-11-28T12:00:00.000Z'
 const USER = '00000000-0000-4000-8000-000000000001'
@@ -76,6 +76,7 @@ function row(n: number, date: string, description: string, amount: number, categ
     flagged: false,
     people: null,
     transfer: null,
+    group: null,
     ...extra,
   }
 }
@@ -222,4 +223,50 @@ export const paidSamBack: SplitGroup = {
 export const paymentCandidates: SettleUpCandidate[] = [
   { id: id(320), date: '2026-11-27', description: 'E-transfer from Priya Patel', amount: 30, currencyCode: 'USD', accountId: accounts[0].id, accountName: accounts[0].name },
   { id: id(321), date: '2026-11-15', description: 'Cash deposit', amount: 20, currencyCode: 'USD', accountId: accounts[0].id, accountName: accounts[0].name },
+]
+
+/** The user's groups (Shared page, Home): one they're owed in, one they owe in, one archived. */
+export const groupSummaries: ExpenseGroupSummary[] = [
+  {
+    id: id(700),
+    name: 'Lisbon trip',
+    currencyCode: 'EUR',
+    memberCount: 4,
+    otherNames: ['Sam', 'Priya', 'Alex'],
+    yourNet: [{ currencyCode: 'EUR', amount: 182.5 }],
+    yourNetHome: 198.21,
+    homeCurrencyCode: 'USD',
+    totalSpent: [{ currencyCode: 'EUR', amount: 1230 }],
+    entryCount: 5,
+    lastActivity: '2026-12-14',
+    archived: false,
+  },
+  {
+    id: id(701),
+    name: 'Roadtrip 2026',
+    currencyCode: 'USD',
+    memberCount: 2,
+    otherNames: ['Riley'],
+    yourNet: [{ currencyCode: 'USD', amount: -64 }],
+    yourNetHome: -64,
+    homeCurrencyCode: 'USD',
+    totalSpent: [{ currencyCode: 'USD', amount: 812.4 }],
+    entryCount: 9,
+    lastActivity: '2026-08-02',
+    archived: false,
+  },
+  {
+    id: id(702),
+    name: 'Ski weekend',
+    currencyCode: 'CAD',
+    memberCount: 3,
+    otherNames: ['Sam', 'Riley'],
+    yourNet: [],
+    yourNetHome: 0,
+    homeCurrencyCode: 'USD',
+    totalSpent: [{ currencyCode: 'CAD', amount: 640 }],
+    entryCount: 4,
+    lastActivity: '2026-02-20',
+    archived: true,
+  },
 ]

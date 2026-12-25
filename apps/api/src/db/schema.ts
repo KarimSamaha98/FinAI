@@ -260,3 +260,81 @@ export const contactInvites = pgTable('contact_invites', {
   acceptedAt: timestamp('accepted_at', { withTimezone: true }),
   revokedAt: timestamp('revoked_at', { withTimezone: true }),
 })
+
+// ── Groups: trips and events with a shared tab (see *_expense_groups.sql) ──
+//
+// Shared between the group's Frugal members (RLS: is_expense_group_member).
+// Members write the group and its members; an entry and its parts only by
+// whoever recorded it; a link only by its owner.
+
+export const expenseGroups = pgTable('expense_groups', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  name: text('name').notNull(),
+  currencyCode: text('currency_code')
+    .notNull()
+    .references(() => currencies.code),
+  createdBy: uuid('created_by'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  archivedAt: timestamp('archived_at', { withTimezone: true }),
+  // The join link (/join/<token>), reusable.
+  inviteToken: text('invite_token'),
+  inviteCreatedBy: uuid('invite_created_by'),
+})
+
+export const expenseGroupMembers = pgTable('expense_group_members', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  groupId: uuid('group_id')
+    .notNull()
+    .references(() => expenseGroups.id),
+  displayName: text('display_name').notNull(),
+  // The Frugal user this member is; null = just a name.
+  userId: uuid('user_id'),
+  addedBy: uuid('added_by'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+})
+
+export const expenseGroupEntries = pgTable('expense_group_entries', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  groupId: uuid('group_id')
+    .notNull()
+    .references(() => expenseGroups.id),
+  kind: text('kind', { enum: ['cost', 'payment'] }).notNull(),
+  date: date('date').notNull(),
+  description: text('description').notNull().default(''),
+  currencyCode: text('currency_code')
+    .notNull()
+    .references(() => currencies.code),
+  amount: numeric('amount', { precision: 14, scale: 2 }).notNull(),
+  paidBy: uuid('paid_by')
+    .notNull()
+    .references(() => expenseGroupMembers.id),
+  recordedBy: uuid('recorded_by'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+})
+
+/** Each member's part of an entry (a payment: one, the receiver's). */
+export const expenseGroupEntryParts = pgTable('expense_group_entry_parts', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  entryId: uuid('entry_id')
+    .notNull()
+    .references(() => expenseGroupEntries.id),
+  memberId: uuid('member_id')
+    .notNull()
+    .references(() => expenseGroupMembers.id),
+  amount: numeric('amount', { precision: 14, scale: 2 }).notNull(),
+})
+
+/** A user's own transaction for a group entry (unique per transaction, and per entry and user). */
+export const expenseGroupLinks = pgTable('expense_group_links', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull(),
+  entryId: uuid('entry_id')
+    .notNull()
+    .references(() => expenseGroupEntries.id),
+  transactionId: uuid('transaction_id')
+    .notNull()
+    .unique()
+    .references(() => transactions.id),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+})

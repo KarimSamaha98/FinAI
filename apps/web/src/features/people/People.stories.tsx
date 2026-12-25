@@ -3,14 +3,14 @@ import { useState } from 'react'
 import type { FrugalUserMatch, PersonDetail as PersonDetailData } from 'shared-types'
 import { PersonDetail } from './PersonDetail'
 import { LinkPaymentModal } from './LinkedPaymentRow'
-import { PeoplePage } from './PeoplePage'
-import { PeopleCard } from './PeopleCard'
+import { SharedPage } from './SharedPage'
+import { SharedCard } from './SharedCard'
 import { PersonInitials } from './PersonInitials'
 import { AcceptRequestSheet, AddPersonSheet, LinkPersonSheet } from './AddPersonSheet'
 import { FrugalUserSearch } from './FrugalUserSearch'
 import { InboxPage } from '../inbox/InboxPage'
 import { withApiData } from '../../stories/apiData'
-import { accountSummaries, categories, contacts, inboxItems, linkedSam, linkedSamDetail, paymentCandidates, samRecordedPayback, peopleSummary, pendingSam, pendingSamDetail, samDetail, samSummary } from '../../stories/fixtures'
+import { accountSummaries, categories, contacts, inboxItems, linkedSam, linkedSamDetail, paymentCandidates, samRecordedPayback, peopleSummary, pendingSam, pendingSamDetail, samDetail, samSummary, groupSummaries } from '../../stories/fixtures'
 
 /**
  * People: the People page, a person's page, and Home's People card.
@@ -29,7 +29,7 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 const sam = contacts[0]
-const base = { '/accounts': accountSummaries, '/categories': categories, '/contacts': contacts, '/people': peopleSummary, '/inbox': [] }
+const base = { '/accounts': accountSummaries, '/categories': categories, '/contacts': contacts, '/people': peopleSummary, '/inbox': [], '/expense-groups': groupSummaries }
 const matches = [
   { username: 'samlee', displayName: 'Sam Lee' },
   { username: 'sammy.k', displayName: 'Sammy Kim' },
@@ -148,18 +148,18 @@ export const Inbox: Story = {
   render: () => <InboxPage />,
 }
 
-/** The People page with no one selected: everyone, largest balance first. */
+/** The Shared page with nothing selected: groups, then people, each with the user's balance. */
 export const PeopleList: Story = {
   decorators: [withApiData(base)],
-  render: () => <PeoplePage />,
+  render: () => <SharedPage />,
 }
 
-/** Home's People card: open balances, each linking to the person. */
+/** Home's Shared card, like the Accounts card: open groups and people with an open balance, under titles. */
 export const HomeCard: Story = {
   decorators: [withApiData(base)],
   render: () => (
     <div style={{ maxWidth: 480 }}>
-      <PeopleCard />
+      <SharedCard />
     </div>
   ),
 }

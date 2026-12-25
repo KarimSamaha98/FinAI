@@ -9,14 +9,17 @@ import { ImportWizardPage } from '../features/import/ImportWizardPage'
 import { ChartsPage } from '../features/charts/ChartsPage'
 import { InsightTransactionsPage } from '../features/charts/InsightTransactionsPage'
 import { SettingsPage } from '../features/settings/SettingsPage'
-import { PeoplePage, PersonRedirect } from '../features/people/PeoplePage'
+import { PeopleRedirect, PersonRedirect, SharedPage } from '../features/people/SharedPage'
 import { InboxPage } from '../features/inbox/InboxPage'
 import { InvitePage } from '../features/invite/InvitePage'
+import { JoinGroupPage } from '../features/expense-groups/JoinGroupPage'
 
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
   // Public: someone invited through a shared cost lands here, signs up and is connected.
   { path: '/invite/:token', element: <InvitePage /> },
+  // Public: someone with a group's link (a trip, an event) picks who they are, signs up and joins.
+  { path: '/join/:token', element: <JoinGroupPage /> },
   {
     path: '/',
     element: <ProtectedRoute />,
@@ -34,8 +37,10 @@ export const router = createBrowserRouter([
           // An Insights breakdown's "Show all": a sub-page with the same URL params.
           { path: 'insights/transactions', element: <InsightTransactionsPage /> },
           { path: 'settings', element: <SettingsPage /> },
-          // Everyone added, and one person's balance and activity (?selected=id).
-          { path: 'people', element: <PeoplePage /> },
+          // Groups and people: one group's (?group=id) or person's (?selected=id) balance and activity.
+          { path: 'shared', element: <SharedPage /> },
+          // The page used to be People.
+          { path: 'people', element: <PeopleRedirect /> },
           { path: 'people/:contactId', element: <PersonRedirect /> },
           // Connection requests from other Frugal users, and answers to the user's own.
           { path: 'inbox', element: <InboxPage /> },

@@ -237,7 +237,7 @@ preview if they were missing from it.
 - **Their category is shown by name.** Categories are per user. If you have
   a category of the same name, its icon and colour are used; otherwise
   theirs shows in grey. You can't recategorize their transaction.
-- **Not done:** merging duplicate contacts, groups shared across users,
+- **Not done:** merging duplicate contacts, groups shared across users (now: `docs/expense-groups.md`),
   showing the other user's avatar.
 
 ## 10. Inviting people who aren't on Frugal yet

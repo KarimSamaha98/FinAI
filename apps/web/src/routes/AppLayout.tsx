@@ -14,7 +14,7 @@ const NAV_LINKS = [
   { to: '/', label: 'Home', icon: HomeIcon },
   { to: '/accounts', label: 'Transactions', icon: TransactionIcon },
   { to: '/insights', label: 'Insights', icon: InsightsIcon },
-  { to: '/people', label: 'People', icon: PeopleIcon },
+  { to: '/shared', label: 'Shared', icon: PeopleIcon },
   { to: '/inbox', label: 'Inbox', icon: InboxIcon },
   { to: '/settings', label: 'Settings', icon: SettingsIcon },
 ]

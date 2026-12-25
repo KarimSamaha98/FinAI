@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { type DisplayRow, type MonthSplit, type Transaction, type TransactionView } from 'shared-types'
 import { SelectDropdown } from '../../components/SelectDropdown'
 import { SearchInput } from '../../components/SearchInput'
@@ -43,6 +44,7 @@ import { SplitWizard } from '../groups/SplitWizard'
 import { PayBackWizard } from '../groups/PayBackWizard'
 import { TransferModal } from '../groups/TransferModal'
 import { TransferWizard } from '../groups/TransferWizard'
+import { AddToGroupFlow } from '../expense-groups/AddToGroupFlow'
 import { AccountTiles } from './AccountTiles'
 import { nextAccountSelection } from '../../lib/accountSelection'
 import { SelectionSummary } from './SelectionSummary'
@@ -80,6 +82,7 @@ function toFormValues(transaction: Transaction): TransactionFormValues {
 const MERCHANT_MODAL_THRESHOLD = 25
 
 export function AccountsScreen() {
+  const navigate = useNavigate()
   // Every ledger setting lives in the URL, so Back (from account settings,
   // or to Insights and forward again) and reload bring the view back as it
   // was: ?selected=id1,id2 (accounts; empty = all), ?range= or ?from=&to=,
@@ -137,6 +140,8 @@ export function AccountsScreen() {
   const [transferring, setTransferring] = useState<Transaction | null>(null)
   // A reimbursement: money in from someone ("Someone paid you back") or out to them ("You paid someone back").
   const [payingBack, setPayingBack] = useState<Transaction | null>(null)
+  // A transaction going into a group (a trip, an event), and opening one that's in a group.
+  const [addingToGroup, setAddingToGroup] = useState<Transaction | null>(null)
   const [actionRow, setActionRow] = useState<{ row: DisplayRow; anchor: HTMLElement } | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
 
@@ -284,6 +289,20 @@ export function AccountsScreen() {
       return [flagAction, { label: 'Edit split', icon: <SplitIcon />, onSelect: () => setSplitTarget(transaction) }]
     }
 
+    // A transaction in a group (a trip, an event) opens there.
+    if (row.group) {
+      const inGroup = row.group
+      const openGroup: MenuItem = { label: `Open ${inGroup.groupName}`, icon: <PeopleIcon />, onSelect: () => navigate(`/shared?group=${inGroup.groupId}`) }
+      const transaction = findTransaction(row.sourceTransactionIds[0])
+      if (!transaction) return [openGroup, flagAction]
+      return [
+        openGroup,
+        { label: 'Edit', icon: <PencilIcon />, onSelect: () => setEditingId(transaction.id) },
+        flagAction,
+        { label: 'Delete', icon: <TrashIcon />, danger: true, onSelect: () => setDeletingId(transaction.id) },
+      ]
+    }
+
     // A transaction shared with people (or someone paying the user back)
     // opens as a group: its total, who paid, and how it's split.
     const sharedId = row.people ? row.sourceTransactionIds[0] : null
@@ -331,6 +350,7 @@ export function AccountsScreen() {
       } else {
         actions.push({ label: 'Someone paid you back', icon: <PeopleIcon />, onSelect: () => setPayingBack(anchorTransaction) })
       }
+      actions.push({ label: 'Add to a group', icon: <PeopleIcon />, onSelect: () => setAddingToGroup(anchorTransaction) })
       if (anchorTransaction.accountId && accounts.length > 1) {
         actions.push({ label: 'Match transfer', icon: <TransferIcon />, onSelect: () => setTransferring(anchorTransaction) })
       }
@@ -631,6 +651,7 @@ export function AccountsScreen() {
       )}
       {sharing && <SplitWizard transactionId={sharing.transactionId} onClose={() => setSharing(null)} />}
       {payingBack && <PayBackWizard transaction={payingBack} onClose={() => setPayingBack(null)} />}
+      {addingToGroup && <AddToGroupFlow transaction={addingToGroup} onClose={() => setAddingToGroup(null)} />}
       {transferring && <TransferWizard transaction={transferring} accounts={accounts} onClose={() => setTransferring(null)} />}
 
       {splitTarget && (

@@ -63,7 +63,7 @@ export function SharedModal({ transactionId, accounts, onClose }: SharedModalPro
     )
   }
 
-  const openPerson = (contactId: string) => navigate(`/people?selected=${contactId}`)
+  const openPerson = (contactId: string) => navigate(`/shared?selected=${contactId}`)
   const personRow = (key: string, name: string, meta: string, amount: number, contactId?: string) => (
     <div key={key} className="select-row is-static select-row--undated">
       <span className="select-row-main">

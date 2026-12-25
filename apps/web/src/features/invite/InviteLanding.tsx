@@ -1,4 +1,5 @@
 import { Fragment, useState } from 'react'
+import { StatusPill } from '../../components/Balance'
 import { Link } from 'react-router-dom'
 import { CategoryIconKeySchema, type InvitePreview, type InvitePreviewItem } from 'shared-types'
 import { BrandLockup } from '../../components/BrandMark'
@@ -120,7 +121,7 @@ function SharedStep({ preview, viewer, onSignUp }: { preview: InvitePreview; vie
             This is your invite for {preview.contactName || 'them'}, as they’ll see it. You’re signed in as {viewer.email}, so it can’t be used here: send them the link, or open it in a
             private window to try it.
           </Alert>
-          <Link to="/people" className="btn btn-secondary">
+          <Link to="/shared" className="btn btn-secondary">
             Back to People
           </Link>
         </div>
@@ -152,8 +153,8 @@ function InviteHero({ preview }: { preview: InvitePreview }) {
         <h1 className="invite-hero-title">{preview.inviterName} invited you to Frugal</h1>
         {status && (
           <>
-            <span className={`person-status is-${status.tone}`}>{status.label}</span>
-            {status.tone !== 'settled' && <span className="mono person-hero-amount">{shareText(preview)}</span>}
+            <StatusPill tone={status.tone}>{status.label}</StatusPill>
+            {status.tone !== 'settled' && <span className="mono balance-amount is-lg">{shareText(preview)}</span>}
           </>
         )}
       </div>
@@ -288,7 +289,7 @@ export function InviteUnavailable({ title, description, signedIn }: { title: str
           title={title}
           description={description}
           action={
-            <Link to={signedIn ? '/people' : '/login'} className="btn btn-primary">
+            <Link to={signedIn ? '/shared' : '/login'} className="btn btn-primary">
               {signedIn ? 'Go to People' : 'Log in to Frugal'}
             </Link>
           }

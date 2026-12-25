@@ -123,6 +123,19 @@ export const DisplayRowPeopleSchema = z.object({
 export type DisplayRowPeople = z.infer<typeof DisplayRowPeopleSchema>;
 
 /**
+ * A row whose transaction is attached to an entry in a group (a trip, an
+ * event; see expense-groups.ts): the group and the entry, and whether it's an
+ * expense the user paid or a payment between members.
+ */
+export const DisplayRowGroupSchema = z.object({
+  groupId: z.string().uuid(),
+  groupName: z.string(),
+  entryId: z.string().uuid(),
+  entryKind: z.enum(["cost", "payment"]),
+});
+export type DisplayRowGroup = z.infer<typeof DisplayRowGroupSchema>;
+
+/**
  * A transfer row's two sides, for the ledger's subline ("Chequing → Visa").
  * With several transactions, the biggest out and the biggest in.
  */
@@ -173,5 +186,10 @@ export const DisplayRowSchema = z.object({
   // null otherwise). Its amount is what's left: an FX difference or a fee,
   // usually 0.
   transfer: DisplayRowTransferSchema.nullable(),
+  // The group entry this row's transaction is attached to (null when none).
+  // In the real view the amount is already the user's part (their own part of
+  // an expense they paid; all of a payment they made; a payment they received
+  // nets to 0 and is hidden).
+  group: DisplayRowGroupSchema.nullable(),
 });
 export type DisplayRow = z.infer<typeof DisplayRowSchema>;
