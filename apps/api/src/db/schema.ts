@@ -211,24 +211,30 @@ export const contacts = pgTable('contacts', {
 
 /**
  * A person's share of a transaction, signed like a balance (+ they owe the
- * user): pending until the transaction that pays it in full is matched.
+ * user). A payment can also be recorded in Shared without a transaction
+ * (see *_payments_without_transaction.sql): it then has its own date,
+ * currency and description, and the user's transaction can be linked later.
  */
 export const transactionShares = pgTable('transaction_shares', {
   id: uuid('id').primaryKey().defaultRandom(),
   userId: uuid('user_id').notNull(),
-  transactionId: uuid('transaction_id')
-    .notNull()
-    .references(() => transactions.id),
+  // Null: a payment recorded in Shared, not linked to a transaction (yet).
+  transactionId: uuid('transaction_id').references(() => transactions.id),
   contactId: uuid('contact_id')
     .notNull()
     .references(() => contacts.id),
   amount: numeric('amount', { precision: 14, scale: 2 }).notNull(),
   // split: their part of money the user paid out (syncs to a connected user);
-  // payment: settle up / paid back (stays in the user's own books).
+  // payment: settle up / paid back (syncs too; see *_shared_reimbursements.sql).
   kind: text('kind', { enum: ['split', 'payment'] }).notNull().default('split'),
   // On a payment with a connected person: the other person's payment share
   // for the same money (see *_shared_reimbursements.sql). A matched pair counts once.
   counterpartShareId: uuid('counterpart_share_id'),
+  // A payment recorded in Shared (all three set, or none): its own date,
+  // currency and description, kept when a transaction is linked.
+  date: date('date'),
+  currencyCode: text('currency_code').references(() => currencies.code),
+  description: text('description'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 })
 
