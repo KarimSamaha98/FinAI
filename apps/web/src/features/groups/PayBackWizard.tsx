@@ -46,7 +46,9 @@ type Step = 'who' | 'link'
 export function PayBackWizard({ transaction, currentContactId, onClose }: PayBackWizardProps) {
   const { people, loading } = usePeople()
   const { contacts } = useContacts()
-  const { matches, loading: matchesLoading } = useOpenPayments(transaction.id)
+  const { matches: open, loading: matchesLoading } = useOpenPayments(transaction.id)
+  // The user's own payments recorded in Shared can take this transaction, unless it's already a payback (changing who).
+  const matches = currentContactId ? open.filter((m) => !m.mine) : open
   const incoming = transaction.amount > 0
   const currency = transaction.currencyCode
   const owedIn = (contactId: string) =>
@@ -74,6 +76,12 @@ export function PayBackWizard({ transaction, currentContactId, onClose }: PayBac
     setSaving(true)
     setError(null)
     try {
+      if (link?.mine) {
+        // A payment the user recorded in Shared: this transaction is their side of it.
+        await peopleApi.linkPayment(link.shareId, transaction.id)
+        onClose()
+        return
+      }
       await peopleApi.saveSplit(transaction.id, {
         shares: [{ contactId, amount: Math.abs(transaction.amount) }],
         kind: 'payment',
@@ -92,7 +100,7 @@ export function PayBackWizard({ transaction, currentContactId, onClose }: PayBac
   }
   const title = incoming ? (currentContactId ? 'Who paid you back?' : 'Someone paid you back') : currentContactId ? 'Who did you pay back?' : 'You paid someone back'
   // A second step only exists when someone recorded this payment: known per transaction, not per selection.
-  const steps: WizardStepDef[] = matches.length > 0 ? [{ key: 'who', label: 'Who' }, { key: 'link', label: 'Their record' }] : [{ key: 'who', label: 'Who' }]
+  const steps: WizardStepDef[] = matches.length > 0 ? [{ key: 'who', label: 'Who' }, { key: 'link', label: 'Record' }] : [{ key: 'who', label: 'Who' }]
 
   return (
     <WizardModal
@@ -136,7 +144,8 @@ export function PayBackWizard({ transaction, currentContactId, onClose }: PayBac
               <div className="option-list" role="radiogroup" aria-label={incoming ? 'Who paid you back' : 'Who did you pay back'}>
                 {choices.map((c) => {
                   const checked = contactId === c.id
-                  const recorded = recordedBy(c.id).length > 0
+                  const recorded = recordedBy(c.id)
+                  const recordNote = recorded.some((m) => m.mine) ? 'You recorded this payment' : recorded.length > 0 ? 'Recorded this payment' : null
                   return (
                     <button
                       key={c.id}
@@ -152,7 +161,7 @@ export function PayBackWizard({ transaction, currentContactId, onClose }: PayBac
                       <PersonInitials name={c.displayName} />
                       <span className="option-card-text">
                         <span className="option-card-title">{c.displayName}</span>
-                        <span className="option-card-detail">{recorded ? `Recorded this payment · ${balanceLine(c.id)}` : balanceLine(c.id)}</span>
+                        <span className="option-card-detail">{recordNote ? `${recordNote} · ${balanceLine(c.id)}` : balanceLine(c.id)}</span>
                       </span>
                     </button>
                   )
@@ -170,15 +179,19 @@ export function PayBackWizard({ transaction, currentContactId, onClose }: PayBac
           footer={{ back: { label: 'Back', onClick: () => setStep('who') }, primary: { label: 'Save', loading: saving } }}
         >
           <section className="wizard-question">
-            <h2>{name} already recorded this payment</h2>
-            <p className="wizard-hint">Link yours to it so you both have a transaction for it: it’s then confirmed by both, and counts once.</p>
+            <h2>{theirs.every((m) => m.mine) ? 'You already recorded this payment' : theirs.some((m) => m.mine) ? 'This payment is already recorded' : `${name} already recorded this payment`}</h2>
+            <p className="wizard-hint">
+              {theirs.every((m) => m.mine)
+                ? 'Link this transaction to it, so the payment is in your accounts too. It counts once.'
+                : 'Link yours to it so you both have a transaction for it: it’s then confirmed by both, and counts once.'}
+            </p>
             <div className="option-list" role="radiogroup" aria-label={`${name}'s record`}>
               {theirs.map((m) => {
                 const checked = linkTo?.shareId === m.shareId
                 return (
                   <button key={m.shareId} type="button" role="radio" aria-checked={checked} className={`option-card${checked ? ' is-selected' : ''}`} onClick={() => setChoice(m.shareId)}>
                     <span className="option-card-text">
-                      <span className="option-card-title">Link to {name}’s record</span>
+                      <span className="option-card-title">{m.mine ? 'Link to the payment you recorded' : `Link to ${name}’s record`}</span>
                       <span className="option-card-detail">
                         {[formatDate(m.date), m.description, formatCurrency(Math.abs(m.transactionAmount), m.currencyCode), m.likely ? null : 'a while apart'].filter(Boolean).join(' · ')}
                       </span>
@@ -189,7 +202,7 @@ export function PayBackWizard({ transaction, currentContactId, onClose }: PayBac
               <button type="button" role="radio" aria-checked={!linkTo} className={`option-card${!linkTo ? ' is-selected' : ''}`} onClick={() => setChoice('new')}>
                 <span className="option-card-text">
                   <span className="option-card-title">Record as a new payment</span>
-                  <span className="option-card-detail">A different payment from the one {name} recorded: it counts on its own.</span>
+                  <span className="option-card-detail">A different payment from the one {theirs.every((m) => m.mine) ? 'you' : name} recorded: it counts on its own.</span>
                 </span>
               </button>
             </div>

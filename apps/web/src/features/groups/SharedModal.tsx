@@ -11,6 +11,7 @@ import { peopleApi, useSplitGroup } from '../../hooks/usePeople'
 import { SplitWizard } from './SplitWizard'
 import { PayBackWizard } from './PayBackWizard'
 import { PaybackSheet } from '../people/PaybackSheet'
+import { PaymentRecordModal } from '../people/PaymentRecordModal'
 import { missingThem } from '../people/peopleText'
 
 interface SharedModalProps {
@@ -44,6 +45,11 @@ export function SharedModal({ transactionId, accounts, onClose }: SharedModalPro
         <SkeletonList rows={3} />
       </Modal>
     )
+  }
+
+  // A payment recorded in Shared, with this transaction linked to it: its own view (unlink keeps the payment).
+  if (split.shares.length === 1 && split.shares[0].record) {
+    return <PaymentRecordModal shareId={split.shares[0].shareId} onClose={onClose} onOpenPerson={(contactId) => navigate(`/shared?selected=${contactId}`)} />
   }
 
   const { transaction } = split

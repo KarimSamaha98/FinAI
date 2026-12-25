@@ -1,4 +1,24 @@
-import type { AcceptConnectionInput, AcceptInviteInput, AcceptInviteResult, Contact, ContactInvite, PaymentMatch, FrugalUserMatch, NotificationItem, NotificationsPage, PeopleSummary, PersonDetail, SaveSplitInput, SettleUpCandidate, SettleUpInput, SplitGroup } from 'shared-types'
+import type {
+  AcceptConnectionInput,
+  AcceptInviteInput,
+  AcceptInviteResult,
+  Contact,
+  ContactInvite,
+  EntryCandidate,
+  PaymentMatch,
+  PaymentRecord,
+  FrugalUserMatch,
+  NotificationItem,
+  NotificationsPage,
+  PeopleSummary,
+  PersonDetail,
+  RecordPaymentInput,
+  SaveSplitInput,
+  SettleUpCandidate,
+  SettleUpInput,
+  SplitGroup,
+  UpdatePaymentInput,
+} from 'shared-types'
 import { apiClient } from '../lib/apiClient'
 import { invalidateApi } from '../lib/queryClient'
 import { useApiQuery } from './useApiQuery'
@@ -56,10 +76,12 @@ export function useNotifications() {
 }
 
 const NO_CANDIDATES: SettleUpCandidate[] = []
+const NO_ENTRY_CANDIDATES: EntryCandidate[] = []
 
-/** Transactions that could settle up with a person (null id: don't load yet). */
-export function useSettleUpCandidates(contactId: string | null) {
-  const { data, loading, error } = useApiQuery<SettleUpCandidate[]>(contactId ? `/people/${contactId}/settle-up/candidates` : null, {
+/** Transactions that could settle up with a person, money in when they paid (null id: don't load yet). */
+export function useSettleUpCandidates(contactId: string | null, theyPaid?: boolean) {
+  const query = theyPaid === undefined ? '' : `?theyPaid=${theyPaid}`
+  const { data, loading, error } = useApiQuery<SettleUpCandidate[]>(contactId ? `/people/${contactId}/settle-up/candidates${query}` : null, {
     errorMessage: 'Failed to load transactions',
   })
   return { candidates: data ?? NO_CANDIDATES, loading, error }
@@ -77,10 +99,25 @@ export function useOpenPayments(transactionId: string | null) {
 
 /** The user's transactions that could be their side of a connected person's reimbursement (null: don't load). */
 export function usePaymentCandidates(contactId: string | null, shareId: string | null) {
-  const { data, loading, error } = useApiQuery<SettleUpCandidate[]>(contactId && shareId ? `/people/${contactId}/payments/${shareId}/candidates` : null, {
+  const { data, loading, error } = useApiQuery<EntryCandidate[]>(contactId && shareId ? `/people/${contactId}/payments/${shareId}/candidates` : null, {
     errorMessage: 'Failed to load transactions',
   })
-  return { candidates: data ?? NO_CANDIDATES, loading, error }
+  return { candidates: data ?? NO_ENTRY_CANDIDATES, loading, error }
+}
+
+
+/** One payment with a person (recorded in Shared, or made from a transaction), for its view (null: don't load). */
+export function usePaymentRecord(shareId: string | null) {
+  const { data, loading, error } = useApiQuery<PaymentRecord>(shareId ? `/people/payments/${shareId}` : null, { errorMessage: 'Failed to load this payment' })
+  return { payment: data ?? null, loading, error }
+}
+
+/** The user's transactions that could be their side of one of their payments recorded in Shared (null: don't load). */
+export function useRecordCandidates(shareId: string | null) {
+  const { data, loading, error } = useApiQuery<EntryCandidate[]>(shareId ? `/people/payments/${shareId}/candidates` : null, {
+    errorMessage: 'Failed to load transactions',
+  })
+  return { candidates: data ?? NO_ENTRY_CANDIDATES, loading, error }
 }
 
 /** A transaction and the people it's shared with, shown as a group (null id: don't load yet). */
@@ -118,6 +155,14 @@ export const peopleApi = {
   /** Redeems an invite as the signed-in user: connects them with whoever sent it. */
   acceptInvite: (token: string, input: AcceptInviteInput = {}) => mutate(apiClient.post<AcceptInviteResult>(`/invites/${token}/accept`, input)),
   settleUp: (contactId: string, input: SettleUpInput) => mutate(apiClient.post<void>(`/people/${contactId}/settle-up`, input)),
+  /** Records a payment with a person in Shared, without a transaction (or linked to one straight away). */
+  recordPayment: (contactId: string, input: RecordPaymentInput) => mutate(apiClient.post<PaymentRecord>(`/people/${contactId}/payments`, input)),
+  updatePayment: (shareId: string, input: UpdatePaymentInput) => mutate(apiClient.patch<PaymentRecord>(`/people/payments/${shareId}`, input)),
+  deletePayment: (shareId: string) => mutate(apiClient.delete<void>(`/people/payments/${shareId}`)),
+  /** Links the user's transaction to a payment recorded in Shared (after the fact). */
+  linkPayment: (shareId: string, transactionId: string) => mutate(apiClient.put<PaymentRecord>(`/people/payments/${shareId}/transaction`, { transactionId })),
+  /** Takes the transaction off a payment recorded in Shared; the payment stays. */
+  unlinkPayment: (shareId: string) => mutate(apiClient.delete<PaymentRecord>(`/people/payments/${shareId}/transaction`)),
   /** Replaces who a transaction is shared with (no shares: not shared). Money in shared wholly with one person: they paid you back. */
   saveSplit: (transactionId: string, input: SaveSplitInput) => mutate(apiClient.put<SplitGroup>(`/shares/${transactionId}`, input)),
 }

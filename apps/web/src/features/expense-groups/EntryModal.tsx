@@ -8,7 +8,7 @@ import { formatCurrency } from '../../lib/formatCurrency'
 import { formatDate } from '../../lib/formatDate'
 import { expenseGroupsApi, useEntryCandidates } from '../../hooks/useExpenseGroups'
 import { apiErrorMessage } from '../../hooks/usePeople'
-import { TransactionPicker } from '../groups/TransactionPicker'
+import { LinkTransactionSection } from '../shared/LinkTransactionSection'
 import { EntryEditor } from './EntryEditor'
 import { memberName, paymentTitle } from './groupText'
 
@@ -106,7 +106,8 @@ export function EntryModal({ group, entry, onClose }: EntryModalProps) {
           (linking ? (
             <LinkPicker
               groupId={group.group.id}
-              entryId={entry.id}
+              entry={entry}
+              mine={isCost || entry.paidBy === me ? 'out' : 'in'}
               onPick={(transactionId) => void run(() => expenseGroupsApi.linkTransaction(group.group.id, entry.id, transactionId), () => setLinking(false))}
             />
           ) : (
@@ -155,14 +156,17 @@ export function EntryModal({ group, entry, onClose }: EntryModalProps) {
   )
 }
 
-function LinkPicker({ groupId, entryId, onPick }: { groupId: string; entryId: string; onPick: (transactionId: string) => void }) {
-  const { candidates, loading } = useEntryCandidates(groupId, entryId)
+/** The same "Link your transaction" list as a payment with a person: the same money, closest date first; picking one links it. */
+function LinkPicker({ groupId, entry, mine, onPick }: { groupId: string; entry: ExpenseGroupEntry; mine: 'in' | 'out'; onPick: (transactionId: string) => void }) {
+  const { candidates, loading } = useEntryCandidates(groupId, entry.id)
   return (
-    <TransactionPicker
-      items={candidates}
+    <LinkTransactionSection
+      candidates={candidates}
       loading={loading}
-      onPick={(item) => onPick(item.id)}
-      emptyText="No transaction of yours with the same amount and currency yet. Import or add it, then link it here."
+      selectedId={null}
+      onPick={(c) => onPick(c.id)}
+      hint={`Pick the ${mine === 'out' ? 'money you paid' : 'money you received'}. The group counts it either way; linking puts it in your books.`}
+      emptyText={`No ${formatCurrency(entry.amount, entry.currencyCode)} ${mine === 'out' ? 'going out' : 'coming in'} in your accounts yet. Import or add it, then link it here.`}
     />
   )
 }

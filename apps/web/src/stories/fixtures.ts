@@ -111,7 +111,7 @@ export const tickets = row(13, '2026-11-18', 'Concert tickets', -90, null, 1, { 
 export const groceries = row(14, '2026-11-25', 'Costco run', -64, 0, 0, { people: split(sam) })
 
 function shareItem(n: number, r: DisplayRow, amount: number): PersonShareItem {
-  return { shareId: id(600 + n), transactionId: r.sourceTransactionIds[0], date: r.date, description: r.description, currencyCode: 'USD', amount, kind: amount < 0 ? 'payment' : 'split', match: null }
+  return { shareId: id(600 + n), transactionId: r.sourceTransactionIds[0], date: r.date, description: r.description, currencyCode: 'USD', amount, kind: amount < 0 ? 'payment' : 'split', match: null, record: false }
 }
 
 /** Sam: 32 (Costco) + 30 (dinner) + 45 (tickets) − 75 (e-transfer) = 32. */
@@ -246,8 +246,8 @@ export const dinnerSplit: SplitGroup = {
   transaction: { id: id(311), date: dinner.date, description: dinner.description, amount: -90, currencyCode: 'USD', accountId: accounts[1].id, categoryId: categories[1].id },
   myShare: -30,
   shares: [
-    { shareId: id(602), contactId: sam.id, contactName: sam.displayName, amount: 30, kind: 'split' },
-    { shareId: id(604), contactId: priya.id, contactName: priya.displayName, amount: 30, kind: 'split' },
+    { shareId: id(602), contactId: sam.id, contactName: sam.displayName, amount: 30, kind: 'split', record: false },
+    { shareId: id(604), contactId: priya.id, contactName: priya.displayName, amount: 30, kind: 'split', record: false },
   ],
   payback: null,
 }
@@ -256,7 +256,7 @@ export const dinnerSplit: SplitGroup = {
 export const samPaymentSplit: SplitGroup = {
   transaction: { id: id(312), date: samPayment.date, description: samPayment.description, amount: 75, currencyCode: 'USD', accountId: accounts[0].id, categoryId: null },
   myShare: 0,
-  shares: [{ shareId: id(605), contactId: sam.id, contactName: sam.displayName, amount: -75, kind: 'payment' }],
+  shares: [{ shareId: id(605), contactId: sam.id, contactName: sam.displayName, amount: -75, kind: 'payment', record: false }],
   payback: { connected: false, theirs: null },
 }
 
@@ -270,7 +270,7 @@ export const samPaymentConfirmed: SplitGroup = {
 export const paidSamBack: SplitGroup = {
   transaction: { id: id(313), date: '2026-11-29', description: 'E-transfer to Sam Lee', amount: -30, currencyCode: 'USD', accountId: accounts[0].id, categoryId: null },
   myShare: -30,
-  shares: [{ shareId: id(606), contactId: sam.id, contactName: sam.displayName, amount: 30, kind: 'payment' }],
+  shares: [{ shareId: id(606), contactId: sam.id, contactName: sam.displayName, amount: 30, kind: 'payment', record: false }],
   payback: { connected: true, theirs: null },
 }
 

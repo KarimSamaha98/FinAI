@@ -7,6 +7,7 @@ import { FieldSelect } from '../../components/FieldSelect'
 import { FieldDatePicker } from '../../components/FieldDatePicker'
 import { SegmentedControl } from '../../components/SegmentedControl'
 import { useCurrencies } from '../../hooks/useCurrencies'
+import { PaymentFields } from '../shared/PaymentFields'
 import { expenseGroupsApi } from '../../hooks/useExpenseGroups'
 import { apiErrorMessage } from '../../hooks/usePeople'
 import { formatCurrency } from '../../lib/formatCurrency'
@@ -276,27 +277,21 @@ export function EntryEditor({ group, kind, entry, prefill = {}, onClose, onSaved
           void save()
         }}
       >
-        {amountFields}
-        <div className="field-row">
-          <label>
-            From
-            <FieldSelect value={paidBy} options={memberOptions} onChange={setPaidBy} required aria-label="Who paid" disabled={lockPayer} />
-          </label>
-          <label>
-            To
-            <FieldSelect value={to} options={memberOptions.filter((o) => o.value !== paidBy)} onChange={setTo} required aria-label="Who got paid" disabled={lockReceiver} />
-          </label>
-        </div>
-        <div className="field-row">
-          <label>
-            Note (optional)
-            <input type="text" maxLength={200} value={description} placeholder="e.g. Cash, e-transfer" onChange={(e) => setDescription(e.target.value)} />
-          </label>
-          <label>
-            Date
-            <FieldDatePicker required value={date} onChange={setDate} />
-          </label>
-        </div>
+        <PaymentFields
+          values={{ amount, currencyCode, from: paidBy, to, note: description, date }}
+          onChange={(v) => {
+            setAmount(v.amount)
+            setCurrencyCode(v.currencyCode)
+            setPaidBy(v.from)
+            setTo(v.to)
+            setDescription(v.note)
+            setDate(v.date)
+          }}
+          parties={memberOptions}
+          lockMoney={fromTransaction}
+          lockFrom={lockPayer}
+          lockTo={lockReceiver}
+        />
         {fromTransactionHint}
         {error && <Alert variant="error">{error}</Alert>}
         <div className="sheet-actions">

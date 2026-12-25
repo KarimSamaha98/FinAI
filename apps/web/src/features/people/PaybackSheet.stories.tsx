@@ -4,6 +4,7 @@ import { Button } from '../../components/Button'
 import { EmptyState } from '../../components/EmptyState'
 import { PaybackSheet } from './PaybackSheet'
 import { missingThem } from './peopleText'
+import { LinkTransactionSection } from '../shared/LinkTransactionSection'
 
 /**
  * The payback view: what opens for **every** payback, whoever paid and
@@ -128,5 +129,47 @@ export const NotOnFrugal: Story = {
     them: { who: 'Sam', ...missingThem(false) },
     onClose: fn(),
     actions: ownActions(true),
+  },
+}
+
+/**
+ * A payment recorded in Shared, with no transaction yet (`PaymentRecordModal`):
+ * cash Sam handed you. It counts in the balance already; the shared
+ * **Link your transaction** list (`LinkTransactionSection`, also used by
+ * group entries and paybacks the other person recorded) offers the same
+ * money from your accounts, closest date first.
+ */
+export const RecordedInShared: Story = {
+  args: {
+    theyPaid: true,
+    name: 'Sam',
+    date: '2026-12-21',
+    currencyCode: 'USD',
+    connected: false,
+    you: { who: 'You', meta: 'Recorded here · not in your accounts', amount: 40 },
+    them: { who: 'Sam', ...missingThem(false) },
+    onClose: fn(),
+    actions: (
+      <>
+        <Button variant="danger">Delete</Button>
+        <Button variant="secondary">Edit payment</Button>
+        <Button variant="primary" disabled>
+          Link transaction
+        </Button>
+      </>
+    ),
+    children: (
+      <LinkTransactionSection
+        candidates={[
+          { id: '1', date: '2026-12-22', description: 'E-transfer from Sam Lee', amount: 40, currencyCode: 'USD', accountName: 'Everyday Checking', likely: true },
+          { id: '2', date: '2026-11-02', description: 'Deposit', amount: 40, currencyCode: 'USD', accountName: 'Savings', likely: false },
+        ]}
+        loading={false}
+        selectedId={null}
+        onPick={fn()}
+        hint="It counts in your balance already. When the money you received is in your accounts, link it here."
+        emptyText="No US$40.00 coming in in your accounts yet. Cash? Then there’s nothing to link."
+      />
+    ),
   },
 }
