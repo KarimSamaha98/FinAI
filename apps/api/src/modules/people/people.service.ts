@@ -58,7 +58,7 @@ import {
 } from './people-store.js'
 import { shareKindFor } from './linked-shares.js'
 import { directUserPart, entryForShare, fitsEntry, mySideAmount, paymentDraft, shareAmountOf, theyPaidIn, withMembers, type DirectEntryDraft } from './direct-ledger.js'
-import type { LoadedEntry } from '../expense-groups/expense-group-store.js'
+import { loadLedgers, loadMyGroupIds, myMemberId, type LoadedEntry } from '../expense-groups/expense-group-store.js'
 import { daysBetween, LIKELY_DAYS, sameMoneyCandidates, usedTransactionIds } from '../../common/own-transactions.js'
 import { openInvites, revokeOpenInvite } from './invites.service.js'
 
@@ -913,9 +913,10 @@ export class PeopleService {
   // their money in): with both, it's confirmed by both.
 
   /**
-   * Payments with people that this transaction of the user's could be their
-   * side of: the same currency and amount, the right way round, not linked by
-   * the user yet — recorded by the user (`mine`) or by the person. Closest in
+   * Payments that this transaction of the user's could be their side of: the
+   * same currency and amount, the right way round, not linked by the user yet
+   * — with a person (recorded by the user, `mine`, or by them) or in a group
+   * the user paid or received (`group`). Closest in
    * date first; likely when within a week. The pay-back flow offers them.
    */
   async openPayments(userId: string, transactionId: string): Promise<PaymentMatch[]> {
@@ -930,10 +931,35 @@ export class PeopleService {
           out.push({
             shareId: e.row.id,
             contactId: direct.contact.id,
+            group: null,
             date: e.row.date,
             description: e.row.description || 'Payment',
             currencyCode: e.currencyCode,
             transactionAmount: theyPaidIn(e, direct.me) ? -e.amount : e.amount,
+            likely: days <= LIKELY_DAYS,
+            mine: e.row.recordedBy === userId,
+            days,
+          })
+        }
+      }
+      // Payments in groups (trips, events) the user paid or received: the same money, not linked by them yet.
+      for (const ledger of await loadLedgers(tx, await loadMyGroupIds(tx, 'group'))) {
+        const me = myMemberId(ledger, userId)
+        if (!me) continue
+        for (const e of ledger.entries) {
+          if (e.kind !== 'payment' || ledger.links.some((l) => l.entryId === e.row.id && l.userId === userId)) continue
+          if (!fitsEntry(e, me, transaction)) continue
+          const theyPaid = theyPaidIn(e, me)
+          const otherId = theyPaid ? e.paidBy : e.parts[0]?.memberId
+          const days = daysBetween(e.row.date, transaction.date)
+          out.push({
+            shareId: e.row.id,
+            contactId: null,
+            group: { groupId: ledger.group.id, groupName: ledger.group.name, otherName: ledger.members.find((m) => m.id === otherId)?.displayName ?? 'Someone' },
+            date: e.row.date,
+            description: e.row.description || 'Payment',
+            currencyCode: e.currencyCode,
+            transactionAmount: theyPaid ? -e.amount : e.amount,
             likely: days <= LIKELY_DAYS,
             mine: e.row.recordedBy === userId,
             days,

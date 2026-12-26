@@ -76,6 +76,14 @@ describe('each person links their own transaction', () => {
     expect(fitsEntry(payback, B, { amount: -60, currencyCode: 'EUR' })).toBe(false)
   })
 
+  it('works the same for a payment in a group (any members): the payer’s money out, the receiver’s money in', () => {
+    // Priya paid Alice €40 in a trip with Bob too.
+    const tripPayment: EntryLike = { kind: 'payment', currencyCode: 'EUR', amount: 40, paidBy: 'priya', parts: [{ memberId: A, amount: 40 }] }
+    expect(fitsEntry(tripPayment, A, { amount: 40, currencyCode: 'EUR' })).toBe(true)
+    expect(fitsEntry(tripPayment, 'priya', { amount: -40, currencyCode: 'EUR' })).toBe(true)
+    expect(mySideAmount(tripPayment, B)).toBeNull()
+  })
+
   it('a cost the other person paid has no side for you', () => {
     const cost = byBob(entryForShare({ kind: 'split', transactionAmount: -50, share: 25 }))
     expect(mySideAmount(cost, A)).toBeNull()

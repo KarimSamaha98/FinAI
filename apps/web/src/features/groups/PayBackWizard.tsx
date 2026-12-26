@@ -9,6 +9,7 @@ import { PeopleIcon } from '../../components/icons'
 import { formatCurrency } from '../../lib/formatCurrency'
 import { formatDate } from '../../lib/formatDate'
 import { apiErrorMessage, peopleApi, useContacts, useOpenPayments, usePeople } from '../../hooks/usePeople'
+import { expenseGroupsApi } from '../../hooks/useExpenseGroups'
 import { PersonInitials } from '../people/PersonInitials'
 
 /** The money that moved: in (they paid you back) or out (you paid them back). */
@@ -29,7 +30,10 @@ interface PayBackWizardProps {
 type Step = 'who' | 'link'
 
 /**
- * A reimbursement, either way, all of the money and one person:
+ * A reimbursement, either way, all of the money and one person — or, when a
+ * group (a trip, an event) already has this payment, that group's entry
+ * ("Recorded in a group": linking makes the transaction the user's side of
+ * it, as from the entry itself):
  * - money in, "Someone paid you back": it comes off what they owe;
  * - money out, "You paid someone back": it comes off what you owe them.
  * It isn't matched to any expense; the balance with them is the sum. With
@@ -48,7 +52,10 @@ export function PayBackWizard({ transaction, currentContactId, onClose }: PayBac
   const { contacts } = useContacts()
   const { matches: open, loading: matchesLoading } = useOpenPayments(transaction.id)
   // The user's own payments recorded in Shared can take this transaction, unless it's already a payback (changing who).
-  const matches = currentContactId ? open.filter((m) => !m.mine) : open
+  // Changing who it was from (it's a payback already): only people, and not the user's own records.
+  const matches = (currentContactId ? open.filter((m) => !m.mine) : open).filter((m) => m.contactId)
+  // Payments in groups (trips, events) this transaction could be the user's side of.
+  const groupMatches = currentContactId ? [] : open.filter((m) => m.group)
   const incoming = transaction.amount > 0
   const currency = transaction.currencyCode
   const owedIn = (contactId: string) =>
@@ -62,7 +69,10 @@ export function PayBackWizard({ transaction, currentContactId, onClose }: PayBac
   )
   const [step, setStep] = useState<Step>('who')
   const [chosen, setChosen] = useState<string | null>(currentContactId ?? null)
-  const contactId = chosen ?? (choices.length === 1 ? choices[0].id : null)
+  // A group payment picked instead of a person (its entry id).
+  const [pickedGroup, setPickedGroup] = useState<string | null>(null)
+  const groupPick = groupMatches.find((m) => m.shareId === pickedGroup) ?? null
+  const contactId = groupPick ? null : (chosen ?? (choices.length === 1 && groupMatches.length === 0 ? choices[0].id : null))
   const name = choices.find((c) => c.id === contactId)?.displayName ?? ''
   const theirs = contactId ? recordedBy(contactId) : []
   // On step 2: the id of their record to link to, or 'new'. Defaults to the closest likely one.
@@ -72,10 +82,17 @@ export function PayBackWizard({ transaction, currentContactId, onClose }: PayBac
   const [error, setError] = useState<string | null>(null)
 
   async function save(link: PaymentMatch | null) {
-    if (!contactId) return
+    if (!contactId && !groupPick) return
     setSaving(true)
     setError(null)
     try {
+      if (groupPick?.group) {
+        // A payment in a group: this transaction is the user's side of it (the group's own link, as from the entry).
+        await expenseGroupsApi.linkTransaction(groupPick.group.groupId, groupPick.shareId, transaction.id)
+        onClose()
+        return
+      }
+      if (!contactId) return
       if (link) {
         // A payment already in the ledger with them (yours or theirs): this transaction is your side of it.
         await peopleApi.linkPayment(link.shareId, transaction.id)
@@ -105,7 +122,7 @@ export function PayBackWizard({ transaction, currentContactId, onClose }: PayBac
       subtitle={`${transaction.description || 'Untitled'} · ${formatCurrency(transaction.amount, currency)}`}
       steps={steps}
       currentStep={step}
-      dirty={chosen !== (currentContactId ?? null)}
+      dirty={chosen !== (currentContactId ?? null) || pickedGroup !== null}
       onClose={onClose}
     >
       {step === 'who' && (
@@ -113,15 +130,15 @@ export function PayBackWizard({ transaction, currentContactId, onClose }: PayBac
           onSubmit={() => (theirs.length > 0 ? setStep('link') : void save(null))}
           footer={{
             primary: {
-              label: theirs.length > 0 ? 'Continue' : 'Save',
-              disabled: !contactId || (theirs.length === 0 && contactId === currentContactId),
+              label: groupPick ? 'Link' : theirs.length > 0 ? 'Continue' : 'Save',
+              disabled: groupPick ? false : !contactId || (theirs.length === 0 && contactId === currentContactId),
               loading: saving,
             },
           }}
         >
           {loading || matchesLoading ? (
             <SkeletonList rows={3} />
-          ) : choices.length === 0 ? (
+          ) : choices.length === 0 && groupMatches.length === 0 ? (
             <EmptyState
               icon={<PeopleIcon />}
               title={incoming ? `No one owes you anything in ${currency}` : `You don’t owe anyone anything in ${currency}`}
@@ -135,7 +152,7 @@ export function PayBackWizard({ transaction, currentContactId, onClose }: PayBac
             <section className="wizard-question">
               <h2>{incoming ? 'Who paid you back?' : 'Who did you pay back?'}</h2>
               <p className="wizard-hint">
-                A payback of {formatCurrency(Math.abs(transaction.amount), currency)}: pick who it {incoming ? 'came from' : 'went to'}. If they recorded it too, you’ll link to their record next.
+                A payback of {formatCurrency(Math.abs(transaction.amount), currency)}: pick who it {incoming ? 'came from' : 'went to'}. If they recorded it too, you’ll link to their record next.{groupMatches.length > 0 && ' Paid in a group? Pick the group’s payment below.'}
               </p>
               <div className="option-list" role="radiogroup" aria-label={incoming ? 'Who paid you back' : 'Who did you pay back'}>
                 {choices.map((c) => {
@@ -151,6 +168,7 @@ export function PayBackWizard({ transaction, currentContactId, onClose }: PayBac
                       className={`option-card option-card--person${checked ? ' is-selected' : ''}`}
                       onClick={() => {
                         setChosen(c.id)
+                        setPickedGroup(null)
                         setChoice(null)
                       }}
                     >
@@ -163,6 +181,41 @@ export function PayBackWizard({ transaction, currentContactId, onClose }: PayBac
                   )
                 })}
               </div>
+              {groupMatches.length > 0 && (
+                <>
+                  <h3 className="sheet-section-title">Recorded in a group</h3>
+                  <div className="option-list" role="radiogroup" aria-label="Payments recorded in a group">
+                    {groupMatches.map((m) => {
+                      const checked = pickedGroup === m.shareId
+                      const other = m.group!.otherName
+                      return (
+                        <button
+                          key={m.shareId}
+                          type="button"
+                          role="radio"
+                          aria-checked={checked}
+                          className={`option-card${checked ? ' is-selected' : ''}`}
+                          onClick={() => {
+                            setPickedGroup(m.shareId)
+                            setChosen(null)
+                          }}
+                        >
+                          <span className="option-card-text">
+                            <span className="option-card-title">
+                              {incoming ? `${other} paid you` : `You paid ${other}`} · {m.group!.groupName}
+                            </span>
+                            <span className="option-card-detail">
+                              {[formatDate(m.date), m.description !== 'Payment' ? m.description : null, formatCurrency(Math.abs(m.transactionAmount), m.currencyCode), m.likely ? null : 'a while apart']
+                                .filter(Boolean)
+                                .join(' · ')}
+                            </span>
+                          </span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                </>
+              )}
             </section>
           )}
           {error && <Alert variant="error">{error}</Alert>}

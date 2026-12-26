@@ -475,20 +475,23 @@ export type LinkedPaymentItem = z.infer<typeof LinkedPaymentItemSchema>;
  * their side. likely: dated within a week of it.
  */
 export const PaymentMatchSchema = z.object({
+  /** The entry's id (link with PUT /people/payments/:shareId/transaction, or the group's link endpoint). */
   shareId: z.string().uuid(),
-  /** The user's contact for the person who recorded it. */
-  contactId: z.string().uuid(),
+  /** The user's person it's with (null: a payment in a group). */
+  contactId: z.string().uuid().nullable(),
+  /**
+   * A payment in a group (a trip, an event) the user paid or received: the
+   * group, and the other member's name there. Link with
+   * PUT /expense-groups/:groupId/entries/:shareId/transaction.
+   */
+  group: z.object({ groupId: z.string().uuid(), groupName: z.string(), otherName: z.string() }).nullable(),
   date: z.string().date(),
   description: z.string(),
   currencyCode: CurrencyCodeSchema,
   /** Their transaction's amount. */
   transactionAmount: z.number(),
   likely: z.boolean(),
-  /**
-   * The user's own payment recorded in Shared, not linked to a transaction
-   * yet (link with PUT /people/payments/:shareId/transaction), rather than the
-   * other person's record (match with counterpartShareId).
-   */
+  /** The user recorded it (else the other person did). */
   mine: z.boolean(),
 });
 export type PaymentMatch = z.infer<typeof PaymentMatchSchema>;

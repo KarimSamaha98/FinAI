@@ -505,7 +505,7 @@ Migration `20261225120000_people_as_direct_ledgers.sql`; drizzle in
 | `GET /people/payments/:shareId` | Any payment with a person: who paid, `recordedByYou`, your `transaction`, `inTheirAccounts`, `theirs` |
 | `PATCH` / `DELETE /people/payments/:shareId` | Whoever recorded it. Money is fixed once anyone has a transaction on it. |
 | `GET …/candidates`, `PUT` / `DELETE …/transaction` | Your transactions of the same money; link / unlink **yours** |
-| `GET /people/payments/open?transaction=` | Payments with people this transaction could be your side of (`mine`: you recorded it) |
+| `GET /people/payments/open?transaction=` | Payments this transaction could be your side of: with people (`mine`: you recorded it), and in groups you paid or received (`group`: the group and the other member; `contactId` null) |
 | Notifications | `shared_with_you` / `paid_you_back` come from entries the person recorded. Groups' notices skip people's ledgers. |
 | Net worth | `loadGroupEvents` over every ledger (people's and groups'), counted once |
 
@@ -515,7 +515,7 @@ Migration `20261225120000_people_as_direct_ledgers.sql`; drizzle in
 | --- | --- |
 | **Person page** | **Record payment** is always in the hero, as in a group. The wizard asks **Who paid?**, then **Match a transaction**, **Add a new transaction** or **Just record it**. A payment with no transaction of yours is a card ("Not in your accounts"). The person's own paybacks you haven't linked are "Only *name* recorded it". |
 | **Any payback** (`PaymentRecordModal`) | One view, whoever recorded it. **You**: your transaction, "Recorded here · not in your accounts", or "Not in your accounts yet". **Them**: in their accounts, recorded, or not yet. **Link your transaction** (`LinkTransactionSection`) or **Unlink transaction**. **Edit payment** / **Delete** only for whoever recorded it. Opening a payback from Transactions shows the same view. |
-| **Someone paid you back / You paid someone back** | Step 2 offers the payments already in the ledger of the same money: "Link to the payment you recorded" or "Link to *name*'s record". Both link your transaction to that entry. |
+| **Someone paid you back / You paid someone back** | Step 2 offers the payments already in the ledger of the same money: "Link to the payment you recorded" or "Link to *name*'s record". Both link your transaction to that entry. Step 1 also lists **Recorded in a group**: payments of the same money in a group you paid or received ("Priya paid you · Lisbon trip"). Picking one links the transaction to that group entry straight away (2026-12-26). |
 
 ### Trade-offs and not done
 
