@@ -5557,7 +5557,7 @@ dialog::backdrop {
   color: var(--text-muted);
 }
 
-/* The AccountsCue: the same icon + label on every card and under every popup title in Shared. */
+/* The AccountsCue (under a popup title) and LinkCue (a card's only cue): an icon + a label. */
 .txn-meta-note {
   display: inline-flex;
   align-items: center;
@@ -5579,6 +5579,11 @@ dialog::backdrop {
 .txn-meta-note.is-partial,
 .txn-meta-note.is-none {
   color: var(--text-muted);
+}
+
+/* LinkCue: the user can link their transaction to it. */
+.txn-meta-note.is-action {
+  color: var(--status-attention);
 }
 
 /* The AccountsCue under a RecordView title. */

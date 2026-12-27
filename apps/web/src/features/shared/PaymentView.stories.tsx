@@ -13,7 +13,7 @@ import { LinkTransactionSection } from './LinkTransactionSection'
  *
  * - **Title**: who paid whom, from your side. **Subtitle**: the date, where
  *   (the group, or "With *name*"), and who recorded it when that isn't you.
- * - **Status** (`AccountsCue`, the same cue on every card): *In both accounts*, *Only in your accounts*, *Only in
+ * - **Status** (`AccountsCue`, the same under every popup title): *In both accounts*, *Only in your accounts*, *Only in
  *   Sam's accounts*, *Not in anyone's accounts yet*. The same four for a
  *   person and a group. Someone not on Frugal can't link, so they never hold it back.
  * - **Who paid / Who got it**: each side with the amount and its status.

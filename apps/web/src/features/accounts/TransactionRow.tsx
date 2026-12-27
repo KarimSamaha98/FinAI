@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react'
+import type { CSSProperties } from 'react'
 import type { Account, Category, DisplayRow, DisplayRowPeople, DisplayRowTransfer, MonthSplit } from 'shared-types'
 import { formatCurrency } from '../../lib/formatCurrency'
 import { formatDate, formatMonthYear } from '../../lib/formatDate'
@@ -19,10 +19,6 @@ interface TransactionRowProps {
   showDate?: boolean
   /** Opens the row's actions, anchored to the row. Omit for a display-only row (e.g. the CSV wizard's preview). */
   onClick?: (anchor: HTMLElement) => void
-  /** A short note at the end of the meta line: on a person's page, a payment's AccountsCue. */
-  note?: ReactNode
-  /** The note in words, for the row's label. */
-  noteLabel?: string
   /** Leave out the kind pill (Shared, Payment, …), e.g. on a person's page where every row is shared. */
   hideKind?: boolean
   /**
@@ -94,7 +90,7 @@ function shortDate(iso: string): string {
  * and which month stay in the accessible label). A flagged row shows a flag
  * ("needs attention"). Income is teal, expenses use the text colour.
  */
-export function TransactionRow({ row, categories, accounts, splitByTransactionId, showAccount = false, showDate = true, onClick, note, noteLabel, hideKind = false, neutralAmount = false }: TransactionRowProps) {
+export function TransactionRow({ row, categories, accounts, splitByTransactionId, showAccount = false, showDate = true, onClick, hideKind = false, neutralAmount = false }: TransactionRowProps) {
   const isSplitPortion = row.kind === 'month_split_portion'
   const isGroup = row.kind === 'reconciliation_net'
   const split = isSplitPortion ? splitByTransactionId?.get(row.sourceTransactionIds[0]) : undefined
@@ -127,7 +123,7 @@ export function TransactionRow({ row, categories, accounts, splitByTransactionId
   const kindLabel = kind?.label ?? null
   const amount = formatCurrency(neutralAmount ? Math.abs(row.amount) : row.amount, row.currencyCode)
   const fullNote = fullAmountNote(row)
-  const ariaLabel = [row.flagged ? 'Needs attention' : null, formatDate(row.date), description, amount, fullNote, categoryLabel, showAccount ? account?.name : null, kindLabel, splitMeta, peopleText, transferText, noteLabel]
+  const ariaLabel = [row.flagged ? 'Needs attention' : null, formatDate(row.date), description, amount, fullNote, categoryLabel, showAccount ? account?.name : null, kindLabel, splitMeta, peopleText, transferText]
     .filter(Boolean)
     .join(', ')
 
@@ -168,7 +164,6 @@ export function TransactionRow({ row, categories, accounts, splitByTransactionId
               </span>
             )}
             {showDate && <span className="txn-meta-date">{shortDate(row.date)}</span>}
-            {note}
           </span>
         </span>
 

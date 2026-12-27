@@ -17,6 +17,7 @@ import { RenameGroupSheet } from './RenameGroupSheet'
 import { EntryEditor, type EntryPrefill } from './EntryEditor'
 import { EntryModal } from './EntryModal'
 import { SharedEntryCard } from '../shared/SharedEntryCard'
+import { canLink } from '../shared/accountsStatus'
 import { GroupInviteDialog } from './GroupInviteDialog'
 import { GroupMembersSheet } from './GroupMembersSheet'
 import { entrySides, memberName, paymentTitle } from './groupText'
@@ -224,7 +225,7 @@ export function GroupView({ group, onBack }: { group: ExpenseGroupDetail; onBack
   )
 }
 
-/** One transaction in the group: what it was (or who paid whom), who paid it, the cue, and the whole amount. */
+/** One transaction in the group: what it was (or who paid whom), who paid it, Link your transaction when you can, and the whole amount. */
 function EntryRow({ entry, group, onClick }: { entry: ExpenseGroupEntry; group: ExpenseGroupDetail; onClick: () => void }) {
   const isCost = entry.kind === 'cost'
   return (
@@ -232,7 +233,7 @@ function EntryRow({ entry, group, onClick }: { entry: ExpenseGroupEntry; group: 
       title={isCost ? entry.description || 'No description' : paymentTitle(entry, group.members)}
       tile={{ icon: isCost ? <PeopleIcon /> : <TransferIcon /> }}
       meta={isCost ? `Paid by ${memberName(group.members, entry.paidBy, false)}` : 'Payment'}
-      sides={entrySides(group, entry)}
+      linkable={canLink(entrySides(group, entry))}
       amount={entry.amount}
       currencyCode={entry.currencyCode}
       onClick={onClick}

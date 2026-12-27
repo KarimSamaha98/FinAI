@@ -78,3 +78,8 @@ export function sideLine(key: string, side: PaymentSide, amount: number): Record
     onOpen: side.onOpen,
   }
 }
+
+/** Whether the user can still put their own transaction behind it: they're on it, and theirs isn't linked yet. */
+export function canLink(sides: AccountsSide[]): boolean {
+  return sides.some((s) => s.you && s.status === 'not-yet')
+}

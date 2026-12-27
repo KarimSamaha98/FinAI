@@ -1,12 +1,13 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { AccountsCue } from './AccountsCue'
+import { AccountsCue, LinkCue } from './AccountsCue'
 
 /**
- * The one "in whose accounts" cue in Shared, on every card (Transactions, a
- * person's page, a group) and under every popup's title (`RecordView`):
+ * The one "in whose accounts" cue in Shared, under every popup's title
+ * (`RecordView`). Cards don't carry it: their only cue is `LinkCue` (last
+ * story), when the user can link their own transaction.
  *
- * **Every** record carries it, with the same labels for a person and a
- * group, always an icon and the label:
+ * Every popup carries it, with the same labels for a person and a group,
+ * always an icon and the label:
  * - **Not in anyone's accounts yet**: muted broken link;
  * - **Only in your accounts** / **Only in Sam's accounts**: muted link;
  * - **In both accounts** (*In everyone's accounts* with three or more): the
@@ -53,3 +54,6 @@ export const NoOneOnFrugal: Story = {
     ],
   },
 }
+
+/** The only cue on a card: you can put your transaction behind it and haven't yet. */
+export const OnACard: Story = { args: { sides: [you(false), sam(true)] }, render: () => <LinkCue /> }
