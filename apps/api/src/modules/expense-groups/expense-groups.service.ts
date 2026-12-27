@@ -25,7 +25,7 @@ import {
 import { DB } from '../../db/db.module.js'
 import type { Db } from '../../db/client.js'
 import { runInTenantContext } from '../../db/tenant-context.js'
-import { contacts, expenseGroupEntries, expenseGroupEntryParts, expenseGroupLinks, expenseGroupMembers, expenseGroups, profiles, transactions } from '../../db/schema.js'
+import { accounts, contacts, expenseGroupEntries, expenseGroupEntryParts, expenseGroupLinks, expenseGroupMembers, expenseGroups, profiles, transactions } from '../../db/schema.js'
 import { loadHomeCurrency } from '../../common/profile.js'
 import { roundMoney } from '../exchange-rates/conversion.js'
 import { ExchangeRatesService } from '../exchange-rates/exchange-rates.service.js'
@@ -95,6 +95,18 @@ export class ExpenseGroupsService {
         [...(await tx.execute<{ member_id: string; username: string }>(sql`select * from expense_group_usernames(${groupId}::uuid)`))].map((r) => [r.member_id, r.username]),
       )
       const memberIdOfUser = (uid: string | null) => (uid ? (ledger.members.find((m) => m.userId === uid)?.id ?? null) : null)
+      // The user's own linked transactions, to show on their entries (RLS: only theirs are readable).
+      const mine = ledger.links.filter((l) => l.userId === userId).map((l) => l.transactionId)
+      const yours = new Map(
+        (mine.length
+          ? await tx
+              .select({ id: transactions.id, date: transactions.date, description: transactions.description, accountName: accounts.name })
+              .from(transactions)
+              .leftJoin(accounts, eq(accounts.id, transactions.accountId))
+              .where(inArray(transactions.id, mine))
+          : []
+        ).map((t) => [t.id, { id: t.id, date: t.date, description: t.description || 'Untitled', accountName: t.accountName ?? null }]),
+      )
       return {
         group: await this.summarize(ledger, userId, home),
         members: ledger.members.map((m) => ({
@@ -104,7 +116,7 @@ export class ExpenseGroupsService {
         })),
         suggestions: settleSuggestions(ledger.entries),
         entries: ledger.entries
-          .map((e) => this.toEntry(e, ledger, userId))
+          .map((e) => this.toEntry(e, ledger, userId, yours))
           .sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id)),
         createdBy: memberIdOfUser(ledger.group.createdBy),
       }
@@ -448,8 +460,9 @@ export class ExpenseGroupsService {
     return { id: m.id, displayName: m.displayName, isYou: m.userId === userId, onFrugal: m.userId !== null, username: usernames.get(m.id) ?? null }
   }
 
-  private toEntry(e: LoadedEntry, ledger: GroupLedger, userId: string): ExpenseGroupEntry {
+  private toEntry(e: LoadedEntry, ledger: GroupLedger, userId: string, yours: Map<string, NonNullable<ExpenseGroupEntry['yourTransaction']>> = new Map()): ExpenseGroupEntry {
     const links = ledger.links.filter((l) => l.entryId === e.row.id)
+    const yourTransactionId = links.find((l) => l.userId === userId)?.transactionId ?? null
     const memberOf = (uid: string | null) => (uid ? (ledger.members.find((m) => m.userId === uid)?.id ?? null) : null)
     return {
       id: e.row.id,
@@ -462,7 +475,8 @@ export class ExpenseGroupsService {
       parts: e.parts,
       recordedBy: memberOf(e.row.recordedBy),
       recordedByYou: e.row.recordedBy === userId,
-      yourTransactionId: links.find((l) => l.userId === userId)?.transactionId ?? null,
+      yourTransactionId,
+      yourTransaction: yourTransactionId ? (yours.get(yourTransactionId) ?? null) : null,
       inAccountsOf: links.map((l) => memberOf(l.userId)).filter((id): id is string => id !== null),
     }
   }

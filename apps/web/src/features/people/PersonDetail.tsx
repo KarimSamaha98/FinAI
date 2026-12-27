@@ -24,6 +24,7 @@ import { LinkedShareModal, LinkedShareRow } from './LinkedShareRow'
 import { LinkedPaymentRow, PaymentCard } from './LinkedPaymentRow'
 import { PaymentRecordModal } from './PaymentRecordModal'
 import { formatCurrency } from '../../lib/formatCurrency'
+import { accountsSummary } from '../shared/accountsStatus'
 import { InviteDialog } from '../invite/InviteDialog'
 import { linkStatusText } from './peopleText'
 import { Balance, OtherCurrencies } from '../../components/Balance'
@@ -74,8 +75,7 @@ export function PersonDetail({ contactId, onBack }: PersonDetailProps) {
   const records = (person?.shares ?? []).filter((s) => s.transactionId === null && s.kind === 'payment')
   const noteFor = (transactionId: string): { label: string; tone: 'sync' | 'local' } | undefined => {
     const share = shareByTransaction.get(transactionId)
-    if (link?.status !== 'connected' || share?.kind !== 'payment') return undefined
-    return share.match === 'matched' ? { label: 'Confirmed by both', tone: 'sync' } : { label: 'Only you recorded it', tone: 'local' }
+    return share?.kind === 'payment' ? (paymentCue(share, name, link?.status === 'connected') ?? undefined) : undefined
   }
   // One list, newest first, under day headers: your transactions with them and (connected) the costs they split with you.
   type Entry = { date: string; key: string } & ({ own: (typeof rows)[number] } | { theirs: LinkedShareItem } | { theirPayment: LinkedPaymentItem } | { record: PersonShareItem })
@@ -269,16 +269,24 @@ export function PersonDetail({ contactId, onBack }: PersonDetailProps) {
 function RecordRow({ item, name, connected, onClick }: { item: PersonShareItem; name: string; connected: boolean; onClick: () => void }) {
   const amount = Math.abs(item.amount)
   const sentence = item.amount < 0 ? `${name} paid you ${formatCurrency(amount, item.currencyCode)}` : `You paid ${name} ${formatCurrency(amount, item.currencyCode)}`
-  const confirmed = connected && item.match === 'matched'
+  const cue = paymentCue(item, name, connected) ?? { label: 'Not in your accounts yet', tone: 'local' as const }
   return (
     <PaymentCard
       description={item.description}
       category={null}
-      note={{ label: confirmed ? 'Confirmed by both · not in your accounts' : 'Not in your accounts', tone: confirmed ? 'sync' : 'local' }}
+      note={cue}
       amount={amount}
       currencyCode={item.currencyCode}
       ariaLabel={`${item.description}, ${sentence}, not in your accounts: open to link your transaction`}
       onClick={onClick}
     />
   )
+}
+
+/** Whether a payment with them is in both accounts: the same cue as a group's payments and the payment view. */
+function paymentCue(item: Pick<PersonShareItem, 'transactionId' | 'inTheirAccounts'>, name: string, connected: boolean) {
+  return accountsSummary([
+    { name: 'You', you: true, status: item.transactionId ? 'in' : 'not-yet' },
+    { name, you: false, status: !connected ? 'off-frugal' : item.inTheirAccounts ? 'in' : 'not-yet' },
+  ])
 }

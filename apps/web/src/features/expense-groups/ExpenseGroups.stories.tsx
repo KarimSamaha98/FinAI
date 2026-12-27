@@ -56,6 +56,7 @@ const entry = (n: number, e: Partial<ExpenseGroupDetail['entries'][number]>): Ex
   recordedBy: you,
   recordedByYou: true,
   yourTransactionId: null,
+  yourTransaction: null,
   inAccountsOf: [],
   ...e,
 })

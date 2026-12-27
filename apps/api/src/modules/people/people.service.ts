@@ -583,6 +583,7 @@ export class PeopleService {
           match: connected && e.kind === 'payment' ? (sides.confirmedByBoth ? 'matched' : 'recorded') : null,
           record: e.kind === 'payment',
           recordedByYou: sides.recordedByYou,
+          inTheirAccounts: sides.inTheirAccounts,
         })
       } else if (e.kind === 'cost') {
         const payerPart = e.parts.filter((p) => p.memberId === e.paidBy).reduce((sum, p) => sum + p.amount, 0)
@@ -610,6 +611,7 @@ export class PeopleService {
           amount,
           categoryName: null,
           categoryIcon: null,
+          inTheirAccounts: sides.inTheirAccounts,
         })
       }
     }

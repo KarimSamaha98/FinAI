@@ -421,6 +421,8 @@ export const PersonShareItemSchema = z.object({
   record: z.boolean(),
   /** The user recorded it (else the person did, and the user linked their transaction to it). Only whoever recorded it can change it. */
   recordedByYou: z.boolean(),
+  /** The person has their own transaction on it. */
+  inTheirAccounts: z.boolean(),
 });
 export type PersonShareItem = z.infer<typeof PersonShareItemSchema>;
 
@@ -462,10 +464,12 @@ export const LinkedPaymentItemSchema = z.object({
   currencyCode: CurrencyCodeSchema,
   /** Their transaction's amount (− they paid it out, + they received it). */
   transactionAmount: z.number(),
-  /** Signed like the user's balance: + they paid the user back (the user owes less… or is owed more), − the user paid them. */
+  /** Signed like the user's balance: − they paid the user, + the user paid them. */
   amount: z.number(),
   categoryName: z.string().nullable(),
   categoryIcon: z.string().nullable(),
+  /** They have their own transaction on it. */
+  inTheirAccounts: z.boolean(),
 });
 export type LinkedPaymentItem = z.infer<typeof LinkedPaymentItemSchema>;
 

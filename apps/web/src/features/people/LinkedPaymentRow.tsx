@@ -83,10 +83,11 @@ export function LinkedPaymentRow({ item, name, categories, onClick }: LinkedPaym
       description={description}
       category={categoryFor(item, categories)}
       emptyLabel="Uncategorized"
-      note={{ label: `Only ${name} recorded it`, tone: 'recorded' }}
+      // The same cue as everywhere: they recorded it, so it's waiting on your transaction.
+      note={{ label: item.inTheirAccounts ? `Only in ${name}’s accounts` : 'Not in anyone’s accounts yet', tone: 'recorded' }}
       amount={Math.abs(item.transactionAmount)}
       currencyCode={item.currencyCode}
-      ariaLabel={`${description}, ${total}, ${paymentSentence(item, name)}, only ${name} recorded it: link your transaction`}
+      ariaLabel={`${description}, ${total}, ${paymentSentence(item, name)}, ${name} recorded it: link your transaction`}
       onClick={onClick}
     />
   )

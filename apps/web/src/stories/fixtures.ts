@@ -111,7 +111,7 @@ export const tickets = row(13, '2026-11-18', 'Concert tickets', -90, null, 1, { 
 export const groceries = row(14, '2026-11-25', 'Costco run', -64, 0, 0, { people: split(sam) })
 
 function shareItem(n: number, r: DisplayRow, amount: number): PersonShareItem {
-  return { shareId: id(600 + n), transactionId: r.sourceTransactionIds[0], date: r.date, description: r.description, currencyCode: 'USD', amount, kind: amount < 0 ? 'payment' : 'split', match: null, record: false, recordedByYou: true }
+  return { shareId: id(600 + n), transactionId: r.sourceTransactionIds[0], date: r.date, description: r.description, currencyCode: 'USD', amount, kind: amount < 0 ? 'payment' : 'split', match: null, record: false, recordedByYou: true, inTheirAccounts: false }
 }
 
 /** Sam: 32 (Costco) + 30 (dinner) + 45 (tickets) − 75 (e-transfer) = 32. */
@@ -143,6 +143,7 @@ export const samRecordedPayback: LinkedPaymentItem = {
   amount: -2,
   categoryName: null,
   categoryIcon: null,
+  inTheirAccounts: true,
 }
 
 export const linkedSam: Contact = { ...sam, link: { status: 'connected', username: 'samlee', frugalName: 'Sam Lee' } }

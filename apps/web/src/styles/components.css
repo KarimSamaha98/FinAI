@@ -5570,6 +5570,12 @@ dialog::backdrop {
   color: var(--status-attention);
 }
 
+/* A payment's "In both accounts" / "Only in your accounts" line (PaymentView). */
+.payment-view-status {
+  margin: 0;
+  font: var(--type-footnote);
+}
+
 .add-person-hint {
   margin: 0;
   font: var(--type-footnote);

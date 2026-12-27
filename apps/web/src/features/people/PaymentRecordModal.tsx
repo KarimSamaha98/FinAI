@@ -6,13 +6,11 @@ import { Alert } from '../../components/Alert'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { SkeletonList } from '../../components/Skeleton'
 import { formatCurrency } from '../../lib/formatCurrency'
-import { formatDate } from '../../lib/formatDate'
 import { apiErrorMessage, peopleApi, usePaymentRecord, useRecordCandidates } from '../../hooks/usePeople'
 import { LinkTransactionSection, type LinkCandidate } from '../shared/LinkTransactionSection'
 import { PaymentFields } from '../shared/PaymentFields'
 import { paymentValid, personParties, personPaymentInput, personPaymentValues, type PaymentValues } from '../shared/payment'
-import { PaybackSheet } from './PaybackSheet'
-import { missingThem } from './peopleText'
+import { PaymentView, type PaymentSide } from '../shared/PaymentView'
 
 interface PaymentRecordModalProps {
   shareId: string
@@ -23,9 +21,9 @@ interface PaymentRecordModalProps {
 
 /**
  * Any payment with a person (a payback either way), whoever recorded it: one
- * entry in the ledger with them, like a payment in a group. The same payback
- * view as everywhere (PaybackSheet): each side is that person's record or
- * transaction. Anyone links their **own** transaction to it (the same money,
+ * entry in the ledger with them, shown exactly like a payment in a group
+ * (PaymentView: who paid, who got it, whether it's in both accounts, and your
+ * own transaction). Anyone links their **own** transaction to it (the same money,
  * closest date first) or unlinks it; only whoever recorded it edits or
  * deletes it. It counts in the balance either way.
  */
@@ -50,6 +48,13 @@ export function PaymentRecordModal({ shareId, onClose, onOpenPerson }: PaymentRe
 
   const name = payment.contactName
   const transaction = payment.transaction
+  const you: PaymentSide = { name: 'You', you: true, status: transaction ? 'in' : 'not-yet', transaction }
+  const them: PaymentSide = {
+    name,
+    you: false,
+    status: !payment.connected ? 'off-frugal' : payment.inTheirAccounts ? 'in' : 'not-yet',
+    onOpen: onOpenPerson ? () => onOpenPerson(payment.contactId) : undefined,
+  }
   const note = payment.description !== 'Payment' ? payment.description : null
 
   async function run(action: () => Promise<unknown>) {
@@ -67,30 +72,18 @@ export function PaymentRecordModal({ shareId, onClose, onOpenPerson }: PaymentRe
 
   return (
     <>
-      <PaybackSheet
+      <PaymentView
         open={!deleting}
         onClose={onClose}
-        theyPaid={payment.theyPaid}
-        name={name}
+        title={payment.theyPaid ? `${name} paid you` : `You paid ${name}`}
         date={payment.date}
+        context={`With ${name}`}
+        recordedBy={payment.recordedByYou ? 'Recorded by you' : `Recorded by ${name}`}
+        amount={payment.amount}
         currencyCode={payment.currencyCode}
-        connected={payment.connected}
-        you={{
-          who: 'You',
-          meta: transaction
-            ? [transaction.description, transaction.accountName].filter(Boolean).join(' · ')
-            : payment.recordedByYou
-              ? 'Recorded here · not in your accounts'
-              : 'Not in your accounts yet',
-          amount: transaction || payment.recordedByYou ? payment.amount : null,
-        }}
-        them={{
-          who: name,
-          onOpenPerson: onOpenPerson ? () => onOpenPerson(payment.contactId) : undefined,
-          ...(payment.theirs
-            ? { meta: [payment.theirs.description, formatDate(payment.theirs.date)].join(' · '), amount: Math.abs(payment.theirs.transactionAmount) }
-            : missingThem(payment.connected)),
-        }}
+        note={note}
+        payer={payment.theyPaid ? them : you}
+        receiver={payment.theyPaid ? you : them}
         actions={
           <>
             {payment.recordedByYou ? (
@@ -119,7 +112,6 @@ export function PaymentRecordModal({ shareId, onClose, onOpenPerson }: PaymentRe
           </>
         }
       >
-        {note && <p className="wizard-hint">{note}</p>}
         {linkable && (
           <LinkTransactionSection
             candidates={candidates.candidates}
@@ -130,7 +122,7 @@ export function PaymentRecordModal({ shareId, onClose, onOpenPerson }: PaymentRe
             hint={
               payment.recordedByYou
                 ? `It counts in your balance already. When the ${payment.theyPaid ? 'money you received' : 'money you sent'} is in your accounts, link it here.`
-                : `${name} recorded it, and it counts in your balance already. Link the ${payment.theyPaid ? 'money you received' : 'money you sent'}, so it’s confirmed by both.`
+                : `${name} recorded it, and it counts in your balance already. Link the ${payment.theyPaid ? 'money you received' : 'money you sent'}, so it’s in both accounts.`
             }
             emptyText={`No ${formatCurrency(payment.amount, payment.currencyCode)} ${payment.theyPaid ? 'coming in' : 'going out'} in your accounts yet. Cash? Then there’s nothing to link.`}
           />
@@ -138,7 +130,7 @@ export function PaymentRecordModal({ shareId, onClose, onOpenPerson }: PaymentRe
         {transaction && <p className="add-person-hint">Unlinking keeps the payment; the transaction stays in your accounts as your own.</p>}
         {!payment.recordedByYou && <p className="add-person-hint">Only {name} can change or delete it.</p>}
         {actionError && <Alert variant="error">{actionError}</Alert>}
-      </PaybackSheet>
+      </PaymentView>
       <ConfirmDialog
         open={deleting}
         onClose={() => setDeleting(false)}
