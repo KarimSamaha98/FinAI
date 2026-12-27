@@ -3,7 +3,8 @@ import { RecordView } from '../shared/RecordView'
 
 /**
  * A cost a connected person paid and split with you, in the one popup layout
- * (RecordView): who paid and how it's split, read-only (it's their
+ * (RecordView): "In their accounts" (it's made from their transaction), who
+ * paid and how it's split, read-only (it's their
  * transaction; only they can change the split, which the subtitle's
  * "Recorded by" says). Anyone else on it shows as one line, unnamed.
  */
@@ -16,6 +17,7 @@ export function LinkedShareModal({ item, name, onClose }: { item: LinkedShareIte
       context={`With ${name}`}
       recordedBy={name}
       currencyCode={item.currencyCode}
+      sides={[{ name, you: false, status: 'in' }]}
       sections={[
         { title: 'Who paid', lines: [{ key: 'paid', name, meta: 'Paid it all', amount: Math.abs(item.transactionAmount) }] },
         {

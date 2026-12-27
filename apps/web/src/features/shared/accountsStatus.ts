@@ -32,29 +32,30 @@ export function sideMeta(side: AccountsSide, yourTransaction?: YourTransaction |
 }
 
 /**
- * The summary, the same four labels wherever it shows (a person's or a
- * group's), whoever is on it:
- * - everyone who can link has: "In both accounts" ("In everyone’s accounts"
- *   with three or more on it; "In your accounts" when it's only yours, a
- *   group cost you paid);
+ * The summary, on **every** record in Shared, the same labels for a person
+ * and a group. A payment counts both sides; a cost only whoever paid it
+ * (only the payer can put a transaction behind it).
+ * - everyone who can link has: "In both accounts" ("In everyone’s
+ *   accounts" with three or more); a cost: "In your accounts" / "In Priya’s
+ *   accounts";
  * - only one has: "Only in your accounts" / "Only in Sam’s accounts";
- * - no one has: "Not in anyone’s accounts yet".
+ * - no one has (or no one on it can, everyone just a name): "Not in
+ *   anyone’s accounts yet".
  * Someone not on Frugal can't link, so they never hold it back (with them,
- * your transaction alone makes it "In both accounts"). The tone is the state
- * at a glance: `sync`, `partial`, `none`. Null when no one on it can link.
+ * your transaction alone makes a payment "In both accounts"). The tone is
+ * the state at a glance: `sync`, `partial`, `none`.
  */
 export type AccountsTone = 'sync' | 'partial' | 'none'
 
-export function accountsSummary(sides: AccountsSide[]): { label: string; tone: AccountsTone } | null {
+export function accountsSummary(sides: AccountsSide[]): { label: string; tone: AccountsTone } {
   const able = sides.filter((s) => s.status !== 'off-frugal')
-  if (able.length === 0) return null
   const linked = able.filter((s) => s.status === 'in')
   const whose = (s: AccountsSide) => (s.you ? 'your' : `${s.name}’s`)
+  if (linked.length === 0) return { label: 'Not in anyone’s accounts yet', tone: 'none' }
   if (linked.length === able.length) {
-    const label = sides.length === 1 ? 'In your accounts' : sides.length === 2 ? 'In both accounts' : 'In everyone’s accounts'
+    const label = sides.length === 1 ? `In ${whose(sides[0])} accounts` : sides.length === 2 ? 'In both accounts' : 'In everyone’s accounts'
     return { label, tone: 'sync' }
   }
-  if (linked.length === 0) return { label: 'Not in anyone’s accounts yet', tone: 'none' }
   if (linked.length === 1) return { label: `Only in ${whose(linked[0])} accounts`, tone: 'partial' }
   return { label: `In ${linked.length} of ${able.length} accounts`, tone: 'partial' }
 }

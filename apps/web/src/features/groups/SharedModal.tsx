@@ -84,6 +84,7 @@ export function SharedModal({ transactionId, accounts, onClose }: SharedModalPro
         date={transaction.date}
         context={`With ${names(split.shares.map((s) => s.contactName))}`}
         currencyCode={currency}
+        sides={[{ name: 'You', you: true, status: 'in' }]}
         sections={[
           { title: 'Who paid', lines: [{ key: 'paid', name: 'You', meta: accountName ?? 'Paid it all', amount: Math.abs(transaction.amount) }] },
           {

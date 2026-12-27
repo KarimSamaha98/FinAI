@@ -32,8 +32,8 @@ interface RecordViewProps {
   /** Who recorded it, when that's someone else (only they can change it). */
   recordedBy?: string | null
   currencyCode: string
-  /** Everyone who could have their own transaction behind it: the AccountsCue under the title. */
-  sides?: AccountsSide[]
+  /** Everyone who could have their own transaction behind it (a cost: the payer): the AccountsCue under the title, on every popup. */
+  sides: AccountsSide[]
   note?: string | null
   sections: RecordSection[]
   onClose: () => void
@@ -55,11 +55,9 @@ interface RecordViewProps {
 export function RecordView({ title, date, context, recordedBy, currencyCode, sides, note, sections, onClose, open = true, children, actions }: RecordViewProps) {
   return (
     <Modal open={open} onClose={onClose} title={title} description={[formatDate(date), context, recordedBy && `Recorded by ${recordedBy}`].filter(Boolean).join(' · ')}>
-      {sides && (
-        <p className="record-view-status">
-          <AccountsCue sides={sides} />
-        </p>
-      )}
+      <p className="record-view-status">
+        <AccountsCue sides={sides} />
+      </p>
       {note && <p className="wizard-hint">{note}</p>}
       {sections.map((section, i) => (
         <section key={section.title} className="sheet-section" aria-labelledby={`record-section-${i}`}>

@@ -13,7 +13,7 @@ interface SharedEntryCardProps {
   /** The first meta item: the category ("Uncategorized" without one), "Paid by Priya", "Payment". */
   meta?: string
   /** Who could have their own transaction behind it: the AccountsCue. Omit where there's nothing to link. */
-  sides?: AccountsSide[]
+  sides: AccountsSide[]
   /** A magnitude, neutral like every card in Shared: which way the money went is in the popup. */
   amount: number
   currencyCode: string
@@ -30,11 +30,11 @@ interface SharedEntryCardProps {
 export function SharedEntryCard({ title, tile, meta, sides, amount, currencyCode, onClick }: SharedEntryCardProps) {
   const category = 'category' in tile ? tile.category : null
   const metaLabel = meta ?? ('category' in tile ? (category?.label ?? 'Uncategorized') : undefined)
-  const cue = sides ? accountsSummary(sides) : null
+  const cue = accountsSummary(sides)
   const formatted = formatCurrency(Math.abs(amount), currencyCode)
   return (
     <li className="txn-item">
-      <button type="button" className="txn-row" aria-haspopup="dialog" aria-label={[title, formatted, metaLabel, cue?.label].filter(Boolean).join(', ')} onClick={onClick}>
+      <button type="button" className="txn-row" aria-haspopup="dialog" aria-label={[title, formatted, metaLabel, cue.label].filter(Boolean).join(', ')} onClick={onClick}>
         {'icon' in tile ? (
           <span className="txn-category group-entry-tile" aria-hidden="true">
             {tile.icon}
@@ -50,7 +50,7 @@ export function SharedEntryCard({ title, tile, meta, sides, amount, currencyCode
           </span>
           <span className="txn-meta">
             {metaLabel && <span className={`txn-meta-category${'category' in tile && !category ? ' is-empty' : ''}`}>{metaLabel}</span>}
-            {sides && <AccountsCue sides={sides} />}
+            <AccountsCue sides={sides} />
           </span>
         </span>
         <span className="txn-amount">{formatted}</span>

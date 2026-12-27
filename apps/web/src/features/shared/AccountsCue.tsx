@@ -13,11 +13,10 @@ interface AccountsCueProps {
  * popup, always an icon and the label: a link in the accent once everyone
  * who can has linked theirs, a muted link when only some have, a muted
  * broken link when no one has.
- * Renders nothing when no one on it can link (everyone off Frugal).
+ * Every record in Shared carries it, so its absence never has to be read.
  */
 export function AccountsCue({ sides, className }: AccountsCueProps) {
   const summary = accountsSummary(sides)
-  if (!summary) return null
   return (
     <span className={['txn-meta-note', `is-${summary.tone}`, className].filter(Boolean).join(' ')}>
       {summary.tone === 'none' ? <UnlinkIcon /> : <LinkIcon />}

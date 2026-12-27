@@ -47,11 +47,10 @@ export function entrySide(group: Pick<ExpenseGroupDetail, 'members'>, entry: Exp
 
 /**
  * Who the AccountsCue is about, on the entry's card and in its popup: both
- * sides of a payment; for a cost, only you, when you paid it (it's the only
- * side you can do anything about). Undefined: no cue.
+ * sides of a payment; for a cost, whoever paid it (only the payer can put a
+ * transaction behind it).
  */
-export function entrySides(group: Pick<ExpenseGroupDetail, 'members'>, entry: ExpenseGroupEntry): PaymentSide[] | undefined {
+export function entrySides(group: Pick<ExpenseGroupDetail, 'members'>, entry: ExpenseGroupEntry): PaymentSide[] {
   if (entry.kind === 'payment') return [entrySide(group, entry, entry.paidBy), entrySide(group, entry, entry.parts[0]?.memberId ?? null)]
-  const payer = entrySide(group, entry, entry.paidBy)
-  return payer.you ? [payer] : undefined
+  return [entrySide(group, entry, entry.paidBy)]
 }

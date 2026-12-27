@@ -69,23 +69,17 @@ export function PersonDetail({ contactId, onBack }: PersonDetailProps) {
   const linkedShares = person?.linkedShares ?? []
   const linkedPayments = person?.linkedPayments ?? []
   const linkText = link ? linkStatusText(link, name) : null
-  // Only payments carry the AccountsCue: a split is made from the payer's transaction, so it's always in their accounts.
+  // Every card carries the AccountsCue: a payment counts both sides; a split only the payer, whose transaction it's made from.
   const shareByTransaction = new Map((person?.shares ?? []).flatMap((s) => (s.transactionId ? [[s.transactionId, s] as const] : [])))
   // Payments recorded here without a transaction of the user's: their own cards ("Not in your accounts").
   const records = (person?.shares ?? []).filter((s) => s.transactionId === null && s.kind === 'payment')
   const connected = link?.status === 'connected'
   const sidesFor = (transactionId: string) => {
     const share = shareByTransaction.get(transactionId)
-    return share?.kind === 'payment' ? paymentSides(share.transactionId !== null, share.inTheirAccounts, name, connected) : undefined
+    return share?.kind === 'payment' ? paymentSides(share.transactionId !== null, share.inTheirAccounts, name, connected) : YOUR_SPLIT
   }
-  const cueFor = (transactionId: string) => {
-    const sides = sidesFor(transactionId)
-    return sides && <AccountsCue sides={sides} />
-  }
-  const cueLabelFor = (transactionId: string) => {
-    const sides = sidesFor(transactionId)
-    return sides && accountsSummary(sides)?.label
-  }
+  const cueFor = (transactionId: string) => <AccountsCue sides={sidesFor(transactionId)} />
+  const cueLabelFor = (transactionId: string) => accountsSummary(sidesFor(transactionId)).label
   // One list, newest first, under day headers: your transactions with them and (connected) the costs they split with you.
   type Entry = { date: string; key: string } & ({ own: (typeof rows)[number] } | { theirs: LinkedShareItem } | { theirPayment: LinkedPaymentItem } | { record: PersonShareItem })
   const entries: Entry[] = [
@@ -206,6 +200,7 @@ export function PersonDetail({ contactId, onBack }: PersonDetailProps) {
                     <SharedEntryCard
                       title={entry.theirs.description || 'No description'}
                       tile={{ category: theirCategory(entry.theirs.categoryName, entry.theirs.categoryIcon, categories) }}
+                      sides={theirSplit(name)}
                       amount={entry.theirs.transactionAmount}
                       currencyCode={entry.theirs.currencyCode}
                       onClick={() => setViewingTheirs(entry.theirs)}
@@ -290,6 +285,14 @@ export function PersonDetail({ contactId, onBack }: PersonDetailProps) {
       )}
     </section>
   )
+}
+
+/** A split you made: from your own transaction, so always in your accounts. */
+const YOUR_SPLIT: AccountsSide[] = [{ name: 'You', you: true, status: 'in' }]
+
+/** A split they made with you: from their transaction, so always in theirs. */
+function theirSplit(name: string): AccountsSide[] {
+  return [{ name, you: false, status: 'in' }]
 }
 
 /** Both sides of a payment with them, for the AccountsCue: yours, and theirs (only when you're connected). */

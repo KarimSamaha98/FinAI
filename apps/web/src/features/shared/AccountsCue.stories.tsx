@@ -5,16 +5,18 @@ import { AccountsCue } from './AccountsCue'
  * The one "in whose accounts" cue in Shared, on every card (Transactions, a
  * person's page, a group) and under every popup's title (`RecordView`):
  *
- * The same four labels for a person and a group, always an icon and the label:
+ * **Every** record carries it, with the same labels for a person and a
+ * group, always an icon and the label:
  * - **Not in anyone's accounts yet**: muted broken link;
  * - **Only in your accounts** / **Only in Sam's accounts**: muted link;
  * - **In both accounts** (*In everyone's accounts* with three or more): the
  *   link in the accent.
  *
- * It shows on anything someone can still link: every payment (both sides)
- * and a group cost you paid (your side: *In your accounts* once linked).
- * Splits are made from the payer's transaction, so they carry no cue.
- * Someone not on Frugal can't link, so they never hold it back.
+ * A payment counts both sides. A cost counts only whoever paid it (only the
+ * payer can put a transaction behind it): *In your accounts* / *In Priya's
+ * accounts* once it's there; a split is made from the payer's transaction,
+ * so it always is. Someone not on Frugal can't link, so they never hold it
+ * back; with everyone just a name it's *Not in anyone's accounts yet*.
  */
 const meta = {
   title: 'Components/Accounts cue',
@@ -36,5 +38,18 @@ export const Both: Story = { args: { sides: [you(true), sam(true)] } }
 export const NotOnFrugal: Story = { args: { sides: [you(false), { name: 'Sam', you: false, status: 'off-frugal' }] } }
 /** Sam isn't on Frugal: your transaction alone makes it "In both accounts". */
 export const NotOnFrugalLinked: Story = { args: { sides: [you(true), { name: 'Sam', you: false, status: 'off-frugal' }] } }
-/** A group cost you paid, with your transaction on it. */
-export const GroupCostLinked: Story = { args: { sides: [you(true)] } }
+/** A cost you paid (a split you made, or a group cost with your transaction on it). */
+export const YourCost: Story = { args: { sides: [you(true)] } }
+/** A cost someone else paid, with their transaction behind it (their split with you, a group cost). */
+export const TheirCost: Story = { args: { sides: [{ name: 'Priya', you: false, status: 'in' }] } }
+/** A group cost Priya paid, without her transaction yet. */
+export const TheirCostNotLinked: Story = { args: { sides: [{ name: 'Priya', you: false, status: 'not-yet' }] } }
+/** A payment between two members who are just names: no one can link it. */
+export const NoOneOnFrugal: Story = {
+  args: {
+    sides: [
+      { name: 'Ana', you: false, status: 'off-frugal' },
+      { name: 'Ben', you: false, status: 'off-frugal' },
+    ],
+  },
+}
