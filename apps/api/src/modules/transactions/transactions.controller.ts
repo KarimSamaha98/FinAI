@@ -50,7 +50,7 @@ export class TransactionsController {
         dateRange: from || to ? { from, to } : undefined,
         categoryIds: categoryIds ? categoryIds.split(',').filter(Boolean) : undefined,
         accountIds: accountIds ? accountIds.split(',').filter(Boolean) : undefined,
-        // The Transactions list shows reimbursements received (at 0, "paid back · not income") instead of hiding them.
+        // The Transactions list shows reimbursements received (at 0) instead of hiding them.
         includeUncounted: uncounted === 'true',
       },
       view === 'nominal' ? 'nominal' : 'real',

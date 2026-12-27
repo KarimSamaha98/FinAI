@@ -61,15 +61,16 @@ function transferMeta(transfer: DisplayRowTransfer, accounts: Account[]): string
 
 /**
  * Real view: why the amount is less than the transaction. A split shows the
- * user's part "of $90.00"; a reimbursement received is 0, "paid back · not
- * income" (it isn't income in Insights); a cost paid wholly for others is 0,
- * "all theirs". Null when the row is the whole transaction.
+ * user's part "of $90.00"; a cost paid wholly for others is 0, "all theirs".
+ * A reimbursement received is just 0, no caption: its badge (Payment, or the
+ * group's name) and the row's menu (Open …) say what it is. Null when the
+ * row is the whole transaction.
  */
 function fullAmountNote(row: Pick<DisplayRow, 'amount' | 'fullAmount' | 'currencyCode' | 'people' | 'group'>): string | null {
   if (row.fullAmount == null) return null
   const full = formatCurrency(Math.abs(row.fullAmount), row.currencyCode)
   const payment = row.people?.role === 'payment' || row.group?.entryKind === 'payment'
-  if (row.amount === 0 && payment && row.fullAmount > 0) return `${full} paid back · not income`
+  if (row.amount === 0 && payment) return null
   if (row.amount === 0) return `of ${full} · all theirs`
   return `of ${full}`
 }

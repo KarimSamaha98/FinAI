@@ -1717,7 +1717,7 @@ dialog::backdrop {
   color: var(--text-muted);
 }
 
-/* Real view: the amount is the user's part; under it, the whole transaction ("of $90.00", "$75.00 paid back · not income"). */
+/* Real view: the amount is the user's part; under it, the whole transaction ("of $90.00", "of $40.00 · all theirs"). */
 .txn-amount.has-full {
   display: inline-flex;
   flex-direction: column;
