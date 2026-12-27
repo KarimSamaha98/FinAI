@@ -3,7 +3,7 @@ import { SharedModal } from './SharedModal'
 import { SplitWizard } from './SplitWizard'
 import { PayBackWizard } from './PayBackWizard'
 import { SharedActionSheet } from '../shared/SharedActionSheet'
-import { AddToGroupFlow } from '../expense-groups/AddToGroupFlow'
+import { SplitFlow } from '../shared/SplitFlow'
 import { SettleUpWizard } from '../people/SettleUpWizard'
 import { withApiData } from '../../stories/apiData'
 import { accounts, accountSummaries, categories, contacts, groupSummaries, dinnerSplit, linkedSam, paidSamBack, paymentCandidates, peopleSummary, priyaSummary, samPaymentConfirmed, samPaymentSplit, samRecordedPayback } from '../../stories/fixtures'
@@ -75,7 +75,7 @@ export const SplitWithPeople: Story = {
 /** "Someone paid you back" on money in: pick who sent it; all of it comes off what they owe. */
 export const SomeonePaidYouBack: Story = {
   decorators: [data],
-  render: () => <PayBackWizard transaction={{ id: paymentCandidates[0].id, description: 'E-transfer from Priya Patel', amount: 30, currencyCode: 'USD' }} onClose={() => {}} />,
+  render: () => <PayBackWizard transaction={{ id: paymentCandidates[0].id, description: 'E-transfer from Priya Patel', amount: 30, currencyCode: 'USD', date: '2026-11-28' }} onClose={() => {}} />,
 }
 
 /**
@@ -95,24 +95,25 @@ export const PaidBackAlreadyRecorded: Story = {
       ],
     }),
   ],
-  render: () => <PayBackWizard transaction={{ id: paymentCandidates[1].id, description: 'Interac e-Transfer from Sam Lee', amount: 20, currencyCode: 'USD' }} currentContactId={linkedSam.id} onClose={() => {}} />,
+  render: () => <PayBackWizard transaction={{ id: paymentCandidates[1].id, description: 'Interac e-Transfer from Sam Lee', amount: 20, currencyCode: 'USD', date: '2026-11-28' }} currentContactId={linkedSam.id} onClose={() => {}} />,
 }
 
 /** Money out paying someone back: lists the people you owe (Sam is owed $30 here). */
 export const YouPaidSomeoneBack: Story = {
   decorators: [
     withApiData({
+      '/expense-groups': [],
       '/contacts': contacts,
       '/people': { homeCurrencyCode: 'USD', people: [{ ...priyaSummary, contact: contacts[0], net: -30, balances: [{ currencyCode: 'USD', amount: -30 }] }] },
     }),
   ],
-  render: () => <PayBackWizard transaction={{ id: paymentCandidates[0].id, description: 'E-transfer to Sam Lee', amount: -30, currencyCode: 'USD' }} onClose={() => {}} />,
+  render: () => <PayBackWizard transaction={{ id: paymentCandidates[0].id, description: 'E-transfer to Sam Lee', amount: -30, currencyCode: 'USD', date: '2026-11-28' }} onClose={() => {}} />,
 }
 
 /** No one owes anything in the payment's currency. */
 export const NoOneOwes: Story = {
   decorators: [withApiData({ '/people': { homeCurrencyCode: 'USD', people: [] }, '/contacts': contacts })],
-  render: () => <PayBackWizard transaction={{ id: paymentCandidates[0].id, description: 'Refund', amount: 30, currencyCode: 'USD' }} onClose={() => {}} />,
+  render: () => <PayBackWizard transaction={{ id: paymentCandidates[0].id, description: 'Refund', amount: 30, currencyCode: 'USD', date: '2026-11-28' }} onClose={() => {}} />,
 }
 
 /** Settle up from a person's page: match money already in your accounts, or add it. */
@@ -121,38 +122,38 @@ export const SettleUp: Story = {
   render: () => <SettleUpWizard summary={priyaSummary} onClose={() => {}} />,
 }
 
-/**
- * "Shared…" on money out: what's already recorded in Shared that's the same
- * money (here a cost you paid in a group, recorded by someone else, and one
- * you recorded with Priya), then the new things it can be.
- */
-export const SharedActionsAlreadyRecorded: Story = {
-  decorators: [
-    withApiData({
-      '/contacts': contacts,
-      [`/people/entries/open?transaction=${paymentCandidates[0].id}`]: [
-        { kind: 'cost', shareId: samRecordedPayback.shareId, contactId: null, group: { groupId: groupSummaries[0].id, groupName: groupSummaries[0].name, otherName: 'Sam Lee' }, date: '2026-11-26', description: 'Cabin groceries', currencyCode: 'USD', transactionAmount: -30, likely: true, mine: false },
-        { kind: 'cost', shareId: dinnerSplit.transaction.id, contactId: priya.id, group: null, date: '2026-10-02', description: 'Concert tickets', currencyCode: 'USD', transactionAmount: -30, likely: false, mine: true },
-      ],
-    }),
-  ],
+/** "Shared…" on money out: a Split or a Pay back. (Money in goes straight to the payback.) */
+export const SharedOnMoneyOut: Story = {
   render: () => <SharedActionSheet transaction={{ id: paymentCandidates[0].id, description: 'Grocery Mart', amount: -30, currencyCode: 'USD' }} onChoose={() => {}} onClose={() => {}} />,
 }
 
-/** "Shared…" on money in with nothing recorded yet: only the new things it can be. */
-export const SharedActionsMoneyIn: Story = {
-  decorators: [withApiData({ '/contacts': contacts, [`/people/entries/open?transaction=${paymentCandidates[1].id}`]: [] })],
-  render: () => <SharedActionSheet transaction={{ id: paymentCandidates[1].id, description: 'Cash deposit', amount: 20, currencyCode: 'USD' }} onChoose={() => {}} onClose={() => {}} />,
+/**
+ * Shared… → Split: what's already recorded first (a cost you paid in a
+ * group, recorded by Sam, the same money), then who it's with: people or
+ * one of your groups.
+ */
+export const SplitAlreadyRecordedOrNew: Story = {
+  decorators: [
+    withApiData({
+      '/expense-groups': groupSummaries,
+      '/contacts': contacts,
+      [`/people/entries/open?transaction=${dinnerId}`]: [
+        { kind: 'cost', shareId: samRecordedPayback.shareId, contactId: null, group: { groupId: groupSummaries[0].id, groupName: groupSummaries[0].name, otherName: 'Sam Lee' }, date: '2026-11-26', description: 'Dinner at Lucia', currencyCode: 'USD', transactionAmount: -90, likely: true, mine: false },
+      ],
+    }),
+  ],
+  render: () => <SplitFlow transaction={dinnerSplit.transaction} onPickPeople={() => {}} onClose={() => {}} />,
 }
 
-/** Shared… → Split on money out: one choice, who it's with: people (the split wizard) or one of your groups. */
-export const SplitWithPeopleOrGroup: Story = {
-  decorators: [withApiData({ '/expense-groups': groupSummaries })],
-  render: () => (
-    <AddToGroupFlow
-      transaction={dinnerSplit.transaction}
-      onPickPeople={() => {}}
-      onClose={() => {}}
-    />
-  ),
+/** Shared… on money in, or Shared… → Pay back: groups the balance runs the right way with sit next to people. */
+export const PaybackFromAGroup: Story = {
+  decorators: [
+    withApiData({
+      '/contacts': contacts,
+      '/people': { homeCurrencyCode: 'USD', people: [] },
+      '/expense-groups': [{ ...groupSummaries[0], yourNet: [{ currencyCode: 'USD', amount: 45 }] }],
+      [`/people/payments/open?transaction=${paymentCandidates[1].id}`]: [],
+    }),
+  ],
+  render: () => <PayBackWizard transaction={{ id: paymentCandidates[1].id, description: 'E-transfer from Sam Lee', amount: 20, currencyCode: 'USD', date: '2026-11-28' }} onClose={() => {}} />,
 }
