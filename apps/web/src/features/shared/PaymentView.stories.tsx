@@ -8,10 +8,12 @@ import { LinkTransactionSection } from './LinkTransactionSection'
  * The reimbursement view: what opens for **every** payment in Shared, with
  * a person or in a group, whoever recorded it and whichever side you're on.
  *
+ * Built on `RecordView`, the one popup layout in Shared (costs and splits
+ * use it too).
+ *
  * - **Title**: who paid whom, from your side. **Subtitle**: the date, where
- *   (the group, or "With *name*"), who recorded it.
- * - **Status** (`accountsSummary`, the same cue on a person's cards and a
- *   group's rows): *In both accounts*, *Only in your accounts*, *Only in
+ *   (the group, or "With *name*"), and who recorded it when that isn't you.
+ * - **Status** (`AccountsCue`, the same cue on every card): *In both accounts*, *Only in your accounts*, *Only in
  *   Sam's accounts*, *Not in anyone's accounts yet*. Someone not on Frugal
  *   can't link, so only your side counts then.
  * - **Who paid / Who got it**: each side with the amount and its status.
@@ -39,7 +41,7 @@ export const InBothAccounts: Story = {
     title: 'Riley paid you',
     date: '2026-12-20',
     context: 'With Riley',
-    recordedBy: 'Recorded by Riley',
+    recordedBy: 'Riley',
     amount: 60,
     currencyCode: 'USD',
     payer: { name: 'Riley', you: false, status: 'in' },
@@ -55,7 +57,6 @@ export const InAGroupNotLinked: Story = {
     title: 'Priya paid you',
     date: '2026-12-21',
     context: 'Lisbon trip',
-    recordedBy: 'Recorded by you',
     amount: 40,
     currencyCode: 'EUR',
     note: 'Cash at dinner',
@@ -77,7 +78,6 @@ export const InAGroupNotLinked: Story = {
         loading={false}
         selectedId={null}
         onPick={fn()}
-        hint="Pick the money you received. The group counts it either way; linking puts it in your accounts too."
         emptyText="No €40.00 coming in in your accounts yet."
       />
     ),
@@ -90,7 +90,6 @@ export const NotOnFrugal: Story = {
     title: 'You paid Sam',
     date: '2026-11-29',
     context: 'With Sam',
-    recordedBy: 'Recorded by you',
     amount: 30,
     currencyCode: 'USD',
     payer: { name: 'You', you: true, status: 'in', transaction: { description: 'E-transfer to Sam Lee', accountName: 'Everyday Checking', date: '2026-11-29' } },

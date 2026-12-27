@@ -1,20 +1,17 @@
-import type { ContactLink, LinkedPaymentItem } from 'shared-types'
+import type { ContactLink } from 'shared-types'
 import { formatCurrency } from '../../lib/formatCurrency'
 
-/** A linked person's connection, for their page: a short badge and one sentence on what's in sync. */
-export function linkStatusText(link: ContactLink, name: string): { badge: string; note: string } {
+/** A linked person's connection, for their page: a short badge, and a line only when something isn't in sync. */
+export function linkStatusText(link: ContactLink, name: string): { badge: string; note: string | null } {
   switch (link.status) {
     case 'connected':
-      return {
-        badge: 'Connected',
-        note: `Costs and paybacks either of you record show for both of you, so your balances agree. A payback is confirmed once you each have a transaction for it.`,
-      }
+      return { badge: 'Connected', note: null }
     case 'pending':
-      return { badge: 'Request sent', note: `Waiting for ${name} to accept. You can split costs with them meanwhile; they’ll be in sync once ${name} accepts.` }
+      return { badge: 'Request sent', note: `Waiting for ${name} to accept. Until then, only you see what you record here.` }
     case 'declined':
-      return { badge: 'Declined', note: `${name} declined your request. Nothing here is in sync.` }
+      return { badge: 'Declined', note: `${name} declined. Only you see what you record here.` }
     case 'disconnected':
-      return { badge: 'Not connected', note: `${name} isn’t connected with you anymore. Nothing here is in sync.` }
+      return { badge: 'Not connected', note: `${name} isn’t connected anymore. Only you see what you record here.` }
   }
 }
 
@@ -22,13 +19,6 @@ export function linkStatusText(link: ContactLink, name: string): { badge: string
 export function nameHint(query: string): string {
   const q = query.trim()
   return q.includes('@') ? '' : q
-}
-
-/** "Sam paid you back US$40.00" / "You paid Sam back US$40.00": which way the money went, from the user's side. */
-export function paymentSentence(item: Pick<LinkedPaymentItem, 'transactionAmount' | 'currencyCode'>, name: string): string {
-  const amount = formatCurrency(Math.abs(item.transactionAmount), item.currencyCode)
-  // Their money out is them paying the user; their money in is the user paying them.
-  return item.transactionAmount < 0 ? `${name} paid you ${amount}` : `You paid ${name} ${amount}`
 }
 
 /** A balance with a named person as a sentence: "Sam owes you $5.00", "you owe Sam $5.00", "you're settled up with Sam". */

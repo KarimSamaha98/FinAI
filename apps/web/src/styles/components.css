@@ -5574,17 +5574,14 @@ dialog::backdrop {
   color: var(--accent-text);
 }
 
-.txn-meta-note.is-local {
+/* Only some of the people on it have linked their transaction; or no one has (no icon). */
+.txn-meta-note.is-partial,
+.txn-meta-note.is-none {
   color: var(--text-muted);
 }
 
-/* A reimbursement the other person recorded that the user hasn't linked yet: waiting on the user. */
-.txn-meta-note.is-recorded {
-  color: var(--status-attention);
-}
-
-/* A payment's "In both accounts" / "Only in your accounts" line (PaymentView). */
-.payment-view-status {
+/* The AccountsCue under a RecordView title. */
+.record-view-status {
   margin: 0;
   font: var(--type-footnote);
 }

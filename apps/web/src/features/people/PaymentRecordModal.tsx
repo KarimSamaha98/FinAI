@@ -7,10 +7,12 @@ import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { SkeletonList } from '../../components/Skeleton'
 import { formatCurrency } from '../../lib/formatCurrency'
 import { apiErrorMessage, peopleApi, usePaymentRecord, useRecordCandidates } from '../../hooks/usePeople'
-import { LinkTransactionSection, type LinkCandidate } from '../shared/LinkTransactionSection'
+import { LinkTransactionSection } from '../shared/LinkTransactionSection'
+import { useLinkAction } from '../shared/useLinkAction'
 import { PaymentFields } from '../shared/PaymentFields'
 import { paymentValid, personParties, personPaymentInput, personPaymentValues, type PaymentValues } from '../shared/payment'
-import { PaymentView, type PaymentSide } from '../shared/PaymentView'
+import { PaymentView } from '../shared/PaymentView'
+import type { PaymentSide } from '../shared/accountsStatus'
 
 interface PaymentRecordModalProps {
   shareId: string
@@ -31,11 +33,13 @@ export function PaymentRecordModal({ shareId, onClose, onOpenPerson }: PaymentRe
   const { payment, loading, error } = usePaymentRecord(shareId)
   const linkable = !!payment && !payment.transaction
   const candidates = useRecordCandidates(linkable ? shareId : null)
-  const [picked, setPicked] = useState<LinkCandidate | null>(null)
+  const linking = useLinkAction({
+    linked: !linkable,
+    link: (transactionId) => peopleApi.linkPayment(shareId, transactionId),
+    unlink: () => peopleApi.unlinkPayment(shareId),
+  })
   const [editing, setEditing] = useState(false)
   const [deleting, setDeleting] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const [actionError, setActionError] = useState<string | null>(null)
 
   if (!payment) {
     return (
@@ -55,20 +59,6 @@ export function PaymentRecordModal({ shareId, onClose, onOpenPerson }: PaymentRe
     status: !payment.connected ? 'off-frugal' : payment.inTheirAccounts ? 'in' : 'not-yet',
     onOpen: onOpenPerson ? () => onOpenPerson(payment.contactId) : undefined,
   }
-  const note = payment.description !== 'Payment' ? payment.description : null
-
-  async function run(action: () => Promise<unknown>) {
-    setBusy(true)
-    setActionError(null)
-    try {
-      await action()
-      setPicked(null)
-    } catch (err) {
-      setActionError(apiErrorMessage(err, 'That didn’t work. Try again.'))
-    } finally {
-      setBusy(false)
-    }
-  }
 
   return (
     <>
@@ -78,15 +68,15 @@ export function PaymentRecordModal({ shareId, onClose, onOpenPerson }: PaymentRe
         title={payment.theyPaid ? `${name} paid you` : `You paid ${name}`}
         date={payment.date}
         context={`With ${name}`}
-        recordedBy={payment.recordedByYou ? 'Recorded by you' : `Recorded by ${name}`}
+        recordedBy={payment.recordedByYou ? null : name}
         amount={payment.amount}
         currencyCode={payment.currencyCode}
-        note={note}
+        note={payment.description !== 'Payment' ? payment.description : null}
         payer={payment.theyPaid ? them : you}
         receiver={payment.theyPaid ? you : them}
         actions={
           <>
-            {payment.recordedByYou ? (
+            {payment.recordedByYou && (
               <>
                 <Button variant="danger" onClick={() => setDeleting(true)}>
                   Delete
@@ -95,20 +85,8 @@ export function PaymentRecordModal({ shareId, onClose, onOpenPerson }: PaymentRe
                   Edit payment
                 </Button>
               </>
-            ) : (
-              <Button variant="secondary" onClick={onClose}>
-                Not now
-              </Button>
             )}
-            {transaction ? (
-              <Button variant="secondary" loading={busy} onClick={() => void run(() => peopleApi.unlinkPayment(shareId))}>
-                Unlink transaction
-              </Button>
-            ) : (
-              <Button variant="primary" disabled={!picked} loading={busy} onClick={() => picked && void run(() => peopleApi.linkPayment(shareId, picked.id))}>
-                Link transaction
-              </Button>
-            )}
+            {linking.button}
           </>
         }
       >
@@ -117,19 +95,12 @@ export function PaymentRecordModal({ shareId, onClose, onOpenPerson }: PaymentRe
             candidates={candidates.candidates}
             loading={candidates.loading}
             error={candidates.error}
-            selectedId={picked?.id ?? null}
-            onPick={setPicked}
-            hint={
-              payment.recordedByYou
-                ? `It counts in your balance already. When the ${payment.theyPaid ? 'money you received' : 'money you sent'} is in your accounts, link it here.`
-                : `${name} recorded it, and it counts in your balance already. Link the ${payment.theyPaid ? 'money you received' : 'money you sent'}, so it’s in both accounts.`
-            }
-            emptyText={`No ${formatCurrency(payment.amount, payment.currencyCode)} ${payment.theyPaid ? 'coming in' : 'going out'} in your accounts yet. Cash? Then there’s nothing to link.`}
+            selectedId={linking.picked?.id ?? null}
+            onPick={linking.setPicked}
+            emptyText={`No ${formatCurrency(payment.amount, payment.currencyCode)} ${payment.theyPaid ? 'coming in' : 'going out'} in your accounts yet. Paid in cash? Then there’s nothing to link.`}
           />
         )}
-        {transaction && <p className="add-person-hint">Unlinking keeps the payment; the transaction stays in your accounts as your own.</p>}
-        {!payment.recordedByYou && <p className="add-person-hint">Only {name} can change or delete it.</p>}
-        {actionError && <Alert variant="error">{actionError}</Alert>}
+        {linking.error}
       </PaymentView>
       <ConfirmDialog
         open={deleting}
@@ -141,10 +112,7 @@ export function PaymentRecordModal({ shareId, onClose, onOpenPerson }: PaymentRe
           onClose()
         }}
       >
-        <p>
-          It goes for both of you and stops counting in your balance with {name}
-          {transaction ? `. “${transaction.description}” stays in your accounts as your own.` : '.'}
-        </p>
+        <p>It goes for both of you and stops counting in your balance with {name}. Your transactions stay in your accounts.</p>
       </ConfirmDialog>
     </>
   )
@@ -179,7 +147,7 @@ function EditPaymentSheet({ payment, onClose }: { payment: PaymentRecord; onClos
         }}
       >
         <PaymentFields values={values} onChange={setValues} parties={personParties(payment.contactName)} lockMoney={locked} lockFrom={locked} lockTo={locked} />
-        {locked && <p className="wizard-hint">A transaction is linked to it, so who paid, the amount and the currency stay. Unlink it to change them.</p>}
+        {locked && <p className="wizard-hint">A transaction is linked, so only the note and date can change.</p>}
         {error && <Alert variant="error">{error}</Alert>}
         <div className="sheet-actions">
           <Button variant="secondary" onClick={onClose}>

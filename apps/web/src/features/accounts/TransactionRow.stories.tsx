@@ -3,7 +3,9 @@ import type { DisplayRow, MonthSplit } from 'shared-types'
 import { fn } from 'storybook/test'
 import { Fragment } from 'react'
 import { TransactionDayHeader, TransactionRow } from './TransactionRow'
-import { LinkedPaymentRow } from '../people/LinkedPaymentRow'
+import { AccountsCue } from '../shared/AccountsCue'
+import { SharedEntryCard } from '../shared/SharedEntryCard'
+import { theirCategory } from '../shared/theirCategory'
 import { accounts, categories, groceries as costcoRun, rows, samPayment, samRecordedPayback, tickets } from '../../stories/fixtures'
 
 const [groceries, , , rent, , salary] = categories
@@ -172,19 +174,19 @@ export const List: Story = {
 }
 
 /**
- * On a connected person's page everything syncs, so only **paybacks** carry
- * a note:
- * - **Confirmed by both**: each of you has a transaction for it (it counts once);
- * - **Only you recorded it**: theirs isn't linked yet;
- * - **Only Sam recorded it**: their payback, shown with your cards
- *   (`LinkedPaymentRow`, attention colour); opening it offers *Link your transaction*.
+ * On a person's page only **payments** carry a note: the `AccountsCue`, the
+ * same one every card and popup in Shared uses.
+ * - **In both accounts** (accent link icon): each of you has a transaction for it;
+ * - **Only in your accounts** (muted link icon): theirs isn't linked yet;
+ * - **Only in Sam's accounts**: their payback, not yet in yours
+ *   (`SharedEntryCard`); opening it offers *Link transaction*.
  *
- * Splits carry no note. Every card shows the full amount, neutral.
+ * Splits carry no note: they're made from the payer's transaction. Every card shows the full amount, neutral.
  */
 export const PaybackNotes: Story = {
   render: (args) => (
     <>
-      <TransactionRow {...args} row={samPayment} showAccount={false} showDate hideKind neutralAmount note={{ label: 'Confirmed by both', tone: 'sync' }} />
+      <TransactionRow {...args} row={samPayment} showAccount={false} showDate hideKind neutralAmount note={<AccountsCue sides={[{ name: 'You', you: true, status: 'in' }, { name: 'Sam', you: false, status: 'in' }]} />} />
       <TransactionRow
         {...args}
         row={{ ...samPayment, sourceTransactionIds: ['00000000-0000-4000-8000-000000000390'], description: 'E-transfer to Sam Lee', amount: -30, date: '2026-11-29' }}
@@ -192,9 +194,19 @@ export const PaybackNotes: Story = {
         showDate
         hideKind
         neutralAmount
-        note={{ label: 'Only you recorded it', tone: 'local' }}
+        note={<AccountsCue sides={[{ name: 'You', you: true, status: 'in' }, { name: 'Sam', you: false, status: 'not-yet' }]} />}
       />
-      <LinkedPaymentRow item={samRecordedPayback} name="Sam" categories={categories} onClick={() => {}} />
+      <SharedEntryCard
+        title={samRecordedPayback.description}
+        tile={{ category: theirCategory(samRecordedPayback.categoryName, samRecordedPayback.categoryIcon, categories) }}
+        sides={[
+          { name: 'You', you: true, status: 'not-yet' },
+          { name: 'Sam', you: false, status: samRecordedPayback.inTheirAccounts ? 'in' : 'not-yet' },
+        ]}
+        amount={samRecordedPayback.transactionAmount}
+        currencyCode={samRecordedPayback.currencyCode}
+        onClick={() => {}}
+      />
       <TransactionRow {...args} row={costcoRun} showAccount={false} showDate hideKind neutralAmount />
       <TransactionRow {...args} row={tickets} showAccount={false} showDate hideKind neutralAmount />
     </>

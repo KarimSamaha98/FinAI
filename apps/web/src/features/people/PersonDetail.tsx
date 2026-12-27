@@ -20,11 +20,12 @@ import { PersonInitials } from './PersonInitials'
 import { SettleUpWizard } from './SettleUpWizard'
 import { RenameSheet } from './RenameSheet'
 import { LinkPersonSheet } from './AddPersonSheet'
-import { LinkedShareModal, LinkedShareRow } from './LinkedShareRow'
-import { LinkedPaymentRow, PaymentCard } from './LinkedPaymentRow'
+import { LinkedShareModal } from './LinkedShareModal'
 import { PaymentRecordModal } from './PaymentRecordModal'
-import { formatCurrency } from '../../lib/formatCurrency'
-import { accountsSummary } from '../shared/accountsStatus'
+import { accountsSummary, type AccountsSide } from '../shared/accountsStatus'
+import { AccountsCue } from '../shared/AccountsCue'
+import { SharedEntryCard } from '../shared/SharedEntryCard'
+import { theirCategory } from '../shared/theirCategory'
 import { InviteDialog } from '../invite/InviteDialog'
 import { linkStatusText } from './peopleText'
 import { Balance, OtherCurrencies } from '../../components/Balance'
@@ -68,14 +69,22 @@ export function PersonDetail({ contactId, onBack }: PersonDetailProps) {
   const linkedShares = person?.linkedShares ?? []
   const linkedPayments = person?.linkedPayments ?? []
   const linkText = link ? linkStatusText(link, name) : null
-  // Once connected everything syncs, so only paybacks get a note: whether both of you have a
-  // transaction for it (confirmed) or only you do. (Theirs that only they recorded are their own cards.)
+  // Only payments carry the AccountsCue: a split is made from the payer's transaction, so it's always in their accounts.
   const shareByTransaction = new Map((person?.shares ?? []).flatMap((s) => (s.transactionId ? [[s.transactionId, s] as const] : [])))
   // Payments recorded here without a transaction of the user's: their own cards ("Not in your accounts").
   const records = (person?.shares ?? []).filter((s) => s.transactionId === null && s.kind === 'payment')
-  const noteFor = (transactionId: string): { label: string; tone: 'sync' | 'local' } | undefined => {
+  const connected = link?.status === 'connected'
+  const sidesFor = (transactionId: string) => {
     const share = shareByTransaction.get(transactionId)
-    return share?.kind === 'payment' ? (paymentCue(share, name, link?.status === 'connected') ?? undefined) : undefined
+    return share?.kind === 'payment' ? paymentSides(share.transactionId !== null, share.inTheirAccounts, name, connected) : undefined
+  }
+  const cueFor = (transactionId: string) => {
+    const sides = sidesFor(transactionId)
+    return sides && <AccountsCue sides={sides} />
+  }
+  const cueLabelFor = (transactionId: string) => {
+    const sides = sidesFor(transactionId)
+    return sides && accountsSummary(sides)?.label
   }
   // One list, newest first, under day headers: your transactions with them and (connected) the costs they split with you.
   type Entry = { date: string; key: string } & ({ own: (typeof rows)[number] } | { theirs: LinkedShareItem } | { theirPayment: LinkedPaymentItem } | { record: PersonShareItem })
@@ -151,18 +160,14 @@ export function PersonDetail({ contactId, onBack }: PersonDetailProps) {
             </div>
           </Card>
 
-          {linkText && <p className="person-link-note">{linkText.note}</p>}
+          {linkText?.note && <p className="person-link-note">{linkText.note}</p>}
 
           {entries.length === 0 ? (
             <Card>
               <EmptyState
                 icon={<PeopleIcon />}
                 title={`Nothing with ${name} yet`}
-                description={
-                  link
-                    ? `Open a transaction in Transactions and choose Shared… → Split to share it with them, or record a payment here. What ${name} splits with you shows up here too once you’re connected.`
-                    : 'Open a transaction in Transactions and choose Shared… → Split to share it with them, or record a payment here.'
-                }
+                description="Use Shared… → Split on a transaction in Transactions, or record a payment here."
               />
             </Card>
           ) : (
@@ -177,7 +182,8 @@ export function PersonDetail({ contactId, onBack }: PersonDetailProps) {
                       accounts={accounts}
                       showAccount={false}
                       showDate={false}
-                      note={noteFor(entry.key)}
+                      note={cueFor(entry.key)}
+                      noteLabel={cueLabelFor(entry.key)}
                       hideKind
                       neutralAmount
                       onClick={() => {
@@ -187,11 +193,32 @@ export function PersonDetail({ contactId, onBack }: PersonDetailProps) {
                       }}
                     />
                   ) : 'record' in entry ? (
-                    <RecordRow item={entry.record} name={name} connected={link?.status === 'connected'} onClick={() => setViewingRecord(entry.record.shareId)} />
+                    <SharedEntryCard
+                      title={entry.record.description}
+                      tile={{ category: null }}
+                      meta="Payment"
+                      sides={paymentSides(false, entry.record.inTheirAccounts, name, connected)}
+                      amount={entry.record.amount}
+                      currencyCode={entry.record.currencyCode}
+                      onClick={() => setViewingRecord(entry.record.shareId)}
+                    />
                   ) : 'theirs' in entry ? (
-                    <LinkedShareRow item={entry.theirs} name={name} categories={categories} onClick={() => setViewingTheirs(entry.theirs)} />
+                    <SharedEntryCard
+                      title={entry.theirs.description || 'No description'}
+                      tile={{ category: theirCategory(entry.theirs.categoryName, entry.theirs.categoryIcon, categories) }}
+                      amount={entry.theirs.transactionAmount}
+                      currencyCode={entry.theirs.currencyCode}
+                      onClick={() => setViewingTheirs(entry.theirs)}
+                    />
                   ) : (
-                    <LinkedPaymentRow item={entry.theirPayment} name={name} categories={categories} onClick={() => setViewingRecord(entry.theirPayment.shareId)} />
+                    <SharedEntryCard
+                      title={entry.theirPayment.description || 'No description'}
+                      tile={{ category: theirCategory(entry.theirPayment.categoryName, entry.theirPayment.categoryIcon, categories) }}
+                      sides={paymentSides(false, entry.theirPayment.inTheirAccounts, name, true)}
+                      amount={entry.theirPayment.transactionAmount}
+                      currencyCode={entry.theirPayment.currencyCode}
+                      onClick={() => setViewingRecord(entry.theirPayment.shareId)}
+                    />
                   )}
                 </Fragment>
               ))}
@@ -265,28 +292,10 @@ export function PersonDetail({ contactId, onBack }: PersonDetailProps) {
   )
 }
 
-/** A payment the user recorded here without a transaction: "Not in your accounts" (and, connected, whether they have it too). */
-function RecordRow({ item, name, connected, onClick }: { item: PersonShareItem; name: string; connected: boolean; onClick: () => void }) {
-  const amount = Math.abs(item.amount)
-  const sentence = item.amount < 0 ? `${name} paid you ${formatCurrency(amount, item.currencyCode)}` : `You paid ${name} ${formatCurrency(amount, item.currencyCode)}`
-  const cue = paymentCue(item, name, connected) ?? { label: 'Not in your accounts yet', tone: 'local' as const }
-  return (
-    <PaymentCard
-      description={item.description}
-      category={null}
-      note={cue}
-      amount={amount}
-      currencyCode={item.currencyCode}
-      ariaLabel={`${item.description}, ${sentence}, not in your accounts: open to link your transaction`}
-      onClick={onClick}
-    />
-  )
-}
-
-/** Whether a payment with them is in both accounts: the same cue as a group's payments and the payment view. */
-function paymentCue(item: Pick<PersonShareItem, 'transactionId' | 'inTheirAccounts'>, name: string, connected: boolean) {
-  return accountsSummary([
-    { name: 'You', you: true, status: item.transactionId ? 'in' : 'not-yet' },
-    { name, you: false, status: !connected ? 'off-frugal' : item.inTheirAccounts ? 'in' : 'not-yet' },
-  ])
+/** Both sides of a payment with them, for the AccountsCue: yours, and theirs (only when you're connected). */
+function paymentSides(yours: boolean, theirs: boolean, name: string, connected: boolean): AccountsSide[] {
+  return [
+    { name: 'You', you: true, status: yours ? 'in' : 'not-yet' },
+    { name, you: false, status: !connected ? 'off-frugal' : theirs ? 'in' : 'not-yet' },
+  ]
 }

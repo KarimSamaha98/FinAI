@@ -1,5 +1,6 @@
 import type { ExpenseGroupDetail, ExpenseGroupEntry, ExpenseGroupSummary, Money } from 'shared-types'
 import { formatCurrency } from '../../lib/formatCurrency'
+import type { PaymentSide } from '../shared/accountsStatus'
 
 /** Several amounts in different currencies: "€120.00 + US$15.00". */
 export function moneyText(list: Money[]): string {
@@ -36,3 +37,21 @@ export function groupMembersLine(group: Pick<ExpenseGroupSummary, 'otherNames'>)
   return group.otherNames.length ? `With ${group.otherNames.join(', ')}` : 'Just you so far'
 }
 
+
+/** A member's side of an entry: whether it's in their accounts (yours: which transaction), or they're not on Frugal. */
+export function entrySide(group: Pick<ExpenseGroupDetail, 'members'>, entry: ExpenseGroupEntry, memberId: string | null): PaymentSide {
+  const member = group.members.find((m) => m.id === memberId)
+  if (member?.isYou) return { name: 'You', you: true, status: entry.yourTransactionId ? 'in' : 'not-yet', transaction: entry.yourTransaction }
+  return { name: member?.displayName ?? 'Someone', you: false, status: !member?.onFrugal ? 'off-frugal' : memberId && entry.inAccountsOf.includes(memberId) ? 'in' : 'not-yet' }
+}
+
+/**
+ * Who the AccountsCue is about, on the entry's card and in its popup: both
+ * sides of a payment; for a cost, only you, when you paid it (it's the only
+ * side you can do anything about). Undefined: no cue.
+ */
+export function entrySides(group: Pick<ExpenseGroupDetail, 'members'>, entry: ExpenseGroupEntry): PaymentSide[] | undefined {
+  if (entry.kind === 'payment') return [entrySide(group, entry, entry.paidBy), entrySide(group, entry, entry.parts[0]?.memberId ?? null)]
+  const payer = entrySide(group, entry, entry.paidBy)
+  return payer.you ? [payer] : undefined
+}

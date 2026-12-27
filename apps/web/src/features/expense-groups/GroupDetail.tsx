@@ -8,19 +8,18 @@ import { IconButton } from '../../components/IconButton'
 import { Menu } from '../../components/Menu'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { SkeletonList } from '../../components/Skeleton'
-import { ChevronLeftIcon, InfoIcon, InviteIcon, LinkIcon, MoreIcon, PencilIcon, PeopleIcon, PlusIcon, SplitIcon, TransferIcon, TrashIcon } from '../../components/icons'
+import { ChevronLeftIcon, InfoIcon, InviteIcon, MoreIcon, PencilIcon, PeopleIcon, PlusIcon, SplitIcon, TransferIcon, TrashIcon } from '../../components/icons'
 import { isFxUnavailable } from '../../lib/apiClient'
-import { formatCurrency } from '../../lib/formatCurrency'
 import { expenseGroupsApi, useExpenseGroup } from '../../hooks/useExpenseGroups'
 import { TransactionDayHeader } from '../accounts/TransactionRow'
 import { PersonInitials } from '../people/PersonInitials'
 import { RenameGroupSheet } from './RenameGroupSheet'
 import { EntryEditor, type EntryPrefill } from './EntryEditor'
 import { EntryModal } from './EntryModal'
-import { accountsSummary, type AccountsSide } from '../shared/accountsStatus'
+import { SharedEntryCard } from '../shared/SharedEntryCard'
 import { GroupInviteDialog } from './GroupInviteDialog'
 import { GroupMembersSheet } from './GroupMembersSheet'
-import { memberName, paymentTitle } from './groupText'
+import { entrySides, memberName, paymentTitle } from './groupText'
 import { GroupTotals } from './GroupTotals'
 import { Balance, OtherCurrencies, StatusPill } from '../../components/Balance'
 import { TabPanel, Tabs } from '../../components/Tabs'
@@ -225,45 +224,19 @@ export function GroupView({ group, onBack }: { group: ExpenseGroupDetail; onBack
   )
 }
 
-/**
- * One transaction in the group, laid out like a transaction on a person's
- * page (TransactionRow with hideKind, neutralAmount, no date): a tile, what
- * it was, who paid it, and the whole amount as a plain size. Which way the
- * money went, and who it was for, is in the view the row opens.
- */
+/** One transaction in the group: what it was (or who paid whom), who paid it, the cue, and the whole amount. */
 function EntryRow({ entry, group, onClick }: { entry: ExpenseGroupEntry; group: ExpenseGroupDetail; onClick: () => void }) {
   const isCost = entry.kind === 'cost'
-  const title = isCost ? entry.description || 'No description' : paymentTitle(entry, group.members)
-  const meta = isCost ? `Paid by ${memberName(group.members, entry.paidBy, false)}` : 'Payment'
-  const amount = formatCurrency(entry.amount, entry.currencyCode)
-  // A payment: whether it's in both people's accounts (the same cue as a person's page).
-  const cue = isCost ? null : accountsSummary([entry.paidBy, entry.parts[0]?.memberId ?? null].map((id) => memberSide(group, entry, id)))
   return (
-    <li className="txn-item">
-      <button type="button" className="txn-row" aria-haspopup="dialog" aria-label={[title, amount, meta, cue?.label].filter(Boolean).join(', ')} onClick={onClick}>
-        <span className="txn-category group-entry-tile" aria-hidden="true">
-          {isCost ? <PeopleIcon /> : <TransferIcon />}
-        </span>
-        <span className="txn-main">
-          <span className="txn-title">
-            <span className="txn-description">{title}</span>
-          </span>
-          <span className="txn-meta">
-            <span className="txn-meta-category">{meta}</span>
-            {cue && (
-              <span className={`txn-meta-note is-${cue.tone}`}>
-                {cue.tone === 'sync' && <LinkIcon />}
-                {cue.label}
-              </span>
-            )}
-          </span>
-        </span>
-        <span className="txn-amount">{amount}</span>
-        <span className="txn-more" aria-hidden="true">
-          <MoreIcon />
-        </span>
-      </button>
-    </li>
+    <SharedEntryCard
+      title={isCost ? entry.description || 'No description' : paymentTitle(entry, group.members)}
+      tile={{ icon: isCost ? <PeopleIcon /> : <TransferIcon /> }}
+      meta={isCost ? `Paid by ${memberName(group.members, entry.paidBy, false)}` : 'Payment'}
+      sides={entrySides(group, entry)}
+      amount={entry.amount}
+      currencyCode={entry.currencyCode}
+      onClick={onClick}
+    />
   )
 }
 
@@ -274,11 +247,4 @@ export function GroupAvatar({ size }: { size?: 'lg' }) {
       <PeopleIcon />
     </span>
   )
-}
-
-/** A member's side of an entry: whether it's in their accounts, or they're not on Frugal. */
-function memberSide(group: ExpenseGroupDetail, entry: ExpenseGroupEntry, memberId: string | null): AccountsSide {
-  const member = group.members.find((m) => m.id === memberId)
-  if (member?.isYou) return { name: 'You', you: true, status: entry.yourTransactionId ? 'in' : 'not-yet' }
-  return { name: member?.displayName ?? 'Someone', you: false, status: !member?.onFrugal ? 'off-frugal' : memberId && entry.inAccountsOf.includes(memberId) ? 'in' : 'not-yet' }
 }
