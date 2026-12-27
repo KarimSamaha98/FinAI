@@ -5,8 +5,7 @@ import { Modal } from '../../components/Modal'
 import { Button } from '../../components/Button'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { SkeletonList } from '../../components/Skeleton'
-import { formatCurrency } from '../../lib/formatCurrency'
-import { formatDate } from '../../lib/formatDate'
+import { RecordView } from '../shared/RecordView'
 import { peopleApi, useSplitGroup } from '../../hooks/usePeople'
 import { SplitWizard } from './SplitWizard'
 import { PaymentRecordModal } from '../people/PaymentRecordModal'
@@ -58,23 +57,6 @@ export function SharedModal({ transactionId, accounts, onClose }: SharedModalPro
   if (editing) return <SplitWizard transactionId={transaction.id} onClose={onClose} />
 
   const openPerson = (contactId: string) => navigate(`/shared?selected=${contactId}`)
-  const personRow = (key: string, name: string, meta: string, amount: number, contactId?: string) => (
-    <div key={key} className="select-row is-static select-row--undated">
-      <span className="select-row-main">
-        <span className="select-row-title">
-          {contactId ? (
-            <button type="button" className="text-button" onClick={() => openPerson(contactId)}>
-              {name}
-            </button>
-          ) : (
-            name
-          )}
-        </span>
-        <span className="select-row-meta">{meta}</span>
-      </span>
-      <span className="mono select-row-amount">{formatCurrency(amount, currency)}</span>
-    </div>
-  )
 
   const stopDialog = (
     <ConfirmDialog
@@ -95,42 +77,35 @@ export function SharedModal({ transactionId, accounts, onClose }: SharedModalPro
 
   return (
     <>
-      <Modal
+      <RecordView
         open={!stopping}
         onClose={onClose}
         title={description}
-        description={[formatDate(transaction.date), accountName, `Shared with ${names(split.shares.map((s) => s.contactName))}`]
-          .filter(Boolean)
-          .join(' · ')}
-      >
-        <section className="sheet-section" aria-labelledby="shared-paid">
-          <h3 id="shared-paid" className="sheet-section-title">
-            Who paid
-          </h3>
-          <div className="select-table">
-            {personRow('paid', 'You', accountName ?? 'You paid it all', Math.abs(transaction.amount))}
-          </div>
-        </section>
-
-        <section className="sheet-section" aria-labelledby="shared-split">
-          <h3 id="shared-split" className="sheet-section-title">
-            How it’s split
-          </h3>
-          <div className="select-table">
-            {personRow('me', 'You', 'Your part', Math.abs(split.myShare))}
-            {split.shares.map((share) => personRow(share.shareId, share.contactName, 'Their part', Math.abs(share.amount), share.contactId))}
-          </div>
-        </section>
-
-        <div className="sheet-actions sheet-actions--split">
-          <Button variant="danger" onClick={() => setStopping(true)}>
-            Stop sharing
-          </Button>
-          <Button variant="primary" onClick={() => setEditing(true)}>
-            Edit split
-          </Button>
-        </div>
-      </Modal>
+        date={transaction.date}
+        context={`With ${names(split.shares.map((s) => s.contactName))}`}
+        currencyCode={currency}
+        sides={[{ name: 'You', you: true, status: 'in' }]}
+        sections={[
+          { title: 'Who paid', lines: [{ key: 'paid', name: 'You', meta: accountName ?? 'Paid it all', amount: Math.abs(transaction.amount) }] },
+          {
+            title: 'How it’s split',
+            lines: [
+              { key: 'me', name: 'You', meta: 'Your part', amount: Math.abs(split.myShare) },
+              ...split.shares.map((share) => ({ key: share.shareId, name: share.contactName, meta: 'Their part', amount: Math.abs(share.amount), onOpen: () => openPerson(share.contactId) })),
+            ],
+          },
+        ]}
+        actions={
+          <>
+            <Button variant="danger" onClick={() => setStopping(true)}>
+              Stop sharing
+            </Button>
+            <Button variant="primary" onClick={() => setEditing(true)}>
+              Edit split
+            </Button>
+          </>
+        }
+      />
       {stopDialog}
     </>
   )

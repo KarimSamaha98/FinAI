@@ -5557,7 +5557,7 @@ dialog::backdrop {
   color: var(--text-muted);
 }
 
-/* "In sync" / "Only in your books" at the end of a transaction's meta line. */
+/* The AccountsCue (under a popup title) and LinkCue (a card's only cue): an icon + a label. */
 .txn-meta-note {
   display: inline-flex;
   align-items: center;
@@ -5566,6 +5566,7 @@ dialog::backdrop {
 }
 
 .txn-meta-note svg {
+  flex: none;
   width: 0.75rem;
   height: 0.75rem;
 }
@@ -5574,19 +5575,22 @@ dialog::backdrop {
   color: var(--accent-text);
 }
 
-.txn-meta-note.is-local {
+/* Only some of the people on it have linked their transaction (link), or no one has (broken link). */
+.txn-meta-note.is-partial,
+.txn-meta-note.is-none {
   color: var(--text-muted);
 }
 
-/* A reimbursement the other person recorded that the user hasn't linked yet: waiting on the user. */
-.txn-meta-note.is-recorded {
+/* LinkCue: the user can link their transaction to it. */
+.txn-meta-note.is-action {
   color: var(--status-attention);
 }
 
-/* A payment's "In both accounts" / "Only in your accounts" line (PaymentView). */
-.payment-view-status {
+/* The AccountsCue under a RecordView title. */
+.record-view-status {
   margin: 0;
   font: var(--type-footnote);
+  color: var(--text-muted);
 }
 
 .add-person-hint {

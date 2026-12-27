@@ -24,8 +24,8 @@ interface LinkTransactionSectionProps {
   error?: string | null
   selectedId: string | null
   onPick: (candidate: LinkCandidate) => void
-  /** Under the title: why link, and what to pick. */
-  hint: ReactNode
+  /** Under the title, only when something needs saying. */
+  hint?: ReactNode
   /** When there's nothing to link yet. */
   emptyText: string
   title?: string
@@ -44,7 +44,7 @@ export function LinkTransactionSection({ candidates, loading, error, selectedId,
       <h3 id="link-transaction-title" className="sheet-section-title">
         {title}
       </h3>
-      <p className="add-person-hint">{hint}</p>
+      {hint && <p className="add-person-hint">{hint}</p>}
       {error ? (
         <Alert variant="error">{error}</Alert>
       ) : loading ? (

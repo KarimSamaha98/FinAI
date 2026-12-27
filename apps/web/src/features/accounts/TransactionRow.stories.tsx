@@ -3,7 +3,8 @@ import type { DisplayRow, MonthSplit } from 'shared-types'
 import { fn } from 'storybook/test'
 import { Fragment } from 'react'
 import { TransactionDayHeader, TransactionRow } from './TransactionRow'
-import { LinkedPaymentRow } from '../people/LinkedPaymentRow'
+import { SharedEntryCard } from '../shared/SharedEntryCard'
+import { theirCategory } from '../shared/theirCategory'
 import { accounts, categories, groceries as costcoRun, rows, samPayment, samRecordedPayback, tickets } from '../../stories/fixtures'
 
 const [groceries, , , rent, , salary] = categories
@@ -172,29 +173,26 @@ export const List: Story = {
 }
 
 /**
- * On a connected person's page everything syncs, so only **paybacks** carry
- * a note:
- * - **Confirmed by both**: each of you has a transaction for it (it counts once);
- * - **Only you recorded it**: theirs isn't linked yet;
- * - **Only Sam recorded it**: their payback, shown with your cards
- *   (`LinkedPaymentRow`, attention colour); opening it offers *Link your transaction*.
+ * A person's page: cards carry **no** accounts label (that's in the popup a
+ * card opens). The one cue is **Link your transaction** (`LinkCue`), and only
+ * when the user can do it: a payment someone recorded (they, or you) without
+ * your transaction behind it (`SharedEntryCard` with `linkable`). Your own
+ * transactions are already yours, so they never carry it.
  *
- * Splits carry no note. Every card shows the full amount, neutral.
+ * Every card shows the full amount, neutral.
  */
-export const PaybackNotes: Story = {
+export const LinkCueOnAPersonsPage: Story = {
   render: (args) => (
     <>
-      <TransactionRow {...args} row={samPayment} showAccount={false} showDate hideKind neutralAmount note={{ label: 'Confirmed by both', tone: 'sync' }} />
-      <TransactionRow
-        {...args}
-        row={{ ...samPayment, sourceTransactionIds: ['00000000-0000-4000-8000-000000000390'], description: 'E-transfer to Sam Lee', amount: -30, date: '2026-11-29' }}
-        showAccount={false}
-        showDate
-        hideKind
-        neutralAmount
-        note={{ label: 'Only you recorded it', tone: 'local' }}
+      <TransactionRow {...args} row={samPayment} showAccount={false} showDate hideKind neutralAmount />
+      <SharedEntryCard
+        title={samRecordedPayback.description}
+        tile={{ category: theirCategory(samRecordedPayback.categoryName, samRecordedPayback.categoryIcon, categories) }}
+        linkable
+        amount={samRecordedPayback.transactionAmount}
+        currencyCode={samRecordedPayback.currencyCode}
+        onClick={() => {}}
       />
-      <LinkedPaymentRow item={samRecordedPayback} name="Sam" categories={categories} onClick={() => {}} />
       <TransactionRow {...args} row={costcoRun} showAccount={false} showDate hideKind neutralAmount />
       <TransactionRow {...args} row={tickets} showAccount={false} showDate hideKind neutralAmount />
     </>

@@ -179,6 +179,17 @@ export function LinkIcon() {
   )
 }
 
+/** A broken link: nothing linked yet (the AccountsCue's "Not in anyone’s accounts yet"). */
+export function UnlinkIcon() {
+  return (
+    <Icon>
+      <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07" />
+      <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07" />
+      <path d="M4 4l16 16" />
+    </Icon>
+  )
+}
+
 /** Six-dot grip: the "drag to arrange" handle. */
 export function GripIcon() {
   return (

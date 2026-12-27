@@ -59,7 +59,7 @@ export function SharedPage() {
     <Page width="wide">
       <PageHeader
         title="Shared"
-        description="Your groups for trips and events, and everyone you split costs with: where you stand with each."
+        description="Where you stand with your groups and people."
         privacyToggle
         actions={
           <>
@@ -98,7 +98,7 @@ export function SharedPage() {
           <EmptyState
             icon={<PeopleIcon />}
             title="Nothing shared yet"
-            description="Open a group for a trip or an event and everyone adds what they paid, or add a person to split costs with one by one."
+            description="Start a group for a trip or an event, or add a person to split costs with."
             action={
               <div className="sheet-actions">
                 <Button variant="secondary" onClick={() => setCreatingGroup(true)}>
@@ -123,7 +123,7 @@ export function SharedPage() {
             <PersonDetail key={selected} contactId={selected} onBack={() => updateParams({ selected: null })} />
           ) : (
             <Card className="people-page-placeholder">
-              <EmptyState icon={<PeopleIcon />} title="Pick a group or someone" description="See your balance and everything you share." />
+              <EmptyState icon={<PeopleIcon />} title="Pick a group or someone" />
             </Card>
           )}
         </div>
@@ -158,7 +158,7 @@ function PeopleList({ contacts, balanceById, currency, selectedId, onSelect }: P
         People
       </h2>
       {contacts.length === 0 ? (
-        <p className="shared-section-hint">Add someone to split costs with one by one, outside any group.</p>
+        <p className="shared-section-hint">Add someone to split costs with.</p>
       ) : (
         <ul className="shared-list">
           {contacts.map((contact) => (

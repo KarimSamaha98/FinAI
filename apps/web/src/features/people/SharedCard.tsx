@@ -40,7 +40,7 @@ export function SharedCard() {
     <Card className="people-card" title="Shared" flush={!empty}>
       {empty ? (
         <p className="people-card-empty">
-          You’re settled up with everyone. Open a group for a trip or an event on Shared, or split a transaction from Transactions.
+          You’re settled up with everyone.
         </p>
       ) : (
         <>
