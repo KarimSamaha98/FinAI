@@ -174,7 +174,7 @@ function SplitFlow({ main, split, onClose }: SplitFlowProps) {
             <h2>Who’s in on it?</h2>
             <ContactPicker multiple selectedIds={people.map((p) => p.contactId)} onChange={setSelected} />
             <p className="wizard-hint">
-              Each person’s part adds to what they owe you. When they pay you back, use “Someone paid you back” on that money.
+              Each person’s part adds to what they owe you. When they pay you back, use Shared… → Someone paid you back on that money.
             </p>
           </section>
           {error && <Alert variant="error">{error}</Alert>}
