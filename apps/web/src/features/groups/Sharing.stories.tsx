@@ -2,9 +2,10 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { SharedModal } from './SharedModal'
 import { SplitWizard } from './SplitWizard'
 import { PayBackWizard } from './PayBackWizard'
+import { SharedActionSheet } from '../shared/SharedActionSheet'
 import { SettleUpWizard } from '../people/SettleUpWizard'
 import { withApiData } from '../../stories/apiData'
-import { accounts, accountSummaries, categories, contacts, dinnerSplit, linkedSam, paidSamBack, paymentCandidates, peopleSummary, priyaSummary, samPaymentConfirmed, samPaymentSplit, samRecordedPayback } from '../../stories/fixtures'
+import { accounts, accountSummaries, categories, contacts, groupSummaries, dinnerSplit, linkedSam, paidSamBack, paymentCandidates, peopleSummary, priyaSummary, samPaymentConfirmed, samPaymentSplit, samRecordedPayback } from '../../stories/fixtures'
 
 /**
  * Sharing money you paid out with people, and reimbursements. Money out is
@@ -89,7 +90,7 @@ export const PaidBackAlreadyRecorded: Story = {
       '/contacts': [linkedSam, ...contacts.slice(1)],
       '/people': peopleSummary,
       [`/people/payments/open?transaction=${paymentCandidates[1].id}`]: [
-        { shareId: samRecordedPayback.shareId, contactId: linkedSam.id, date: '2026-11-28', description: 'E-transfer to Demo', currencyCode: 'USD', transactionAmount: -20, likely: true },
+        { kind: 'payment', shareId: samRecordedPayback.shareId, contactId: linkedSam.id, group: null, mine: false, date: '2026-11-28', description: 'E-transfer to Demo', currencyCode: 'USD', transactionAmount: -20, likely: true },
       ],
     }),
   ],
@@ -117,4 +118,28 @@ export const NoOneOwes: Story = {
 export const SettleUp: Story = {
   decorators: [data],
   render: () => <SettleUpWizard summary={priyaSummary} onClose={() => {}} />,
+}
+
+/**
+ * "Shared…" on money out: what's already recorded in Shared that's the same
+ * money (here a cost you paid in a group, recorded by someone else, and one
+ * you recorded with Priya), then the new things it can be.
+ */
+export const SharedActionsAlreadyRecorded: Story = {
+  decorators: [
+    withApiData({
+      '/contacts': contacts,
+      [`/people/entries/open?transaction=${paymentCandidates[0].id}`]: [
+        { kind: 'cost', shareId: samRecordedPayback.shareId, contactId: null, group: { groupId: groupSummaries[0].id, groupName: groupSummaries[0].name, otherName: 'Sam Lee' }, date: '2026-11-26', description: 'Cabin groceries', currencyCode: 'USD', transactionAmount: -30, likely: true, mine: false },
+        { kind: 'cost', shareId: dinnerSplit.transaction.id, contactId: priya.id, group: null, date: '2026-10-02', description: 'Concert tickets', currencyCode: 'USD', transactionAmount: -30, likely: false, mine: true },
+      ],
+    }),
+  ],
+  render: () => <SharedActionSheet transaction={{ id: paymentCandidates[0].id, description: 'Grocery Mart', amount: -30, currencyCode: 'USD' }} onChoose={() => {}} onClose={() => {}} />,
+}
+
+/** "Shared…" on money in with nothing recorded yet: only the new things it can be. */
+export const SharedActionsMoneyIn: Story = {
+  decorators: [withApiData({ '/contacts': contacts, [`/people/entries/open?transaction=${paymentCandidates[1].id}`]: [] })],
+  render: () => <SharedActionSheet transaction={{ id: paymentCandidates[1].id, description: 'Cash deposit', amount: 20, currencyCode: 'USD' }} onChoose={() => {}} onClose={() => {}} />,
 }
