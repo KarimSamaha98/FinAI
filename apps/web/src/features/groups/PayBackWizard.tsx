@@ -6,7 +6,6 @@ import { EmptyState } from '../../components/EmptyState'
 import { SkeletonList } from '../../components/Skeleton'
 import { PeopleIcon } from '../../components/icons'
 import { formatCurrency } from '../../lib/formatCurrency'
-import { formatDate } from '../../lib/formatDate'
 import { apiErrorMessage, peopleApi, useContacts, useOpenPayments, usePeople } from '../../hooks/usePeople'
 import { expenseGroupsApi, useExpenseGroup, useExpenseGroups } from '../../hooks/useExpenseGroups'
 import { PersonInitials } from '../people/PersonInitials'
@@ -156,11 +155,6 @@ export function PayBackWizard({ transaction, currentContactId, onClose }: PayBac
           <EmptyState
             icon={<PeopleIcon />}
             title={incoming ? `No one owes you anything in ${currency}` : `You don’t owe anyone anything in ${currency}`}
-            description={
-              incoming
-                ? 'Split an expense with people or in a group first; then money they send you can come off what they owe.'
-                : 'When someone splits a cost with you, or you owe in a group, money you send them can come off what you owe.'
-            }
           />
         ) : (
           <section className="wizard-question">
@@ -234,9 +228,6 @@ export function PayBackWizard({ transaction, currentContactId, onClose }: PayBac
                   <SkeletonList rows={2} />
                 ) : (
                   <>
-                    <p className="wizard-hint">
-                      It’s recorded in the group as {formatCurrency(Math.abs(transaction.amount), currency)} on {formatDate(transaction.date)}, the same as this transaction, and linked to it.
-                    </p>
                     <div className="option-list" role="radiogroup" aria-label={incoming ? 'Who paid you' : 'Who you paid'}>
                       {groupMembers.map((m) => {
                         const checked = memberId === m.id

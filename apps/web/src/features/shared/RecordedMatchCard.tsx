@@ -1,5 +1,4 @@
 import type { PaymentMatch } from 'shared-types'
-import { formatCurrency } from '../../lib/formatCurrency'
 import { formatDate } from '../../lib/formatDate'
 import { PersonInitials } from '../people/PersonInitials'
 import { GroupAvatar } from '../expense-groups/GroupDetail'
@@ -26,9 +25,9 @@ export function RecordedMatchCard({ match: m, contactName, incoming, checked, on
   const detail = [
     m.group ? m.group.groupName : `With ${other}`,
     m.kind === 'cost' ? 'You paid' : m.description !== 'Payment' ? m.description : null,
-    m.mine ? 'Recorded by you' : `Recorded by ${other}`,
+    // Only someone else's record is worth saying (as in the popups); the amount is the transaction's, already in the title bar.
+    m.mine ? null : `Recorded by ${other}`,
     formatDate(m.date),
-    formatCurrency(Math.abs(m.transactionAmount), m.currencyCode),
     m.likely ? null : 'a while apart',
   ]
   return (

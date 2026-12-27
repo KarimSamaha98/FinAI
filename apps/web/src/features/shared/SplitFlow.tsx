@@ -71,7 +71,7 @@ export function SplitFlow({ transaction, onClose, onPickPeople }: { transaction:
             <h3 id="split-recorded-title" className="sheet-section-title">
               Already recorded
             </h3>
-            <p className="add-person-hint">The same {amount}, recorded in Shared as paid by you, without your transaction. Link this one to it, so it counts once.</p>
+            <p className="add-person-hint">Link this transaction to one, so it counts once.</p>
             <div className="option-list" role="radiogroup" aria-label="Already recorded">
               {costs.map((m) => (
                 <RecordedMatchCard
@@ -93,7 +93,7 @@ export function SplitFlow({ transaction, onClose, onPickPeople }: { transaction:
         </h3>
         <ul className="shared-list" aria-label="With people">
           <li>
-            <SharedRow avatar={<GroupAvatar />} title="People" subtitle="One or more people: their parts add to what they owe you" onClick={onPickPeople} />
+            <SharedRow avatar={<GroupAvatar />} title="People" subtitle="One or more people" onClick={onPickPeople} />
           </li>
         </ul>
       </section>
@@ -104,7 +104,7 @@ export function SplitFlow({ transaction, onClose, onPickPeople }: { transaction:
         {loading ? (
           <SkeletonList rows={3} />
         ) : active.length === 0 ? (
-          <EmptyState icon={<PeopleIcon />} title="No groups yet" description="Open one for a trip or an event, then add this to it." />
+          <EmptyState icon={<PeopleIcon />} title="No groups yet" description="Start one with New group." />
         ) : (
           <ul className="shared-list" aria-label="Your groups">
             {active.map((g) => (
@@ -115,7 +115,6 @@ export function SplitFlow({ transaction, onClose, onPickPeople }: { transaction:
           </ul>
         )}
       </section>
-      <p className="add-person-hint">Either way, choose who it’s for next. Only your part counts in Insights.</p>
       {error && <Alert variant="error">{error}</Alert>}
       <div className="sheet-actions">
         <Button variant="secondary" onClick={() => setCreating(true)}>

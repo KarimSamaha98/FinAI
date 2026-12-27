@@ -32,8 +32,8 @@ export function SharedActionSheet({ transaction, onChoose, onClose }: SharedActi
   return (
     <Modal open onClose={onClose} title="Shared" description={`${transaction.description || 'Untitled'} · ${formatCurrency(transaction.amount, transaction.currencyCode)}`}>
       <div className="wizard-choices">
-        <ChoiceCard icon={<PeopleIcon />} title="Split" detail="A cost shared with people or in a group (a trip, an event)." selected={false} onSelect={() => onChoose('split')} />
-        <ChoiceCard icon={<TransferIcon />} title="Pay back" detail="Money you sent someone you owe, a person or in a group." selected={false} onSelect={() => onChoose('payback')} />
+        <ChoiceCard icon={<PeopleIcon />} title="Split" detail="With people or in a group" selected={false} onSelect={() => onChoose('split')} />
+        <ChoiceCard icon={<TransferIcon />} title="Pay back" detail="To someone you owe" selected={false} onSelect={() => onChoose('payback')} />
       </div>
       <div className="sheet-actions">
         <Button variant="secondary" onClick={onClose}>
