@@ -3,6 +3,7 @@ import { SharedModal } from './SharedModal'
 import { SplitWizard } from './SplitWizard'
 import { PayBackWizard } from './PayBackWizard'
 import { SharedActionSheet } from '../shared/SharedActionSheet'
+import { AddToGroupFlow } from '../expense-groups/AddToGroupFlow'
 import { SettleUpWizard } from '../people/SettleUpWizard'
 import { withApiData } from '../../stories/apiData'
 import { accounts, accountSummaries, categories, contacts, groupSummaries, dinnerSplit, linkedSam, paidSamBack, paymentCandidates, peopleSummary, priyaSummary, samPaymentConfirmed, samPaymentSplit, samRecordedPayback } from '../../stories/fixtures'
@@ -142,4 +143,16 @@ export const SharedActionsAlreadyRecorded: Story = {
 export const SharedActionsMoneyIn: Story = {
   decorators: [withApiData({ '/contacts': contacts, [`/people/entries/open?transaction=${paymentCandidates[1].id}`]: [] })],
   render: () => <SharedActionSheet transaction={{ id: paymentCandidates[1].id, description: 'Cash deposit', amount: 20, currencyCode: 'USD' }} onChoose={() => {}} onClose={() => {}} />,
+}
+
+/** Shared… → Split on money out: one choice, who it's with: people (the split wizard) or one of your groups. */
+export const SplitWithPeopleOrGroup: Story = {
+  decorators: [withApiData({ '/expense-groups': groupSummaries })],
+  render: () => (
+    <AddToGroupFlow
+      transaction={dinnerSplit.transaction}
+      onPickPeople={() => {}}
+      onClose={() => {}}
+    />
+  ),
 }

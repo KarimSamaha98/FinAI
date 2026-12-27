@@ -160,8 +160,8 @@ export function PersonDetail({ contactId, onBack }: PersonDetailProps) {
                 title={`Nothing with ${name} yet`}
                 description={
                   link
-                    ? `Open a transaction in Transactions and choose Shared… → Split with people to share it with them, or record a payment here. What ${name} splits with you shows up here too once you’re connected.`
-                    : 'Open a transaction in Transactions and choose Shared… → Split with people to share it with them, or record a payment here.'
+                    ? `Open a transaction in Transactions and choose Shared… → Split to share it with them, or record a payment here. What ${name} splits with you shows up here too once you’re connected.`
+                    : 'Open a transaction in Transactions and choose Shared… → Split to share it with them, or record a payment here.'
                 }
               />
             </Card>

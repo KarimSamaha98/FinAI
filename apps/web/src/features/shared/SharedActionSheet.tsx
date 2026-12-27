@@ -19,7 +19,7 @@ export interface SharedActionTransaction {
   currencyCode: string
 }
 
-/** Something new to do with it in Shared, handed to the existing wizards. */
+/** Something new to do with it in Shared, handed to the existing wizards (split: with people or in a group, money out). */
 export type SharedAction = 'split' | 'payback' | 'group'
 
 interface SharedActionSheetProps {
@@ -34,9 +34,9 @@ interface SharedActionSheetProps {
  * - **Already recorded**: costs the user paid and payments (with a person or
  *   in a group) that are the same money and have no transaction of theirs
  *   yet. Linking puts this transaction behind it, so it counts once.
- * - **Or something new**: money out is split with people, pays someone back
- *   or goes into a group; money in is someone paying the user back or a
- *   payment in a group. Each opens its own wizard.
+ * - **Or something new**: money out is split (with people or in a group,
+ *   one choice) or pays someone back; money in is someone paying the user
+ *   back or a payment in a group. Each opens its own wizard.
  */
 export function SharedActionSheet({ transaction, onChoose, onClose }: SharedActionSheetProps) {
   const { matches, loading, error: loadError } = useOpenEntries(transaction.id)
@@ -88,9 +88,8 @@ export function SharedActionSheet({ transaction, onChoose, onClose }: SharedActi
 
   const actions: { action: SharedAction; title: string; detail: string }[] = out
     ? [
-        { action: 'split', title: 'Split with people', detail: 'Their parts add to what they owe you.' },
+        { action: 'split', title: 'Split', detail: 'With people, or in a group (a trip, an event).' },
         { action: 'payback', title: 'You paid someone back', detail: 'All of it comes off what you owe them.' },
-        { action: 'group', title: 'Add to a group', detail: 'A cost you paid on a trip or an event.' },
       ]
     : [
         { action: 'payback', title: 'Someone paid you back', detail: 'All of it comes off what they owe you.' },

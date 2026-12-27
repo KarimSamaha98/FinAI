@@ -147,6 +147,8 @@ export function AccountsScreen() {
   const [addingToGroup, setAddingToGroup] = useState<Transaction | null>(null)
   // "Shared…": the sheet that leads to all of the above, or links to what's already recorded.
   const [sharedActions, setSharedActions] = useState<Transaction | null>(null)
+  // Shared… → Split: who it's with, people or a group.
+  const [splitting, setSplitting] = useState<Transaction | null>(null)
   const [actionRow, setActionRow] = useState<{ row: DisplayRow; anchor: HTMLElement } | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
 
@@ -666,9 +668,19 @@ export function AccountsScreen() {
           onChoose={(action) => {
             const transaction = sharedActions
             setSharedActions(null)
-            if (action === 'split') setSharing({ transactionId: transaction.id })
+            if (action === 'split') setSplitting(transaction)
             else if (action === 'payback') setPayingBack(transaction)
             else setAddingToGroup(transaction)
+          }}
+        />
+      )}
+      {splitting && (
+        <AddToGroupFlow
+          transaction={splitting}
+          onClose={() => setSplitting(null)}
+          onPickPeople={() => {
+            setSharing({ transactionId: splitting.id })
+            setSplitting(null)
           }}
         />
       )}

@@ -132,7 +132,7 @@ export function GroupView({ group, onBack }: { group: ExpenseGroupDetail; onBack
               <EmptyState
                 icon={<SplitIcon />}
                 title="No transactions yet"
-                description="Add what each of you paid, and who it was for. Frugal works out who owes whom. You can also add one of your own transactions from Transactions: Shared… → Add to a group."
+                description="Add what each of you paid, and who it was for. Frugal works out who owes whom. You can also add one of your own transactions from Transactions: Shared… → Split."
                 action={
                   <Button variant="primary" onClick={() => setEditing({ kind: 'cost' })}>
                     Add transaction
