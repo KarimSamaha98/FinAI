@@ -5557,7 +5557,7 @@ dialog::backdrop {
   color: var(--text-muted);
 }
 
-/* "In sync" / "Only in your books" at the end of a transaction's meta line. */
+/* The AccountsCue: the same icon + label on every card and under every popup title in Shared. */
 .txn-meta-note {
   display: inline-flex;
   align-items: center;
@@ -5566,6 +5566,7 @@ dialog::backdrop {
 }
 
 .txn-meta-note svg {
+  flex: none;
   width: 0.75rem;
   height: 0.75rem;
 }
@@ -5574,7 +5575,7 @@ dialog::backdrop {
   color: var(--accent-text);
 }
 
-/* Only some of the people on it have linked their transaction; or no one has (no icon). */
+/* Only some of the people on it have linked their transaction (link), or no one has (broken link). */
 .txn-meta-note.is-partial,
 .txn-meta-note.is-none {
   color: var(--text-muted);
@@ -5584,6 +5585,7 @@ dialog::backdrop {
 .record-view-status {
   margin: 0;
   font: var(--type-footnote);
+  color: var(--text-muted);
 }
 
 .add-person-hint {

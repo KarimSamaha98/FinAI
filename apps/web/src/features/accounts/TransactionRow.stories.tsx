@@ -178,7 +178,7 @@ export const List: Story = {
  * same one every card and popup in Shared uses.
  * - **In both accounts** (accent link icon): each of you has a transaction for it;
  * - **Only in your accounts** (muted link icon): theirs isn't linked yet;
- * - **Only in Sam's accounts**: their payback, not yet in yours
+ * - **Only in Sam's accounts** (muted link icon): their payback, not yet in yours
  *   (`SharedEntryCard`); opening it offers *Link transaction*.
  *
  * Splits carry no note: they're made from the payer's transaction. Every card shows the full amount, neutral.

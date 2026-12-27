@@ -14,8 +14,8 @@ import { LinkTransactionSection } from './LinkTransactionSection'
  * - **Title**: who paid whom, from your side. **Subtitle**: the date, where
  *   (the group, or "With *name*"), and who recorded it when that isn't you.
  * - **Status** (`AccountsCue`, the same cue on every card): *In both accounts*, *Only in your accounts*, *Only in
- *   Sam's accounts*, *Not in anyone's accounts yet*. Someone not on Frugal
- *   can't link, so only your side counts then.
+ *   Sam's accounts*, *Not in anyone's accounts yet*. The same four for a
+ *   person and a group. Someone not on Frugal can't link, so they never hold it back.
  * - **Who paid / Who got it**: each side with the amount and its status.
  *   Yours shows **your own transaction** (what, which account, when); theirs
  *   only says whether it's in their accounts (it stays private).
@@ -84,7 +84,7 @@ export const InAGroupNotLinked: Story = {
   },
 }
 
-/** Sam isn't on Frugal: only your side can be in accounts, so that's all the status says. */
+/** Sam isn't on Frugal, so your transaction alone makes it "In both accounts". */
 export const NotOnFrugal: Story = {
   args: {
     title: 'You paid Sam',
