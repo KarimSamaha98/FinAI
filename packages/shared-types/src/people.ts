@@ -307,6 +307,12 @@ export const PersonShareSchema = z.object({
   /** Signed like a balance: + they owe the user, − they paid the user back. */
   amount: z.number(),
   kind: ShareKindSchema,
+  /**
+   * A payment: its own record in the ledger with the person (date, amount,
+   * currency), with each person's transaction linked to it or not. Unlinking
+   * keeps the payment.
+   */
+  record: z.boolean(),
 });
 export type PersonShare = z.infer<typeof PersonShareSchema>;
 
@@ -397,7 +403,8 @@ export type PeopleSummary = z.infer<typeof PeopleSummarySchema>;
 /** A person's share of one transaction, for their page. */
 export const PersonShareItemSchema = z.object({
   shareId: z.string().uuid(),
-  transactionId: z.string().uuid(),
+  /** null: a payment recorded in Shared that isn't linked to a transaction (yet). */
+  transactionId: z.string().uuid().nullable(),
   date: z.string().date(),
   description: z.string(),
   currencyCode: CurrencyCodeSchema,
@@ -410,6 +417,12 @@ export const PersonShareItemSchema = z.object({
    * "Recorded by …"). null: a split, or not connected.
    */
   match: z.enum(["matched", "recorded"]).nullable(),
+  /** A payment (every payment is its own record; see PersonShare.record). */
+  record: z.boolean(),
+  /** The user recorded it (else the person did, and the user linked their transaction to it). Only whoever recorded it can change it. */
+  recordedByYou: z.boolean(),
+  /** The person has their own transaction on it. */
+  inTheirAccounts: z.boolean(),
 });
 export type PersonShareItem = z.infer<typeof PersonShareItemSchema>;
 
@@ -451,10 +464,12 @@ export const LinkedPaymentItemSchema = z.object({
   currencyCode: CurrencyCodeSchema,
   /** Their transaction's amount (− they paid it out, + they received it). */
   transactionAmount: z.number(),
-  /** Signed like the user's balance: + they paid the user back (the user owes less… or is owed more), − the user paid them. */
+  /** Signed like the user's balance: − they paid the user, + the user paid them. */
   amount: z.number(),
   categoryName: z.string().nullable(),
   categoryIcon: z.string().nullable(),
+  /** They have their own transaction on it. */
+  inTheirAccounts: z.boolean(),
 });
 export type LinkedPaymentItem = z.infer<typeof LinkedPaymentItemSchema>;
 
@@ -464,15 +479,24 @@ export type LinkedPaymentItem = z.infer<typeof LinkedPaymentItemSchema>;
  * their side. likely: dated within a week of it.
  */
 export const PaymentMatchSchema = z.object({
+  /** The entry's id (link with PUT /people/payments/:shareId/transaction, or the group's link endpoint). */
   shareId: z.string().uuid(),
-  /** The user's contact for the person who recorded it. */
-  contactId: z.string().uuid(),
+  /** The user's person it's with (null: a payment in a group). */
+  contactId: z.string().uuid().nullable(),
+  /**
+   * A payment in a group (a trip, an event) the user paid or received: the
+   * group, and the other member's name there. Link with
+   * PUT /expense-groups/:groupId/entries/:shareId/transaction.
+   */
+  group: z.object({ groupId: z.string().uuid(), groupName: z.string(), otherName: z.string() }).nullable(),
   date: z.string().date(),
   description: z.string(),
   currencyCode: CurrencyCodeSchema,
   /** Their transaction's amount. */
   transactionAmount: z.number(),
   likely: z.boolean(),
+  /** The user recorded it (else the other person did). */
+  mine: z.boolean(),
 });
 export type PaymentMatch = z.infer<typeof PaymentMatchSchema>;
 
@@ -501,9 +525,15 @@ export type PersonDetail = z.infer<typeof PersonDetailSchema>;
  * - new: a new transaction on an account, then shared with them.
  */
 export const SettleUpInputSchema = z.discriminatedUnion("method", [
-  z.object({ method: z.literal("match"), transactionId: z.string().uuid() }),
+  z.object({
+    method: z.literal("match"),
+    transactionId: z.string().uuid(),
+    /** Who paid; absent: whoever owes, from the balance. */
+    theyPaid: z.boolean().optional(),
+  }),
   z.object({
     method: z.literal("new"),
+    theyPaid: z.boolean().optional(),
     accountId: z.string().uuid(),
     amount: z.number().positive(),
     date: z.string().date(),
@@ -525,6 +555,67 @@ export const SettleUpCandidateSchema = z.object({
   accountName: z.string().nullable(),
 });
 export type SettleUpCandidate = z.infer<typeof SettleUpCandidateSchema>;
+
+// ── Payments recorded in Shared ────────────────────────────────────────────
+
+/**
+ * Records a payment with a person in Shared, like a group payment: who paid,
+ * how much, in what currency, when. It counts in the balance at once. With
+ * transactionId it's linked to the user's transaction straight away;
+ * otherwise it can be linked later (PUT /people/payments/:shareId/transaction).
+ */
+export const RecordPaymentInputSchema = z.object({
+  /** True: they paid the user. False: the user paid them. */
+  theyPaid: z.boolean(),
+  amount: z.number().positive(),
+  currencyCode: CurrencyCodeSchema,
+  date: z.string().date(),
+  /** A note ("Cash at dinner"); empty: "Payment". */
+  description: z.string().trim().max(200).optional(),
+  transactionId: z.string().uuid().optional(),
+});
+export type RecordPaymentInput = z.infer<typeof RecordPaymentInputSchema>;
+
+/** Edits a payment recorded in Shared. Who paid, amount and currency only while no transaction is linked. */
+export const UpdatePaymentInputSchema = RecordPaymentInputSchema.omit({ transactionId: true }).partial();
+export type UpdatePaymentInput = z.infer<typeof UpdatePaymentInputSchema>;
+
+export const LinkPaymentTransactionInputSchema = z.object({ transactionId: z.string().uuid() });
+export type LinkPaymentTransactionInput = z.infer<typeof LinkPaymentTransactionInputSchema>;
+
+/** One payment with a person, as its view shows it (GET /people/payments/:shareId). */
+export const PaymentRecordSchema = z.object({
+  shareId: z.string().uuid(),
+  contactId: z.string().uuid(),
+  contactName: z.string(),
+  /** True: they paid the user. */
+  theyPaid: z.boolean(),
+  /** A magnitude. */
+  amount: z.number(),
+  currencyCode: CurrencyCodeSchema,
+  date: z.string().date(),
+  description: z.string(),
+  /** Always true now: every payment is its own record in the ledger with the person. */
+  record: z.boolean(),
+  /** The user recorded it: they can edit or delete it. Anyone can link their own transaction. */
+  recordedByYou: z.boolean(),
+  /** The person has their own transaction on it (then who paid, amount and currency are fixed). */
+  inTheirAccounts: z.boolean(),
+  /** The user's transaction for it, if any. */
+  transaction: z
+    .object({
+      id: z.string().uuid(),
+      date: z.string().date(),
+      description: z.string(),
+      accountName: z.string().nullable(),
+    })
+    .nullable(),
+  /** Whether the person is connected (then each side can have its own record). */
+  connected: z.boolean(),
+  /** The person's side: they recorded it or have their transaction on it (description says which). */
+  theirs: z.object({ date: z.string().date(), description: z.string(), transactionAmount: z.number() }).nullable(),
+});
+export type PaymentRecord = z.infer<typeof PaymentRecordSchema>;
 
 // ── Calculations shared by the web and the API ─────────────────────────────
 

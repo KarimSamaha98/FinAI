@@ -25,7 +25,7 @@ own transactions (links and transfers).
 | **Add transaction** | A two-step wizard like **Split with people** (`SplitWizard`). **Details**, laid out like Transactions' **Add transaction** form: Amount and Currency, Description, Paid by (any member) and Date. **Split**: "How is it split?", **Equal** / **Amount** / **%**, one `PersonCard` per member (Your share / Their share) with **Include** (Equal) or a field, each part live to the cent. Leftover cents go to the first members in. |
 | **Record a payment** | From, to, amount, currency, date, an optional note. Any member can record any payment, for example Priya paying the user in cash. |
 | **A transaction in a group** | Laid out like a transaction shared with people (`SharedModal`): the description as the title (a payment: "Priya paid you"), then the date, the group and **Recorded by**; **Who paid** and **How it's split** (a payment: **Who paid** and **Who got it**), each person with their amount, and on the payer's row whether it's in their accounts. Whoever recorded it gets **Delete** and **Edit split** / **Edit payment**; everyone else sees "Only Sam can change it". On the user's own side: **Link your transaction** (their transactions of the same currency and amount, closest date first) or **Unlink your transaction**. |
-| **Transactions → a transaction → Add to a group** | Pick the group, then the expense form (money out: paid by you) or the payment form (money in: someone paid you), with the amount, currency and date taken from the transaction. The transaction is attached. The ledger row then shows the group's name as its badge; its menu offers **Open *group***. |
+| **Transactions → a transaction → Add to a group** | Pick the group, then the expense form (money out: paid by you) or the payment form (money in: someone paid you), with the amount, currency and date taken from the transaction. The transaction is attached. The ledger row then shows the **Shared** badge (the same pill as anything with people; the group's name is in the meta line, "In Lisbon trip"); its menu offers **Open *group***. |
 | **Invite** | One link for the whole group (`/join/<token>`), with a ready-made message. **Copy invite** and **Share…**. |
 | **`/join/<token>`** (public) | "Join Lisbon trip" (who shared it, how many expenses, total so far), then **Which one are you?**: the members not on Frugal yet, or **I'm not on the list** (a new name). Then sign up or log in (or, already signed in, **Join as … with *email***). It lands on the group. |
 
@@ -101,6 +101,28 @@ A group never moves an account balance. Only the user's own transactions do.
   each group, per currency, on each entry's date, converted like balances
   with people (today's rate now, each bucket's rate over time). Rates for
   group currencies are warmed first (`linkedCurrencyCodes`).
+
+### People are groups of two
+
+Since 2026-12-25 a person is an expense group too: `kind = 'direct'`, two
+members, behind `contacts.direct_group_id` (`docs/linked-people.md` §12).
+- **One model.** Entries, parts, links (each user links their own
+  transaction) and RLS are all shared. People's ledgers are hidden from the
+  Groups list and refused by the group endpoints (`requireLedger` checks
+  `kind`). The People API reads and writes them instead.
+- `expense_group_entries.outside_amount` is for direct ledgers only: a split
+  with several people is one entry per person.
+- `expense_group_links` no longer has a unique `transaction_id`: a split with
+  several people links the transaction to one entry per person.
+- **Shared helpers.**
+  - API: `common/own-transactions.ts`. `sameMoneyCandidates` (not
+    future-dated; group candidates didn't check this before) and
+    `usedTransactionIds`.
+  - Web: `features/shared/`. `PaymentFields` (Record payment, in a group and
+    with a person) and `LinkTransactionSection` (**Link your transaction**).
+- **The same popup and cue.** A group's payment opens `PaymentView`, the same view as a payback with a person. The status cue (`accountsStatus`) also shows on the group's payment rows. Entries carry `yourTransaction` (the user's own linked transaction: description, account, date) to show on your row; other members' transactions stay private ("In their accounts").
+- **Net worth** is `loadGroupEvents` over every ledger.
+- **Notifications:** group notices cover `kind = 'group'` only.
 
 ## 4. API
 

@@ -32,9 +32,16 @@ export interface GroupLedger {
 
 const me = sql`current_app_user_id()`
 
-/** The groups the user is a member of (RLS shows only those, plus ones they opened). */
-export async function loadMyGroupIds(tx: Db): Promise<string[]> {
-  const rows = await tx.select({ groupId: expenseGroupMembers.groupId }).from(expenseGroupMembers).where(eq(expenseGroupMembers.userId, me))
+/**
+ * The ledgers the user is a member of (RLS shows only those, plus ones they
+ * opened): groups and the ledgers with their people, or only one kind.
+ */
+export async function loadMyGroupIds(tx: Db, kind?: 'group' | 'direct'): Promise<string[]> {
+  const rows = await tx
+    .select({ groupId: expenseGroupMembers.groupId })
+    .from(expenseGroupMembers)
+    .innerJoin(expenseGroups, eq(expenseGroups.id, expenseGroupMembers.groupId))
+    .where(and(eq(expenseGroupMembers.userId, me), kind ? eq(expenseGroups.kind, kind) : undefined))
   return rows.map((r) => r.groupId)
 }
 
@@ -86,6 +93,8 @@ export interface MyGroupLink {
   transactionId: string
   groupId: string
   groupName: string
+  /** group: a trip or event; direct: the ledger with a person. */
+  groupKind: 'group' | 'direct'
   entry: LoadedEntry
   /** The user's member id in that group. */
   memberId: string
@@ -107,7 +116,7 @@ export async function loadMyLinks(tx: Db, transactionIds?: string[]): Promise<My
   const groupIds = [...new Set(entries.map((e) => e.groupId))]
   const [parts, groups, members] = await Promise.all([
     tx.select().from(expenseGroupEntryParts).where(inArray(expenseGroupEntryParts.entryId, entries.map((e) => e.id))),
-    tx.select({ id: expenseGroups.id, name: expenseGroups.name }).from(expenseGroups).where(inArray(expenseGroups.id, groupIds)),
+    tx.select({ id: expenseGroups.id, name: expenseGroups.name, kind: expenseGroups.kind }).from(expenseGroups).where(inArray(expenseGroups.id, groupIds)),
     tx.select().from(expenseGroupMembers).where(and(inArray(expenseGroupMembers.groupId, groupIds), eq(expenseGroupMembers.userId, me))),
   ])
   return links.flatMap((link) => {
@@ -115,7 +124,7 @@ export async function loadMyLinks(tx: Db, transactionIds?: string[]): Promise<My
     const group = entry && groups.find((g) => g.id === entry.groupId)
     const member = entry && members.find((m) => m.groupId === entry.groupId)
     if (!entry || !group || !member) return []
-    return [{ transactionId: link.transactionId, groupId: group.id, groupName: group.name, entry: toLoaded(entry, parts.filter((p) => p.entryId === entry.id)), memberId: member.id }]
+    return [{ transactionId: link.transactionId, groupId: group.id, groupName: group.name, groupKind: group.kind, entry: toLoaded(entry, parts.filter((p) => p.entryId === entry.id)), memberId: member.id }]
   })
 }
 

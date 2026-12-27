@@ -41,6 +41,7 @@ export class TransactionsController {
     @Query('accountIds') accountIds?: string,
     @Query('view') view?: string,
     @Query('flagged') flagged?: string,
+    @Query('uncounted') uncounted?: string,
   ) {
     return this.reportingQueryService.listDisplayRows(
       userId,
@@ -49,6 +50,8 @@ export class TransactionsController {
         dateRange: from || to ? { from, to } : undefined,
         categoryIds: categoryIds ? categoryIds.split(',').filter(Boolean) : undefined,
         accountIds: accountIds ? accountIds.split(',').filter(Boolean) : undefined,
+        // The Transactions list shows reimbursements received (at 0) instead of hiding them.
+        includeUncounted: uncounted === 'true',
       },
       view === 'nominal' ? 'nominal' : 'real',
     )

@@ -180,7 +180,8 @@ export const DisplayRowSchema = z.object({
   // The people on a row (null when none): money out shared with them, or
   // money in from them. In the real view the amount is already net of their
   // shares (a dinner split three ways shows the user's third; a
-  // reimbursement nets to 0 and is hidden).
+  // reimbursement received nets to 0: hidden from Insights, shown in the
+  // Transactions list with fullAmount).
   people: DisplayRowPeopleSchema.nullable(),
   // A transfer between the user's own accounts (real-view group rows only;
   // null otherwise). Its amount is what's left: an FX difference or a fee,
@@ -191,5 +192,9 @@ export const DisplayRowSchema = z.object({
   // an expense they paid; all of a payment they made; a payment they received
   // nets to 0 and is hidden).
   group: DisplayRowGroupSchema.nullable(),
+  // Real view only: the transaction's own amount when the row shows less of
+  // it (the user's part of a split; 0 for a reimbursement received or a cost
+  // paid wholly for others). Null when the row is the whole transaction.
+  fullAmount: z.number().nullable(),
 });
 export type DisplayRow = z.infer<typeof DisplayRowSchema>;

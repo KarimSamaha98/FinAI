@@ -1726,6 +1726,20 @@ dialog::backdrop {
   color: var(--text-muted);
 }
 
+/* Real view: the amount is the user's part; under it, the whole transaction ("of $90.00", "of $40.00 · all theirs"). */
+.txn-amount.has-full {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.05rem;
+}
+
+.txn-amount-full {
+  font: var(--type-footnote);
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
 /* The trailing "more" affordance: shown on hover/focus (always on touch). */
 .txn-more {
   display: inline-flex;
@@ -5567,6 +5581,12 @@ dialog::backdrop {
 /* A reimbursement the other person recorded that the user hasn't linked yet: waiting on the user. */
 .txn-meta-note.is-recorded {
   color: var(--status-attention);
+}
+
+/* A payment's "In both accounts" / "Only in your accounts" line (PaymentView). */
+.payment-view-status {
+  margin: 0;
+  font: var(--type-footnote);
 }
 
 .add-person-hint {

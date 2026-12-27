@@ -16,14 +16,19 @@
  *   splits.
  *
  * Rows are inserted in each user's own tenant context — each side only
- * writes its own rows, as the app does.
+ * writes its own rows, as the app does. Riley and the demo user share one
+ * ledger (a two-member expense group, made when Riley first records in it);
+ * the payback is one entry recorded by the demo user, with both people's
+ * transactions linked.
  */
 import { randomUUID } from 'node:crypto'
 import { format, startOfMonth, subMonths } from 'date-fns'
 import { and, eq } from 'drizzle-orm'
 import type { Db } from '../db/client.js'
 import { runInTenantContext } from '../db/tenant-context.js'
-import { accounts, connectionRequests, contacts, profiles, transactionShares, transactions } from '../db/schema.js'
+import { accounts, connectionRequests, contacts, expenseGroupLinks, profiles, transactions } from '../db/schema.js'
+import { entryForShare, paymentDraft } from '../modules/people/direct-ledger.js'
+import { ensureDirectLedger, insertDirectEntry, loadDirectLedgers } from '../modules/people/people-store.js'
 
 export const DEFAULT_FRIEND_EMAIL = 'riley@finai.test'
 export const DEFAULT_REQUESTER_EMAIL = 'morgan@finai.test'
@@ -64,17 +69,16 @@ export async function seedConnectedFriend({ db, demoUserId, demoName, demoAccoun
 
   const requestedAt = new Date(`${dayInMonth(reference, 1, 1)}T12:00:00Z`)
   // The demo user asked Riley to connect; Riley accepted.
-  const demoPaymentShareId = await runInTenantContext(db, demoUserId, async (tx) => {
+  const rileyContactId = await runInTenantContext(db, demoUserId, async (tx) => {
     await tx.insert(connectionRequests).values({ fromUserId: demoUserId, toUserId: friendUserId, createdAt: requestedAt })
     // Last opened Notifications when asking: Riley's answer and splits are new.
     await tx.update(profiles).set({ notificationsSeenAt: requestedAt }).where(eq(profiles.id, demoUserId))
     await tx.insert(transactions).values({ ...sent, userId: demoUserId, amount: sent.amount.toFixed(2), currencyCode: 'USD', accountId: demoAccountId, sourceType: 'manual' })
     const [riley] = await tx.insert(contacts).values({ userId: demoUserId, displayName: 'Riley', linkedUserId: friendUserId }).returning()
-    // Paying Riley back: a payment. It syncs to Riley, who recorded the same money too (below).
-    const [share] = await tx.insert(transactionShares).values({ userId: demoUserId, transactionId: sent.id, contactId: riley.id, amount: '60', kind: 'payment' }).returning({ id: transactionShares.id })
-    return share.id
+    return riley.id
   })
 
+  // Riley accepts (links the demo user back: one shared ledger) and splits two costs with the demo user.
   await runInTenantContext(db, friendUserId, async (tx) => {
     await tx.update(profiles).set({ displayName: FRIEND_NAME }).where(eq(profiles.id, friendUserId))
     await tx
@@ -86,21 +90,28 @@ export async function seedConnectedFriend({ db, demoUserId, demoName, demoAccoun
       [groceries, received, tickets].map((t) => ({ ...t, userId: friendUserId, amount: t.amount.toFixed(2), currencyCode: 'USD', accountId: friendAccountId, sourceType: 'manual' as const })),
     )
     const [demoContact] = await tx.insert(contacts).values({ userId: friendUserId, displayName: demoName, linkedUserId: demoUserId }).returning()
-    await tx.insert(transactionShares).values([
-      // Recorded on the day (when they show up in the demo user's Notifications).
-      { userId: friendUserId, transactionId: groceries.id, contactId: demoContact.id, amount: '60', kind: 'split', createdAt: new Date(`${groceries.date}T18:00:00Z`) },
-      { userId: friendUserId, transactionId: tickets.id, contactId: demoContact.id, amount: '45', kind: 'split', createdAt: new Date(`${tickets.date}T18:00:00Z`) },
-      // The same $60 from Riley's side, linked to the demo user's record: confirmed by both, counted once.
-      {
-        userId: friendUserId,
-        transactionId: received.id,
-        contactId: demoContact.id,
-        amount: '-60',
-        kind: 'payment',
-        counterpartShareId: demoPaymentShareId,
-        createdAt: new Date(`${received.date}T18:00:00Z`),
-      },
-    ])
+    await ensureDirectLedger(tx, demoContact.id)
+    const [direct] = await loadDirectLedgers(tx, friendUserId, demoContact.id)
+    // Recorded on the day (when they show up in the demo user's Notifications).
+    for (const [t, part] of [[groceries, 60], [tickets, 45]] as const) {
+      await insertDirectEntry(tx, friendUserId, direct, entryForShare({ kind: 'split', transactionAmount: t.amount, share: part }), {
+        date: t.date,
+        description: t.description,
+        currencyCode: 'USD',
+        transactionId: t.id,
+        createdAt: new Date(`${t.date}T18:00:00Z`),
+      })
+    }
+  })
+
+  // The demo user records paying Riley back, with their e-transfer linked…
+  const paymentId = await runInTenantContext(db, demoUserId, async (tx) => {
+    const [direct] = await loadDirectLedgers(tx, demoUserId, rileyContactId)
+    return insertDirectEntry(tx, demoUserId, direct, paymentDraft(false, 60), { date: sent.date, description: sent.description, currencyCode: 'USD', transactionId: sent.id })
+  })
+  // …and Riley links the $60 they received to it: confirmed by both, counted once.
+  await runInTenantContext(db, friendUserId, async (tx) => {
+    await tx.insert(expenseGroupLinks).values({ userId: friendUserId, entryId: paymentId, transactionId: received.id })
   })
 }
 

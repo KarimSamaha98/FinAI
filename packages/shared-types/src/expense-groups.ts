@@ -90,6 +90,10 @@ export const ExpenseGroupEntrySchema = z.object({
   recordedByYou: z.boolean(),
   /** The user's own transaction attached to it, if any. */
   yourTransactionId: z.string().uuid().nullable(),
+  /** That transaction, to show (only the user's own: other members' stay private, see inAccountsOf). */
+  yourTransaction: z
+    .object({ id: z.string().uuid(), date: z.string().date(), description: z.string(), accountName: z.string().nullable() })
+    .nullable(),
   /** Members who attached one of their transactions to it ("in their accounts"). */
   inAccountsOf: z.array(z.string().uuid()),
 });

@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, HttpException, Inject, Injectable, NotFoundException } from '@nestjs/common'
-import { and, eq, inArray, notInArray, sql } from 'drizzle-orm'
+import { and, eq, inArray, sql } from 'drizzle-orm'
 import { format } from 'date-fns'
 import {
   entryProblem,
@@ -25,11 +25,12 @@ import {
 import { DB } from '../../db/db.module.js'
 import type { Db } from '../../db/client.js'
 import { runInTenantContext } from '../../db/tenant-context.js'
-import { accounts, contacts, expenseGroupEntries, expenseGroupEntryParts, expenseGroupLinks, expenseGroupMembers, expenseGroups, monthSplits, profiles, transactionGroupMembers, transactions } from '../../db/schema.js'
+import { accounts, contacts, expenseGroupEntries, expenseGroupEntryParts, expenseGroupLinks, expenseGroupMembers, expenseGroups, profiles, transactions } from '../../db/schema.js'
 import { loadHomeCurrency } from '../../common/profile.js'
 import { roundMoney } from '../exchange-rates/conversion.js'
 import { ExchangeRatesService } from '../exchange-rates/exchange-rates.service.js'
-import { contactLinks, sharedTransactionIds } from '../people/people-store.js'
+import { contactLinks } from '../people/people-store.js'
+import { sameMoneyCandidates, usedTransactionIds } from '../../common/own-transactions.js'
 import { isInviteToken, newInviteToken } from '../people/invites.js'
 import { groupCurrencyCodes, loadLedgers, loadMyGroupIds, myMemberId, type GroupLedger, type LoadedEntry, type MemberRow } from './expense-group-store.js'
 
@@ -46,15 +47,8 @@ const ENTRY_PROBLEMS: Record<Exclude<EntryProblem, null>, string> = {
   self_payment: 'Someone can’t pay themself back',
 }
 
-/** Within this many days of an entry, a transaction of the same amount is likely the same money. */
-const LIKELY_DAYS = 7
-
 function todayISO(): string {
   return format(new Date(), 'yyyy-MM-dd')
-}
-
-function daysBetween(a: string, b: string): number {
-  return Math.abs(Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) / 86_400_000
 }
 
 /** A Postgres error's message (drizzle may wrap it as `cause`). */
@@ -87,7 +81,7 @@ export class ExpenseGroupsService {
   async list(userId: string): Promise<ExpenseGroupSummary[]> {
     const home = await this.warm(userId)
     return runInTenantContext(this.db, userId, async (tx) => {
-      const ledgers = await loadLedgers(tx, await loadMyGroupIds(tx))
+      const ledgers = await loadLedgers(tx, await loadMyGroupIds(tx, 'group'))
       const summaries = await Promise.all(ledgers.map((l) => this.summarize(l, userId, home)))
       return summaries.sort((a, b) => Number(a.archived) - Number(b.archived) || b.lastActivity.localeCompare(a.lastActivity))
     })
@@ -101,6 +95,18 @@ export class ExpenseGroupsService {
         [...(await tx.execute<{ member_id: string; username: string }>(sql`select * from expense_group_usernames(${groupId}::uuid)`))].map((r) => [r.member_id, r.username]),
       )
       const memberIdOfUser = (uid: string | null) => (uid ? (ledger.members.find((m) => m.userId === uid)?.id ?? null) : null)
+      // The user's own linked transactions, to show on their entries (RLS: only theirs are readable).
+      const mine = ledger.links.filter((l) => l.userId === userId).map((l) => l.transactionId)
+      const yours = new Map(
+        (mine.length
+          ? await tx
+              .select({ id: transactions.id, date: transactions.date, description: transactions.description, accountName: accounts.name })
+              .from(transactions)
+              .leftJoin(accounts, eq(accounts.id, transactions.accountId))
+              .where(inArray(transactions.id, mine))
+          : []
+        ).map((t) => [t.id, { id: t.id, date: t.date, description: t.description || 'Untitled', accountName: t.accountName ?? null }]),
+      )
       return {
         group: await this.summarize(ledger, userId, home),
         members: ledger.members.map((m) => ({
@@ -110,7 +116,7 @@ export class ExpenseGroupsService {
         })),
         suggestions: settleSuggestions(ledger.entries),
         entries: ledger.entries
-          .map((e) => this.toEntry(e, ledger, userId))
+          .map((e) => this.toEntry(e, ledger, userId, yours))
           .sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id)),
         createdBy: memberIdOfUser(ledger.group.createdBy),
       }
@@ -339,33 +345,7 @@ export class ExpenseGroupsService {
       const me = myMemberId(ledger, userId)!
       const sign = this.sideOf(entry, me)
       if (!sign) return []
-      const used = await this.usedTransactionIds(tx)
-      const rows = await tx
-        .select({ t: transactions, accountName: accounts.name })
-        .from(transactions)
-        .leftJoin(accounts, eq(transactions.accountId, accounts.id))
-        .where(
-          and(
-            eq(transactions.currencyCode, entry.currencyCode),
-            eq(transactions.amount, ((sign * cents(entry.amount)) / 100).toFixed(2)),
-            used.length ? notInArray(transactions.id, used) : undefined,
-          ),
-        )
-      return rows
-        .map(({ t, accountName }) => ({
-          id: t.id,
-          date: t.date,
-          description: t.description || 'Untitled',
-          amount: Number(t.amount),
-          currencyCode: t.currencyCode,
-          accountId: t.accountId,
-          accountName,
-          likely: daysBetween(t.date, entry.row.date) <= LIKELY_DAYS,
-          days: daysBetween(t.date, entry.row.date),
-        }))
-        .sort((a, b) => a.days - b.days)
-        .slice(0, 30)
-        .map(({ days: _days, ...c }) => c)
+      return sameMoneyCandidates(tx, { amount: (sign * cents(entry.amount)) / 100, currencyCode: entry.currencyCode, date: entry.row.date })
     })
   }
 
@@ -432,10 +412,10 @@ export class ExpenseGroupsService {
 
   // ── Helpers ──────────────────────────────────────────────────────────────
 
-  /** The group's ledger, if the user is a member (otherwise 404: RLS hides it). */
+  /** The group's ledger, if the user is a member (otherwise 404: RLS hides it). A person's ledger is the People API's. */
   private async requireLedger(tx: Db, groupId: string, userId: string): Promise<GroupLedger> {
     const [ledger] = await loadLedgers(tx, [groupId])
-    if (!ledger || !myMemberId(ledger, userId)) throw new NotFoundException('Group not found')
+    if (!ledger || ledger.group.kind !== 'group' || !myMemberId(ledger, userId)) throw new NotFoundException('Group not found')
     return ledger
   }
 
@@ -471,26 +451,18 @@ export class ExpenseGroupsService {
 
   /** Not shared with people, linked, in a transfer, split across months or in another group entry. */
   private async requireFree(tx: Db, transactionId: string): Promise<void> {
-    if ((await this.usedTransactionIds(tx, [transactionId])).length) {
+    if ((await usedTransactionIds(tx, [transactionId])).length) {
       throw new ConflictException('That transaction is already used: shared with people, linked, in a transfer, split across months or in a group. Take it out first.')
     }
-  }
-
-  private async usedTransactionIds(tx: Db, ids?: string[]): Promise<string[]> {
-    const [splits, grouped, shared] = await Promise.all([
-      tx.select({ id: monthSplits.transactionId }).from(monthSplits).where(ids ? inArray(monthSplits.transactionId, ids) : undefined),
-      tx.select({ id: transactionGroupMembers.transactionId }).from(transactionGroupMembers).where(ids ? inArray(transactionGroupMembers.transactionId, ids) : undefined),
-      sharedTransactionIds(tx, ids),
-    ])
-    return [...new Set([...splits.map((r) => r.id), ...grouped.map((r) => r.id), ...shared])]
   }
 
   private toMember(m: MemberRow, userId: string, usernames: Map<string, string>) {
     return { id: m.id, displayName: m.displayName, isYou: m.userId === userId, onFrugal: m.userId !== null, username: usernames.get(m.id) ?? null }
   }
 
-  private toEntry(e: LoadedEntry, ledger: GroupLedger, userId: string): ExpenseGroupEntry {
+  private toEntry(e: LoadedEntry, ledger: GroupLedger, userId: string, yours: Map<string, NonNullable<ExpenseGroupEntry['yourTransaction']>> = new Map()): ExpenseGroupEntry {
     const links = ledger.links.filter((l) => l.entryId === e.row.id)
+    const yourTransactionId = links.find((l) => l.userId === userId)?.transactionId ?? null
     const memberOf = (uid: string | null) => (uid ? (ledger.members.find((m) => m.userId === uid)?.id ?? null) : null)
     return {
       id: e.row.id,
@@ -503,7 +475,8 @@ export class ExpenseGroupsService {
       parts: e.parts,
       recordedBy: memberOf(e.row.recordedBy),
       recordedByYou: e.row.recordedBy === userId,
-      yourTransactionId: links.find((l) => l.userId === userId)?.transactionId ?? null,
+      yourTransactionId,
+      yourTransaction: yourTransactionId ? (yours.get(yourTransactionId) ?? null) : null,
       inAccountsOf: links.map((l) => memberOf(l.userId)).filter((id): id is string => id !== null),
     }
   }

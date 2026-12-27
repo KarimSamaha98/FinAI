@@ -59,6 +59,22 @@ function transferMeta(transfer: DisplayRowTransfer, accounts: Account[]): string
   return `${route} · ${formatCurrency(transfer.sent, transfer.sentCurrencyCode)} → ${formatCurrency(transfer.received, transfer.receivedCurrencyCode)}`
 }
 
+/**
+ * Real view: why the amount is less than the transaction. A split shows the
+ * user's part "of $90.00"; a cost paid wholly for others is 0, "all theirs".
+ * A reimbursement received is just 0, no caption: its Shared badge, the meta
+ * line ("From Sam", "In Lisbon trip") and the row's menu (Open …) say what it is. Null when the
+ * row is the whole transaction.
+ */
+function fullAmountNote(row: Pick<DisplayRow, 'amount' | 'fullAmount' | 'currencyCode' | 'people' | 'group'>): string | null {
+  if (row.fullAmount == null) return null
+  const full = formatCurrency(Math.abs(row.fullAmount), row.currencyCode)
+  const payment = row.people?.role === 'payment' || row.group?.entryKind === 'payment'
+  if (row.amount === 0 && payment) return null
+  if (row.amount === 0) return `of ${full} · all theirs`
+  return `of ${full}`
+}
+
 function shortDate(iso: string): string {
   const [year, month, day] = iso.split('-').map(Number)
   return new Date(year, month - 1, day).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
@@ -75,8 +91,8 @@ function shortDate(iso: string): string {
  * category, matching Insights) with its name spelled out in the meta line;
  * uncategorized rows get a yellow dashed tile and say so. The account shows as
  * its type icon + name when several accounts are in view. Linked, split
- * (across months), transfer, shared-with-people, payback (Payment) and group (its name) rows
- * carry an inline badge; the badge is the only hint on the card (who, where
+ * (across months), transfer and Shared (anything with people or in a group: a split, a payback,
+ * a group entry) rows carry an inline badge; the badge is the only hint on the card (who, where
  * and which month stay in the accessible label). A flagged row shows a flag
  * ("needs attention"). Income is teal, expenses use the text colour.
  */
@@ -104,16 +120,16 @@ export function TransactionRow({ row, categories, accounts, splitByTransactionId
     ? { label: 'Split', icon: <SplitIcon /> }
     : row.transfer
       ? { label: 'Transfer', icon: <TransferIcon /> }
-      : row.people
-        ? { label: row.people.role === 'payment' ? 'Payment' : 'Shared', icon: <PeopleIcon /> }
-        : row.group
-          ? { label: row.group.groupName, icon: <PeopleIcon /> }
+      : row.people || row.group
+        ? // One pill for everything in Shared (a split, a payback, a group entry); who or which group is in the meta and the menu.
+          { label: 'Shared', icon: <PeopleIcon /> }
         : isGroup
           ? { label: 'Linked', icon: <LinkIcon /> }
           : null
   const kindLabel = kind?.label ?? null
   const amount = formatCurrency(neutralAmount ? Math.abs(row.amount) : row.amount, row.currencyCode)
-  const ariaLabel = [row.flagged ? 'Needs attention' : null, formatDate(row.date), description, amount, categoryLabel, showAccount ? account?.name : null, kindLabel, splitMeta, peopleText, transferText, note?.label]
+  const fullNote = fullAmountNote(row)
+  const ariaLabel = [row.flagged ? 'Needs attention' : null, formatDate(row.date), description, amount, fullNote, categoryLabel, showAccount ? account?.name : null, kindLabel, splitMeta, peopleText, transferText, note?.label]
     .filter(Boolean)
     .join(', ')
 
@@ -163,7 +179,16 @@ export function TransactionRow({ row, categories, accounts, splitByTransactionId
           </span>
         </span>
 
-        <span className={`txn-amount${row.amount > 0 && !neutralAmount ? ' is-income' : ''}${row.amount === 0 ? ' is-zero' : ''}`}>{amount}</span>
+        <span className={`txn-amount${row.amount > 0 && !neutralAmount ? ' is-income' : ''}${row.amount === 0 ? ' is-zero' : ''}${fullNote ? ' has-full' : ''}`}>
+          {fullNote ? (
+            <>
+              <span>{amount}</span>
+              <span className="txn-amount-full">{fullNote}</span>
+            </>
+          ) : (
+            amount
+          )}
+        </span>
         {onClick && (
           <span className="txn-more" aria-hidden="true">
             <MoreIcon />

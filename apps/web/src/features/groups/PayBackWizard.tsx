@@ -9,6 +9,7 @@ import { PeopleIcon } from '../../components/icons'
 import { formatCurrency } from '../../lib/formatCurrency'
 import { formatDate } from '../../lib/formatDate'
 import { apiErrorMessage, peopleApi, useContacts, useOpenPayments, usePeople } from '../../hooks/usePeople'
+import { expenseGroupsApi } from '../../hooks/useExpenseGroups'
 import { PersonInitials } from '../people/PersonInitials'
 
 /** The money that moved: in (they paid you back) or out (you paid them back). */
@@ -26,59 +27,60 @@ interface PayBackWizardProps {
   onClose: () => void
 }
 
-type Step = 'who' | 'link'
+type Pick = { kind: 'match'; id: string } | { kind: 'person'; id: string }
 
 /**
- * A reimbursement, either way, all of the money and one person:
+ * A reimbursement, either way, all of the money:
  * - money in, "Someone paid you back": it comes off what they owe;
  * - money out, "You paid someone back": it comes off what you owe them.
- * It isn't matched to any expense; the balance with them is the sum. With
- * someone you're connected with on Frugal it syncs.
  *
- * Two steps, in the standard fixed wizard frame (nothing appears or
- * disappears with a selection):
- * 1. Who: the people the balance runs the right way with, plus anyone who
- *    already recorded this exact payment (their record may have settled the
- *    balance). Settled people with no such record aren't listed.
- * 2. Only when the chosen person recorded it: link to their record (it's
- *    then confirmed by both, and counts once), or record a new payment.
+ * One step, the same for people and groups, every option the same card:
+ * - **Already recorded**: payments of exactly this money that aren't in
+ *   your accounts yet, with a person (recorded by you or by them) or in a
+ *   group (a trip, an event). Picking one links this transaction to it, so
+ *   it counts once (the closest likely one is picked to start with).
+ * - **Or a new payback**: the people the balance runs the right way with.
+ *   Picking one records a new payment with them.
  */
 export function PayBackWizard({ transaction, currentContactId, onClose }: PayBackWizardProps) {
   const { people, loading } = usePeople()
   const { contacts } = useContacts()
-  const { matches, loading: matchesLoading } = useOpenPayments(transaction.id)
+  const { matches: open, loading: matchesLoading } = useOpenPayments(transaction.id)
   const incoming = transaction.amount > 0
   const currency = transaction.currencyCode
+  // Changing who an existing payback is from: only people, and not the user's own records.
+  const matches = currentContactId ? open.filter((m) => m.contactId && !m.mine) : open
   const owedIn = (contactId: string) =>
     people?.people.find((p) => p.contact.id === contactId)?.balances.find((b) => b.currencyCode === currency)?.amount ?? 0
   // Changing who it was from: their balance already counts this payment.
   const before = (contactId: string) => owedIn(contactId) + (contactId === currentContactId ? transaction.amount : 0)
-  const recordedBy = (contactId: string): PaymentMatch[] => matches.filter((m) => m.contactId === contactId)
-  // Money in: people who owe you. Money out: people you owe. Plus whoever recorded this payment already.
-  const choices = contacts.filter(
-    (c) => c.id === currentContactId || recordedBy(c.id).length > 0 || (incoming ? before(c.id) > 0 : before(c.id) < 0),
-  )
-  const [step, setStep] = useState<Step>('who')
-  const [chosen, setChosen] = useState<string | null>(currentContactId ?? null)
-  const contactId = chosen ?? (choices.length === 1 ? choices[0].id : null)
-  const name = choices.find((c) => c.id === contactId)?.displayName ?? ''
-  const theirs = contactId ? recordedBy(contactId) : []
-  // On step 2: the id of their record to link to, or 'new'. Defaults to the closest likely one.
-  const [choice, setChoice] = useState<string | null>(null)
-  const linkTo = choice === 'new' ? null : (theirs.find((m) => m.shareId === choice) ?? theirs.find((m) => m.likely) ?? theirs[0] ?? null)
+  // Money in: people who owe you. Money out: people you owe.
+  const choices = contacts.filter((c) => c.id === currentContactId || (incoming ? before(c.id) > 0 : before(c.id) < 0))
+  const contactName = (id: string | null) => contacts.find((c) => c.id === id)?.displayName ?? 'Someone'
+
+  const [picked, setPicked] = useState<Pick | null>(null)
+  const likely = matches.find((m) => m.likely)
+  const pick: Pick | null =
+    picked ??
+    (likely
+      ? { kind: 'match', id: likely.shareId }
+      : currentContactId
+        ? { kind: 'person', id: currentContactId }
+        : matches.length === 0 && choices.length === 1
+          ? { kind: 'person', id: choices[0].id }
+          : null)
+  const match = pick?.kind === 'match' ? (matches.find((m) => m.shareId === pick.id) ?? null) : null
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  async function save(link: PaymentMatch | null) {
-    if (!contactId) return
+  async function save() {
+    if (!pick) return
     setSaving(true)
     setError(null)
     try {
-      await peopleApi.saveSplit(transaction.id, {
-        shares: [{ contactId, amount: Math.abs(transaction.amount) }],
-        kind: 'payment',
-        ...(link ? { counterpartShareId: link.shareId } : {}),
-      })
+      if (match?.group) await expenseGroupsApi.linkTransaction(match.group.groupId, match.shareId, transaction.id)
+      else if (match) await peopleApi.linkPayment(match.shareId, transaction.id)
+      else if (pick.kind === 'person') await peopleApi.saveSplit(transaction.id, { shares: [{ contactId: pick.id, amount: Math.abs(transaction.amount) }], kind: 'payment' })
       onClose()
     } catch (err) {
       setError(apiErrorMessage(err, 'We couldn’t save. Try again.'))
@@ -91,8 +93,31 @@ export function PayBackWizard({ transaction, currentContactId, onClose }: PayBac
     return owed > 0 ? `Owes you ${formatCurrency(owed, currency)}` : owed < 0 ? `You owe ${formatCurrency(-owed, currency)}` : 'Settled up'
   }
   const title = incoming ? (currentContactId ? 'Who paid you back?' : 'Someone paid you back') : currentContactId ? 'Who did you pay back?' : 'You paid someone back'
-  // A second step only exists when someone recorded this payment: known per transaction, not per selection.
-  const steps: WizardStepDef[] = matches.length > 0 ? [{ key: 'who', label: 'Who' }, { key: 'link', label: 'Their record' }] : [{ key: 'who', label: 'Who' }]
+  const steps: WizardStepDef[] = [{ key: 'who', label: 'Who' }]
+  const unchanged = pick?.kind === 'person' && pick.id === currentContactId
+
+  /** A recorded payment, said the same way for a person and a group: who paid whom, where, who recorded it. */
+  function matchCard(m: PaymentMatch) {
+    const other = m.group ? m.group.otherName : contactName(m.contactId)
+    const checked = match?.shareId === m.shareId
+    const detail = [
+      m.group ? m.group.groupName : `With ${other}`,
+      m.mine ? 'Recorded by you' : `Recorded by ${other}`,
+      formatDate(m.date),
+      m.description !== 'Payment' ? m.description : null,
+      formatCurrency(Math.abs(m.transactionAmount), m.currencyCode),
+      m.likely ? null : 'a while apart',
+    ]
+    return (
+      <button key={m.shareId} type="button" role="radio" aria-checked={checked} className={`option-card option-card--person${checked ? ' is-selected' : ''}`} onClick={() => setPicked({ kind: 'match', id: m.shareId })}>
+        <PersonInitials name={other} />
+        <span className="option-card-text">
+          <span className="option-card-title">{incoming ? `${other} paid you` : `You paid ${other}`}</span>
+          <span className="option-card-detail">{detail.filter(Boolean).join(' · ')}</span>
+        </span>
+      </button>
+    )
+  }
 
   return (
     <WizardModal
@@ -100,103 +125,68 @@ export function PayBackWizard({ transaction, currentContactId, onClose }: PayBac
       title={title}
       subtitle={`${transaction.description || 'Untitled'} · ${formatCurrency(transaction.amount, currency)}`}
       steps={steps}
-      currentStep={step}
-      dirty={chosen !== (currentContactId ?? null)}
+      currentStep="who"
+      dirty={picked !== null}
       onClose={onClose}
     >
-      {step === 'who' && (
-        <WizardStep
-          onSubmit={() => (theirs.length > 0 ? setStep('link') : void save(null))}
-          footer={{
-            primary: {
-              label: theirs.length > 0 ? 'Continue' : 'Save',
-              disabled: !contactId || (theirs.length === 0 && contactId === currentContactId),
-              loading: saving,
-            },
-          }}
-        >
-          {loading || matchesLoading ? (
-            <SkeletonList rows={3} />
-          ) : choices.length === 0 ? (
-            <EmptyState
-              icon={<PeopleIcon />}
-              title={incoming ? `No one owes you anything in ${currency}` : `You don’t owe anyone anything in ${currency}`}
-              description={
-                incoming
-                  ? 'Split an expense with people first; then money they send you can come off what they owe.'
-                  : 'When someone splits a cost with you, money you send them can come off what you owe.'
-              }
-            />
-          ) : (
-            <section className="wizard-question">
-              <h2>{incoming ? 'Who paid you back?' : 'Who did you pay back?'}</h2>
-              <p className="wizard-hint">
-                A payback of {formatCurrency(Math.abs(transaction.amount), currency)}: pick who it {incoming ? 'came from' : 'went to'}. If they recorded it too, you’ll link to their record next.
-              </p>
-              <div className="option-list" role="radiogroup" aria-label={incoming ? 'Who paid you back' : 'Who did you pay back'}>
-                {choices.map((c) => {
-                  const checked = contactId === c.id
-                  const recorded = recordedBy(c.id).length > 0
-                  return (
-                    <button
-                      key={c.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={checked}
-                      className={`option-card option-card--person${checked ? ' is-selected' : ''}`}
-                      onClick={() => {
-                        setChosen(c.id)
-                        setChoice(null)
-                      }}
-                    >
-                      <PersonInitials name={c.displayName} />
-                      <span className="option-card-text">
-                        <span className="option-card-title">{c.displayName}</span>
-                        <span className="option-card-detail">{recorded ? `Recorded this payment · ${balanceLine(c.id)}` : balanceLine(c.id)}</span>
-                      </span>
-                    </button>
-                  )
-                })}
-              </div>
-            </section>
-          )}
-          {error && <Alert variant="error">{error}</Alert>}
-        </WizardStep>
-      )}
-
-      {step === 'link' && contactId && (
-        <WizardStep
-          onSubmit={() => void save(linkTo)}
-          footer={{ back: { label: 'Back', onClick: () => setStep('who') }, primary: { label: 'Save', loading: saving } }}
-        >
+      <WizardStep
+        onSubmit={() => void save()}
+        footer={{ primary: { label: match ? 'Link' : 'Save', disabled: !pick || unchanged, loading: saving } }}
+      >
+        {loading || matchesLoading ? (
+          <SkeletonList rows={3} />
+        ) : choices.length === 0 && matches.length === 0 ? (
+          <EmptyState
+            icon={<PeopleIcon />}
+            title={incoming ? `No one owes you anything in ${currency}` : `You don’t owe anyone anything in ${currency}`}
+            description={
+              incoming
+                ? 'Split an expense with people first, or record the payment in a group; then money they send you can come off what they owe.'
+                : 'When someone splits a cost with you, money you send them can come off what you owe.'
+            }
+          />
+        ) : (
           <section className="wizard-question">
-            <h2>{name} already recorded this payment</h2>
-            <p className="wizard-hint">Link yours to it so you both have a transaction for it: it’s then confirmed by both, and counts once.</p>
-            <div className="option-list" role="radiogroup" aria-label={`${name}'s record`}>
-              {theirs.map((m) => {
-                const checked = linkTo?.shareId === m.shareId
-                return (
-                  <button key={m.shareId} type="button" role="radio" aria-checked={checked} className={`option-card${checked ? ' is-selected' : ''}`} onClick={() => setChoice(m.shareId)}>
-                    <span className="option-card-text">
-                      <span className="option-card-title">Link to {name}’s record</span>
-                      <span className="option-card-detail">
-                        {[formatDate(m.date), m.description, formatCurrency(Math.abs(m.transactionAmount), m.currencyCode), m.likely ? null : 'a while apart'].filter(Boolean).join(' · ')}
-                      </span>
-                    </span>
-                  </button>
-                )
-              })}
-              <button type="button" role="radio" aria-checked={!linkTo} className={`option-card${!linkTo ? ' is-selected' : ''}`} onClick={() => setChoice('new')}>
-                <span className="option-card-text">
-                  <span className="option-card-title">Record as a new payment</span>
-                  <span className="option-card-detail">A different payment from the one {name} recorded: it counts on its own.</span>
-                </span>
-              </button>
-            </div>
+            <h2>{incoming ? 'Who paid you back?' : 'Who did you pay back?'}</h2>
+            {matches.length > 0 && (
+              <>
+                <h3 className="sheet-section-title">Already recorded</h3>
+                <p className="wizard-hint">The same {formatCurrency(Math.abs(transaction.amount), currency)}, recorded with a person or in a group. Link this transaction to it, so it counts once.</p>
+                <div className="option-list" role="radiogroup" aria-label="Already recorded">
+                  {matches.map(matchCard)}
+                </div>
+              </>
+            )}
+            {choices.length > 0 && (
+              <>
+                {matches.length > 0 && <h3 className="sheet-section-title">Or a new payback</h3>}
+                <div className="option-list" role="radiogroup" aria-label={incoming ? 'Who paid you back' : 'Who did you pay back'}>
+                  {choices.map((c) => {
+                    const checked = pick?.kind === 'person' && pick.id === c.id
+                    return (
+                      <button
+                        key={c.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={checked}
+                        className={`option-card option-card--person${checked ? ' is-selected' : ''}`}
+                        onClick={() => setPicked({ kind: 'person', id: c.id })}
+                      >
+                        <PersonInitials name={c.displayName} />
+                        <span className="option-card-text">
+                          <span className="option-card-title">{c.displayName}</span>
+                          <span className="option-card-detail">{balanceLine(c.id)}</span>
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
+              </>
+            )}
           </section>
-          {error && <Alert variant="error">{error}</Alert>}
-        </WizardStep>
-      )}
+        )}
+        {error && <Alert variant="error">{error}</Alert>}
+      </WizardStep>
     </WizardModal>
   )
 }

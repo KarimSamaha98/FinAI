@@ -17,6 +17,8 @@ export function useDisplayRows(
   if (accountIds.length) params.set('accountIds', accountIds.join(','))
   params.set('view', view)
   if (flaggedOnly) params.set('flagged', 'true')
+  // Real view: keep what isn't the user's (a reimbursement received, a cost paid for others) at 0, with the whole amount under it.
+  if (view === 'real') params.set('uncounted', 'true')
   // A filter change keeps the current list on screen (marked `updating`) until the new one arrives.
   const { data, loading, updating, error, refresh } = useApiQuery<DisplayRow[]>(`/transactions/display?${params}`, {
     keepPrevious: true,

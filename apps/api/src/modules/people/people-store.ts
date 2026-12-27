@@ -1,59 +1,89 @@
-import { and, desc, eq, inArray, sql } from 'drizzle-orm'
-import type { ContactLink, PersonShare } from 'shared-types'
+import { desc, eq, inArray, isNotNull, sql } from 'drizzle-orm'
+import type { ContactLink } from 'shared-types'
 import type { Db } from '../../db/client.js'
-import { connectionRequests, contacts, transactionShares, transactions } from '../../db/schema.js'
-import { groupCurrencyCodes, groupLinkedTransactionIds, loadGroupEvents } from '../expense-groups/expense-group-store.js'
-import { linkStatus, mirrorPayments, mirrorSplits, type IncomingPayment, type IncomingSplit, type SentRequestStatus } from './linked-shares.js'
+import { connectionRequests, contacts, expenseGroupEntries, expenseGroupEntryParts, expenseGroupLinks, transactions } from '../../db/schema.js'
+import { groupCurrencyCodes, groupLinkedTransactionIds, loadGroupEvents, loadLedgers, type GroupLedger, type LoadedEntry } from '../expense-groups/expense-group-store.js'
+import { linkStatus, type SentRequestStatus } from './linked-shares.js'
+import { shareAmountOf, withMembers, type DirectEntryDraft } from './direct-ledger.js'
 
 /**
- * Shares and balances with people, shared by the people service, reporting,
- * transactions and net worth. Plain functions over a tenant transaction:
- * every caller must already be inside runInTenantContext.
+ * People as the rest of the API needs them. A person is a two-member ledger
+ * (a direct expense group: the user and them; contacts.direct_group_id),
+ * shared with them when they're connected. Plain functions over a tenant
+ * transaction: every caller must already be inside runInTenantContext.
  */
 
-export type ShareRow = typeof transactionShares.$inferSelect
 export type TransactionRow = typeof transactions.$inferSelect
+export type ContactRow = typeof contacts.$inferSelect
 
-export interface LoadedShare {
-  share: ShareRow
-  /** The shared transaction. */
-  transaction: TransactionRow
+/** The ledger behind one of the user's people, with who's who in it. */
+export interface DirectLedger {
+  contact: ContactRow
+  ledger: GroupLedger
+  /** The user's member id. */
+  me: string
+  /** The person's member id. */
+  them: string
+}
+
+/** The ledgers behind the user's people (all of them, or one), for the people that have one yet. */
+export async function loadDirectLedgers(tx: Db, userId: string, contactId?: string): Promise<DirectLedger[]> {
+  const rows = await tx
+    .select()
+    .from(contacts)
+    .where(contactId ? eq(contacts.id, contactId) : isNotNull(contacts.directGroupId))
+  const withLedger = rows.filter((c) => c.directGroupId)
+  if (withLedger.length === 0) return []
+  const ledgers = await loadLedgers(tx, [...new Set(withLedger.map((c) => c.directGroupId!))])
+  return withLedger.flatMap((contact) => {
+    const ledger = ledgers.find((l) => l.group.id === contact.directGroupId)
+    const me = ledger?.members.find((m) => m.userId === userId)
+    const them = ledger?.members.find((m) => m.id !== me?.id)
+    return ledger && me && them ? [{ contact, ledger, me: me.id, them: them.id }] : []
+  })
+}
+
+/** The ledger behind a person, made on first use (shared with them when connected). */
+export async function ensureDirectLedger(tx: Db, contactId: string): Promise<string> {
+  const [row] = [...(await tx.execute<{ id: string }>(sql`select ensure_direct_ledger(${contactId}::uuid) as id`))]
+  return row.id
 }
 
 /**
- * Shares with their transaction, filtered by the shared
- * transactions, the person, or the share ids (all of them with no filter).
+ * Writes an entry in the ledger with a person, recorded by the user, and
+ * links the user's transaction to it when given. Returns the entry id.
  */
-export async function loadShares(tx: Db, filter: { transactionIds?: string[]; contactId?: string; shareIds?: string[] } = {}): Promise<LoadedShare[]> {
-  if (filter.transactionIds?.length === 0 || filter.shareIds?.length === 0) return []
-  return tx
-    .select({ share: transactionShares, transaction: transactions })
-    .from(transactionShares)
-    .innerJoin(transactions, eq(transactionShares.transactionId, transactions.id))
-    .where(
-      and(
-        filter.transactionIds ? inArray(transactionShares.transactionId, filter.transactionIds) : undefined,
-        filter.contactId ? eq(transactionShares.contactId, filter.contactId) : undefined,
-        filter.shareIds ? inArray(transactionShares.id, filter.shareIds) : undefined,
-      ),
-    )
+export async function insertDirectEntry(
+  tx: Db,
+  userId: string,
+  direct: Pick<DirectLedger, 'ledger' | 'me' | 'them'>,
+  draft: DirectEntryDraft,
+  meta: { date: string; description: string; currencyCode: string; transactionId?: string; createdAt?: Date },
+): Promise<string> {
+  const entry = withMembers(draft, direct.me, direct.them, meta.currencyCode)
+  const [row] = await tx
+    .insert(expenseGroupEntries)
+    .values({
+      groupId: direct.ledger.group.id,
+      kind: draft.kind,
+      date: meta.date,
+      description: meta.description,
+      currencyCode: meta.currencyCode,
+      amount: draft.amount.toFixed(2),
+      outsideAmount: draft.outsideAmount.toFixed(2),
+      paidBy: entry.paidBy,
+      recordedBy: userId,
+      ...(meta.createdAt ? { createdAt: meta.createdAt, updatedAt: meta.createdAt } : {}),
+    })
+    .returning({ id: expenseGroupEntries.id })
+  await tx.insert(expenseGroupEntryParts).values(entry.parts.map((p) => ({ entryId: row.id, memberId: p.memberId, amount: p.amount.toFixed(2) })))
+  if (meta.transactionId) await tx.insert(expenseGroupLinks).values({ userId, entryId: row.id, transactionId: meta.transactionId })
+  return row.id
 }
 
-/**
- * Which of these transactions are shared with people: shares, or attached to
- * an entry in a group (a trip, an event). Either way it can't also be linked,
- * in a transfer, split across months or shared again.
- */
+/** Which of these transactions (or all) are shared: on an entry with a person or in a group. */
 export async function sharedTransactionIds(tx: Db, transactionIds?: string[]): Promise<Set<string>> {
-  if (transactionIds?.length === 0) return new Set()
-  const [rows, inGroups] = await Promise.all([
-    tx
-      .selectDistinct({ id: transactionShares.transactionId })
-      .from(transactionShares)
-      .where(transactionIds ? inArray(transactionShares.transactionId, transactionIds) : undefined),
-    groupLinkedTransactionIds(tx, transactionIds),
-  ])
-  return new Set([...rows.map((r) => r.id), ...inGroups])
+  return groupLinkedTransactionIds(tx, transactionIds)
 }
 
 /** Display names by contact id. */
@@ -62,16 +92,14 @@ export async function contactNames(tx: Db): Promise<Map<string, string>> {
   return new Map(rows.map((c) => [c.id, c.displayName]))
 }
 
-/** A loaded share as the API returns it. */
-export function toPersonShare(loaded: LoadedShare, names: Map<string, string>): PersonShare {
-  const amount = Number(loaded.share.amount)
-  return {
-    shareId: loaded.share.id,
-    contactId: loaded.share.contactId,
-    contactName: names.get(loaded.share.contactId) ?? 'Someone',
-    amount,
-    kind: loaded.share.kind,
-  }
+/** Which person each direct ledger is (by group id), for the user's people. */
+export async function contactsByLedger(tx: Db, groupIds?: string[]): Promise<Map<string, { id: string; displayName: string }>> {
+  if (groupIds?.length === 0) return new Map()
+  const rows = await tx
+    .select({ id: contacts.id, displayName: contacts.displayName, groupId: contacts.directGroupId })
+    .from(contacts)
+    .where(groupIds ? inArray(contacts.directGroupId, groupIds) : isNotNull(contacts.directGroupId))
+  return new Map(rows.map((r) => [r.groupId!, { id: r.id, displayName: r.displayName }]))
 }
 
 // ── Balances ───────────────────────────────────────────────────────────────
@@ -84,111 +112,19 @@ export interface PersonEvent {
   date: string
 }
 
-/**
- * Everything that moved the user's balances with people: each of the user's
- * shares, signed, on its transaction's date (+ their part of an expense, − a
- * payment from them), plus — for connected Frugal users — their splits and
- * their *unmatched* payments with the user, mirrored (a payment both people
- * recorded and matched counts once, as the user's own; see linked-shares.ts).
- * A balance is the sum; at a date, the sum of what's dated on or before it.
- */
-export async function loadPersonEvents(tx: Db, contactId?: string): Promise<PersonEvent[]> {
-  const own = await loadShares(tx, { contactId })
-  const ownEvents = own.map(({ share, transaction }) => ({
-    contactId: share.contactId,
-    currencyCode: transaction.currencyCode,
-    amount: Number(share.amount),
-    date: transaction.date,
-  }))
-  const [splits, payments] = await Promise.all([loadIncomingSplits(tx), loadIncomingPayments(tx)])
-  // Matching looks at all of the user's payments (a pair is per share, whichever person page it's on).
-  const ownPayments = contactId ? await loadOwnPayments(tx) : ownPaymentsOf(own)
-  const mirrored = [...mirrorSplits(splits), ...mirrorPayments(payments, ownPayments)].filter((e) => !contactId || e.contactId === contactId)
-  return [...ownEvents, ...mirrored]
+/** Each entry with a person as a movement of the balance with them, on its date. */
+export function personEventsOf(direct: DirectLedger[]): PersonEvent[] {
+  return direct.flatMap(({ contact, ledger, me }) =>
+    ledger.entries.map((e: LoadedEntry) => ({ contactId: contact.id, currencyCode: e.currencyCode, amount: shareAmountOf(e, me), date: e.row.date })).filter((e) => e.amount !== 0),
+  )
 }
 
-/** The user's payment shares, for matching: id and the other person's share each points at. */
-export async function loadOwnPayments(tx: Db): Promise<{ shareId: string; counterpartShareId: string | null }[]> {
-  const rows = await tx
-    .select({ shareId: transactionShares.id, counterpartShareId: transactionShares.counterpartShareId })
-    .from(transactionShares)
-    .where(eq(transactionShares.kind, 'payment'))
-  return rows
-}
-
-function ownPaymentsOf(loaded: LoadedShare[]): { shareId: string; counterpartShareId: string | null }[] {
-  return loaded.filter((l) => l.share.kind === 'payment').map((l) => ({ shareId: l.share.id, counterpartShareId: l.share.counterpartShareId }))
+/** Everything that moved the user's balances with people (all of them, or one). A balance is the sum. */
+export async function loadPersonEvents(tx: Db, userId: string, contactId?: string): Promise<PersonEvent[]> {
+  return personEventsOf(await loadDirectLedgers(tx, userId, contactId))
 }
 
 // ── Connected people (another Frugal user as a person) ──────────────────────
-//
-// The only cross-user reads go through read-only SECURITY DEFINER functions
-// scoped to the caller (supabase/migrations/*_linked_people.sql); call these
-// inside runInTenantContext, which is what scopes them.
-
-interface IncomingSplitRow extends Record<string, unknown> {
-  share_id: string
-  my_contact_id: string
-  amount: string
-  transaction_date: string
-  currency_code: string
-  description: string
-  transaction_amount: string
-  category_name: string | null
-  category_icon: string | null
-  payer_part: string
-  others_part: string
-}
-
-/** Splits connected users made with the user (their side, signed like their balance). */
-export async function loadIncomingSplits(tx: Db): Promise<IncomingSplit[]> {
-  const rows = await tx.execute<IncomingSplitRow>(sql`select * from linked_incoming_shares()`)
-  return [...rows].map((r) => ({
-    shareId: r.share_id,
-    myContactId: r.my_contact_id,
-    amount: Number(r.amount),
-    currencyCode: r.currency_code,
-    date: String(r.transaction_date),
-    description: r.description,
-    transactionAmount: Number(r.transaction_amount),
-    categoryName: r.category_name,
-    categoryIcon: r.category_icon,
-    payerPart: Number(r.payer_part),
-    othersPart: Number(r.others_part),
-  }))
-}
-
-interface IncomingPaymentRow extends Record<string, unknown> {
-  share_id: string
-  my_contact_id: string
-  amount: string
-  transaction_date: string
-  currency_code: string
-  description: string
-  transaction_amount: string
-  category_name: string | null
-  category_icon: string | null
-  counterpart_share_id: string | null
-  created_at: string | Date
-}
-
-/** Payments connected users recorded with the user (their side, signed like their balance). */
-export async function loadIncomingPayments(tx: Db): Promise<IncomingPayment[]> {
-  const rows = await tx.execute<IncomingPaymentRow>(sql`select * from linked_incoming_payments()`)
-  return [...rows].map((r) => ({
-    shareId: r.share_id,
-    myContactId: r.my_contact_id,
-    amount: Number(r.amount),
-    currencyCode: r.currency_code,
-    date: String(r.transaction_date),
-    description: r.description,
-    transactionAmount: Number(r.transaction_amount),
-    categoryName: r.category_name,
-    categoryIcon: r.category_icon,
-    counterpartShareId: r.counterpart_share_id,
-    createdAt: new Date(r.created_at).toISOString(),
-  }))
-}
 
 interface LinkStatusRow extends Record<string, unknown> {
   contact_id: string
@@ -226,15 +162,10 @@ export async function contactLinks(tx: Db): Promise<Map<string, ContactLinkInfo>
   )
 }
 
-/**
- * Currencies of connected users' splits and payments with the user, and of
- * the user's groups (to warm rates before reading balances).
- */
+/** Currencies of the user's ledgers, with people and in groups (to warm rates before reading balances). */
 export async function linkedCurrencyCodes(tx: Db): Promise<string[]> {
-  const [splits, payments, groups] = await Promise.all([loadIncomingSplits(tx), loadIncomingPayments(tx), groupCurrencyCodes(tx)])
-  return [...new Set([...[...splits, ...payments].map((s) => s.currencyCode), ...groups])]
+  return groupCurrencyCodes(tx)
 }
-
 
 /** Σ events per currency, in cents, leaving out currencies that net to zero. */
 export function balancesOf(events: Pick<PersonEvent, 'currencyCode' | 'amount'>[]): Map<string, number> {
@@ -254,13 +185,12 @@ export interface PeopleBalanceHistory {
 
 /**
  * The user's balances with people per currency, now and at any date (for net
- * worth): with each person, and their net in each group they're in.
+ * worth): their net in every ledger they're in, with a person or a group.
  */
 export async function loadPeopleBalances(tx: Db): Promise<PeopleBalanceHistory[]> {
   const byCurrency = new Map<string, { cents: number; date: string }[]>()
   const userId = String([...(await tx.execute<{ id: string }>(sql`select current_app_user_id() as id`))][0]?.id ?? '')
-  const [people, groups] = await Promise.all([loadPersonEvents(tx), userId ? loadGroupEvents(tx, userId) : []])
-  for (const e of [...people, ...groups]) {
+  for (const e of userId ? await loadGroupEvents(tx, userId) : []) {
     const list = byCurrency.get(e.currencyCode) ?? []
     list.push({ cents: Math.round(e.amount * 100), date: e.date })
     byCurrency.set(e.currencyCode, list)
