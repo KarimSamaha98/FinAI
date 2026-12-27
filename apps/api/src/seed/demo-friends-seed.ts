@@ -133,9 +133,10 @@ async function main(): Promise<void> {
       added.push('Morgan’s request, waiting in the demo user’s Notifications')
     }
     if (added.length) {
-      // Home-currency values for the new transactions (fetches rates; needs network).
+      // Home-currency values for the new transactions (fetches rates; needs network). Every row, not just
+      // missing foreign ones: seeded rows are inserted raw, so home-currency ones have no value yet either.
       const transactions = new TransactionsService(db, new ExchangeRatesService(new FrankfurterProvider()))
-      for (const id of [demoUserId, friendUserId]) await transactions.recomputeMissingForUser(id)
+      for (const id of [demoUserId, friendUserId]) await transactions.recomputeForUser(id)
     }
     console.log(added.length ? `Added: ${added.join('; ')}.` : 'Nothing to add: Riley is connected and Morgan has asked already (use --reset-requests for a fresh request).')
   } catch (error) {
