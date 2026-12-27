@@ -145,13 +145,40 @@ export const SplitAlreadyRecordedOrNew: Story = {
   render: () => <SplitFlow transaction={dinnerSplit.transaction} onPickPeople={() => {}} onClose={() => {}} />,
 }
 
-/** Shared… on money in, or Shared… → Pay back: groups the balance runs the right way with sit next to people. */
+const cabinId = groupSummaries[0].id
+const member = (n: number, displayName: string, isYou: boolean, net: number) => ({
+  id: `00000000-0000-4000-8000-0000000009${String(n).padStart(2, '0')}`,
+  displayName,
+  isYou,
+  onFrugal: isYou,
+  username: null,
+  net: net ? [{ currencyCode: 'USD', amount: net }] : [],
+  spent: [],
+})
+const cabinMembers = [member(1, 'Demo User', true, 45), member(2, 'Sam', false, -30), member(3, 'Priya', false, -15)]
+
+/**
+ * Shared… on money in, or Shared… → Pay back: groups the balance runs the
+ * right way with sit next to people. Picking the group asks who in it, right
+ * there (the settle-up's suggestion first), and Save records the payment
+ * with the transaction's amount and date: no form.
+ */
 export const PaybackFromAGroup: Story = {
   decorators: [
     withApiData({
       '/contacts': contacts,
       '/people': { homeCurrencyCode: 'USD', people: [] },
-      '/expense-groups': [{ ...groupSummaries[0], yourNet: [{ currencyCode: 'USD', amount: 45 }] }],
+      '/expense-groups': [{ ...groupSummaries[0], name: 'Ski cabin', currencyCode: 'USD', yourNet: [{ currencyCode: 'USD', amount: 45 }] }],
+      [`/expense-groups/${cabinId}`]: {
+        group: { ...groupSummaries[0], name: 'Ski cabin', currencyCode: 'USD', yourNet: [{ currencyCode: 'USD', amount: 45 }] },
+        members: cabinMembers,
+        suggestions: [
+          { from: cabinMembers[1].id, to: cabinMembers[0].id, currencyCode: 'USD', amount: 30 },
+          { from: cabinMembers[2].id, to: cabinMembers[0].id, currencyCode: 'USD', amount: 15 },
+        ],
+        entries: [],
+        createdBy: cabinMembers[0].id,
+      },
       [`/people/payments/open?transaction=${paymentCandidates[1].id}`]: [],
     }),
   ],
