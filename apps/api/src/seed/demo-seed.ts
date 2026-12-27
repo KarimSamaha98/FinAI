@@ -31,6 +31,7 @@ import { TransactionsService } from '../modules/transactions/transactions.servic
 import { buildDemoDataset, REQUIRED_PRESET_CATEGORIES, type DemoTransaction } from './demo-data.js'
 import { DEFAULT_FRIEND_EMAIL, DEFAULT_REQUESTER_EMAIL, FRIEND_NAME, REQUESTER_NAME, seedDemoFriends } from './demo-friend.js'
 import { seedDemoGroup } from './demo-group.js'
+import { seedSharedWorkflows } from './demo-shared.js'
 
 const RESET = process.argv.includes('--reset')
 const DEFAULT_EMAIL = 'demo@finai.test'
@@ -227,6 +228,8 @@ async function main(): Promise<void> {
     await seedDemoFriends({ db, demoUserId: userId, demoName: dataset.displayName, demoAccountId: demoChecking.id, friendUserId, requesterUserId })
     // A group (a trip) with Riley and two people not on Frugal yet.
     await seedDemoGroup({ db, demoUserId: userId, demoName: dataset.displayName, friendUserId, friendName: FRIEND_NAME })
+    // Transactions to try Shared… on: reimbursements and splits, recorded in Shared already or not yet (and the Ski cabin group).
+    await seedSharedWorkflows({ db, demoUserId: userId, demoName: dataset.displayName, friendUserId, friendName: FRIEND_NAME })
 
     // Materialize each transaction's home-currency value from the automatic
     // rates (fetches from the provider; needs network).
@@ -246,8 +249,9 @@ async function main(): Promise<void> {
   console.log(`  tx count:  ${dataset.transactions.length}`)
   console.log(`  friends:   ${friendEmail} / ${demoPassword} — ${FRIEND_NAME}, connected (demo owes Riley 45)`)
   console.log(`             ${requesterEmail} / ${demoPassword} — ${REQUESTER_NAME}, waiting in the demo user's Notifications`)
-  console.log(`  group:     Lisbon trip (EUR) with ${FRIEND_NAME}, Sam and Priya (not on Frugal)`)
-  console.log(`  groups:    ${dataset.groups.length}, shared with people: ${new Set(dataset.shares.map((s) => s.transactionId)).size}, month splits: ${dataset.monthSplits.length}`)
+  console.log(`  groups:    Lisbon trip (EUR) with ${FRIEND_NAME}, Sam and Priya (not on Frugal); Ski cabin (USD) with ${FRIEND_NAME} and Taylor`)
+  console.log('  Shared…:   recent reimbursements and splits to link or record (see apps/api/src/seed/demo-shared.ts)')
+  console.log(`  links:     ${dataset.groups.length}, shared with people: ${new Set(dataset.shares.map((s) => s.transactionId)).size}, month splits: ${dataset.monthSplits.length}`)
   console.log('  note:      foreign balances convert to home automatically via Frankfurter; per-transaction rates can be overridden in the form.')
 }
 

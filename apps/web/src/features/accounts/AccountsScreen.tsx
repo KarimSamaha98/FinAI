@@ -44,7 +44,8 @@ import { SplitWizard } from '../groups/SplitWizard'
 import { PayBackWizard } from '../groups/PayBackWizard'
 import { TransferModal } from '../groups/TransferModal'
 import { TransferWizard } from '../groups/TransferWizard'
-import { AddToGroupFlow } from '../expense-groups/AddToGroupFlow'
+import { SplitFlow } from '../shared/SplitFlow'
+import { SharedActionSheet } from '../shared/SharedActionSheet'
 import { AccountTiles } from './AccountTiles'
 import { nextAccountSelection } from '../../lib/accountSelection'
 import { SelectionSummary } from './SelectionSummary'
@@ -142,8 +143,10 @@ export function AccountsScreen() {
   const [transferring, setTransferring] = useState<Transaction | null>(null)
   // A reimbursement: money in from someone ("Someone paid you back") or out to them ("You paid someone back").
   const [payingBack, setPayingBack] = useState<Transaction | null>(null)
-  // A transaction going into a group (a trip, an event), and opening one that's in a group.
-  const [addingToGroup, setAddingToGroup] = useState<Transaction | null>(null)
+  // "Shared…" on money out: Split or Pay back (money in goes straight to the payback).
+  const [sharedActions, setSharedActions] = useState<Transaction | null>(null)
+  // Shared… → Split: what's already recorded, or who it's with (people or a group).
+  const [splitting, setSplitting] = useState<Transaction | null>(null)
   const [actionRow, setActionRow] = useState<{ row: DisplayRow; anchor: HTMLElement } | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
 
@@ -310,7 +313,7 @@ export function AccountsScreen() {
     const sharedId = row.people ? row.sourceTransactionIds[0] : null
     if (sharedId) {
       const openShared: MenuItem = {
-        label: row.people?.role === 'payment' ? 'Open payback' : 'Open group',
+        label: row.people?.role === 'payment' ? 'Open payback' : 'Open split',
         icon: <PeopleIcon />,
         onSelect: () => setViewingShared(sharedId),
       }
@@ -343,16 +346,13 @@ export function AccountsScreen() {
 
     const actions: MenuItem[] = [{ label: 'Edit', icon: <PencilIcon />, onSelect: () => setEditingId(anchorTransaction.id) }, flagAction]
     if (anchorTransaction.amount !== 0) {
-      // In People, money out is split with people or pays someone back; money in can only be someone paying you back.
-      if (anchorTransaction.amount < 0) {
-        actions.push(
-          { label: 'Split with people', icon: <PeopleIcon />, onSelect: () => setSharing({ transactionId: anchorTransaction.id }) },
-          { label: 'You paid someone back', icon: <PeopleIcon />, onSelect: () => setPayingBack(anchorTransaction) },
-        )
-      } else {
-        actions.push({ label: 'Someone paid you back', icon: <PeopleIcon />, onSelect: () => setPayingBack(anchorTransaction) })
-      }
-      actions.push({ label: 'Add to a group', icon: <PeopleIcon />, onSelect: () => setAddingToGroup(anchorTransaction) })
+      // Everything with people and groups is one item. Money out is a split or
+      // a payback; money in can only be someone paying the user back.
+      actions.push({
+        label: 'Shared…',
+        icon: <PeopleIcon />,
+        onSelect: () => (anchorTransaction.amount < 0 ? setSharedActions(anchorTransaction) : setPayingBack(anchorTransaction)),
+      })
       if (anchorTransaction.accountId && accounts.length > 1) {
         actions.push({ label: 'Match transfer', icon: <TransferIcon />, onSelect: () => setTransferring(anchorTransaction) })
       }
@@ -663,7 +663,28 @@ export function AccountsScreen() {
       )}
       {sharing && <SplitWizard transactionId={sharing.transactionId} onClose={() => setSharing(null)} />}
       {payingBack && <PayBackWizard transaction={payingBack} onClose={() => setPayingBack(null)} />}
-      {addingToGroup && <AddToGroupFlow transaction={addingToGroup} onClose={() => setAddingToGroup(null)} />}
+      {sharedActions && (
+        <SharedActionSheet
+          transaction={sharedActions}
+          onClose={() => setSharedActions(null)}
+          onChoose={(action) => {
+            const transaction = sharedActions
+            setSharedActions(null)
+            if (action === 'split') setSplitting(transaction)
+            else setPayingBack(transaction)
+          }}
+        />
+      )}
+      {splitting && (
+        <SplitFlow
+          transaction={splitting}
+          onClose={() => setSplitting(null)}
+          onPickPeople={() => {
+            setSharing({ transactionId: splitting.id })
+            setSplitting(null)
+          }}
+        />
+      )}
       {transferring && <TransferWizard transaction={transferring} accounts={accounts} onClose={() => setTransferring(null)} />}
 
       {splitTarget && (

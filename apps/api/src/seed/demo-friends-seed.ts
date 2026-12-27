@@ -9,6 +9,10 @@
  * run with --reset-requests to get a fresh pending request, and the demo
  * user's updates from Riley marked new again).
  *
+ * Also adds the transactions to try Shared… on (demo-shared.ts: recorded and
+ * unrecorded reimbursements and splits, and the Ski cabin group) when the
+ * demo user isn't in a Ski cabin group yet.
+ *
  * Logins are shared: riley@ / morgan@ are created through the Supabase admin
  * API (the main database's auth) if missing. A preview database is a copy of
  * the main one, so a user created after the copy isn't in it: rebuild the
@@ -27,6 +31,7 @@ import { FrankfurterProvider } from '../modules/exchange-rates/frankfurter.provi
 import { TransactionsService } from '../modules/transactions/transactions.service.js'
 import { DEFAULT_FRIEND_EMAIL, DEFAULT_REQUESTER_EMAIL, FRIEND_NAME, seedConnectedFriend, seedPendingRequest } from './demo-friend.js'
 import { demoHasGroup, seedDemoGroup } from './demo-group.js'
+import { demoHasSharedWorkflows, seedSharedWorkflows } from './demo-shared.js'
 
 const DEFAULT_EMAIL = 'demo@finai.test'
 const DEFAULT_PASSWORD = 'demo-password-123'
@@ -119,14 +124,19 @@ async function main(): Promise<void> {
       await seedDemoGroup({ db, demoUserId, demoName: demo.name, friendUserId, friendName: FRIEND_NAME })
       added.push('the Lisbon trip group (with Riley, Sam and Priya)')
     }
+    if (!(await demoHasSharedWorkflows(db, demoUserId))) {
+      await seedSharedWorkflows({ db, demoUserId, demoName: demo.name, friendUserId, friendName: FRIEND_NAME })
+      added.push('transactions to try Shared… on, and the Ski cabin group (with Riley and Taylor)')
+    }
     if (!morganHasDemo) {
       await seedPendingRequest({ db, demoUserId, demoName: demo.name, requesterUserId })
       added.push('Morgan’s request, waiting in the demo user’s Notifications')
     }
     if (added.length) {
-      // Home-currency values for the new transactions (fetches rates; needs network).
+      // Home-currency values for the new transactions (fetches rates; needs network). Every row, not just
+      // missing foreign ones: seeded rows are inserted raw, so home-currency ones have no value yet either.
       const transactions = new TransactionsService(db, new ExchangeRatesService(new FrankfurterProvider()))
-      for (const id of [demoUserId, friendUserId]) await transactions.recomputeMissingForUser(id)
+      for (const id of [demoUserId, friendUserId]) await transactions.recomputeForUser(id)
     }
     console.log(added.length ? `Added: ${added.join('; ')}.` : 'Nothing to add: Riley is connected and Morgan has asked already (use --reset-requests for a fresh request).')
   } catch (error) {

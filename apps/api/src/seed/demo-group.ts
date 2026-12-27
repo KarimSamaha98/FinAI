@@ -17,7 +17,7 @@
  * Riley −40 (180 + 40 − 215 − 45), Sam −230, Priya −160.
  */
 import { format, subDays } from 'date-fns'
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import type { Db } from '../db/client.js'
 import { runInTenantContext } from '../db/tenant-context.js'
 import { expenseGroupEntries, expenseGroupEntryParts, expenseGroupMembers, expenseGroups } from '../db/schema.js'
@@ -34,10 +34,15 @@ interface SeedGroupInput {
 
 const day = (reference: Date, daysAgo: number) => format(subDays(reference, daysAgo), 'yyyy-MM-dd')
 
-/** Whether the demo user is in any group already (seeding is idempotent). */
+/** Whether the demo user is in the Lisbon trip already (seeding is idempotent). People's ledgers are expense groups too, so match the group by name. */
 export async function demoHasGroup(db: Db, demoUserId: string): Promise<boolean> {
   return runInTenantContext(db, demoUserId, async (tx) => {
-    const [row] = await tx.select({ id: expenseGroupMembers.id }).from(expenseGroupMembers).where(eq(expenseGroupMembers.userId, demoUserId)).limit(1)
+    const [row] = await tx
+      .select({ id: expenseGroupMembers.id })
+      .from(expenseGroupMembers)
+      .innerJoin(expenseGroups, eq(expenseGroups.id, expenseGroupMembers.groupId))
+      .where(and(eq(expenseGroupMembers.userId, demoUserId), eq(expenseGroups.name, 'Lisbon trip')))
+      .limit(1)
     return !!row
   })
 }

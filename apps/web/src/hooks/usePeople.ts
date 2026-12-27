@@ -97,6 +97,14 @@ export function useOpenPayments(transactionId: string | null) {
   return { matches: data ?? NO_MATCHES_FOUND, loading }
 }
 
+/** Everything recorded in Shared (costs the user paid, payments either way) this transaction could be the user's side of (null: don't load). */
+export function useOpenEntries(transactionId: string | null) {
+  const { data, loading, error } = useApiQuery<PaymentMatch[]>(transactionId ? `/people/entries/open?transaction=${transactionId}` : null, {
+    errorMessage: 'Failed to load what’s recorded in Shared',
+  })
+  return { matches: data ?? NO_MATCHES_FOUND, loading, error }
+}
+
 /** The user's transactions that could be their side of a connected person's reimbursement (null: don't load). */
 export function usePaymentCandidates(contactId: string | null, shareId: string | null) {
   const { data, loading, error } = useApiQuery<EntryCandidate[]>(contactId && shareId ? `/people/${contactId}/payments/${shareId}/candidates` : null, {

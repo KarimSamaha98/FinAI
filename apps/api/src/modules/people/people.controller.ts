@@ -93,6 +93,13 @@ export class PeopleController {
     return this.people.openPayments(userId, transactionId)
   }
 
+  /** Everything recorded in Shared (costs the user paid, payments either way) that one of the user's transactions could be their side of (?transaction=). */
+  @Get('entries/open')
+  openEntries(@CurrentUserId() userId: string, @Query('transaction') transactionId: string | undefined) {
+    if (!transactionId) throw new BadRequestException('Which transaction? (?transaction=)')
+    return this.people.openEntries(userId, transactionId)
+  }
+
   // ── Payments recorded in Shared (with or without a transaction) ──
 
   /** One payment with a person, for its view. */

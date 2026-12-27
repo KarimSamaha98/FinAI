@@ -474,11 +474,15 @@ export const LinkedPaymentItemSchema = z.object({
 export type LinkedPaymentItem = z.infer<typeof LinkedPaymentItemSchema>;
 
 /**
- * A connected person's unmatched reimbursement that fits one of the user's
- * transactions (GET /people/payments/open?transaction=): the same money from
- * their side. likely: dated within a week of it.
+ * Something recorded in Shared, not in the user's accounts yet, that fits one
+ * of the user's transactions: the same money (same currency and signed
+ * amount). GET /people/payments/open?transaction= lists payments only;
+ * GET /people/entries/open?transaction= also lists costs the user paid.
+ * likely: dated within a week of it.
  */
 export const PaymentMatchSchema = z.object({
+  /** cost: something the user paid (split with a person or in a group); payment: a reimbursement either way. */
+  kind: z.enum(['cost', 'payment']),
   /** The entry's id (link with PUT /people/payments/:shareId/transaction, or the group's link endpoint). */
   shareId: z.string().uuid(),
   /** The user's person it's with (null: a payment in a group). */
