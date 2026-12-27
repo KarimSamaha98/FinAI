@@ -59,6 +59,21 @@ function transferMeta(transfer: DisplayRowTransfer, accounts: Account[]): string
   return `${route} · ${formatCurrency(transfer.sent, transfer.sentCurrencyCode)} → ${formatCurrency(transfer.received, transfer.receivedCurrencyCode)}`
 }
 
+/**
+ * Real view: why the amount is less than the transaction. A split shows the
+ * user's part "of $90.00"; a reimbursement received is 0, "paid back · not
+ * income" (it isn't income in Insights); a cost paid wholly for others is 0,
+ * "all theirs". Null when the row is the whole transaction.
+ */
+function fullAmountNote(row: Pick<DisplayRow, 'amount' | 'fullAmount' | 'currencyCode' | 'people' | 'group'>): string | null {
+  if (row.fullAmount == null) return null
+  const full = formatCurrency(Math.abs(row.fullAmount), row.currencyCode)
+  const payment = row.people?.role === 'payment' || row.group?.entryKind === 'payment'
+  if (row.amount === 0 && payment && row.fullAmount > 0) return `${full} paid back · not income`
+  if (row.amount === 0) return `of ${full} · all theirs`
+  return `of ${full}`
+}
+
 function shortDate(iso: string): string {
   const [year, month, day] = iso.split('-').map(Number)
   return new Date(year, month - 1, day).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
@@ -113,7 +128,8 @@ export function TransactionRow({ row, categories, accounts, splitByTransactionId
           : null
   const kindLabel = kind?.label ?? null
   const amount = formatCurrency(neutralAmount ? Math.abs(row.amount) : row.amount, row.currencyCode)
-  const ariaLabel = [row.flagged ? 'Needs attention' : null, formatDate(row.date), description, amount, categoryLabel, showAccount ? account?.name : null, kindLabel, splitMeta, peopleText, transferText, note?.label]
+  const fullNote = fullAmountNote(row)
+  const ariaLabel = [row.flagged ? 'Needs attention' : null, formatDate(row.date), description, amount, fullNote, categoryLabel, showAccount ? account?.name : null, kindLabel, splitMeta, peopleText, transferText, note?.label]
     .filter(Boolean)
     .join(', ')
 
@@ -163,7 +179,16 @@ export function TransactionRow({ row, categories, accounts, splitByTransactionId
           </span>
         </span>
 
-        <span className={`txn-amount${row.amount > 0 && !neutralAmount ? ' is-income' : ''}${row.amount === 0 ? ' is-zero' : ''}`}>{amount}</span>
+        <span className={`txn-amount${row.amount > 0 && !neutralAmount ? ' is-income' : ''}${row.amount === 0 ? ' is-zero' : ''}${fullNote ? ' has-full' : ''}`}>
+          {fullNote ? (
+            <>
+              <span>{amount}</span>
+              <span className="txn-amount-full">{fullNote}</span>
+            </>
+          ) : (
+            amount
+          )}
+        </span>
         {onClick && (
           <span className="txn-more" aria-hidden="true">
             <MoreIcon />

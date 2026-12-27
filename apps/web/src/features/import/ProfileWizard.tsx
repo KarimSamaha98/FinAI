@@ -300,6 +300,7 @@ export function ProfileWizard({ accountId, account, accountCurrency, defaultName
         people: null,
         transfer: null,
         group: null,
+        fullAmount: null,
       })
     }
   }

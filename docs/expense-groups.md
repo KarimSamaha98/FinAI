@@ -120,6 +120,7 @@ members, behind `contacts.direct_group_id` (`docs/linked-people.md` §12).
     `usedTransactionIds`.
   - Web: `features/shared/`. `PaymentFields` (Record payment, in a group and
     with a person) and `LinkTransactionSection` (**Link your transaction**).
+- **The same popup and cue.** A group's payment opens `PaymentView`, the same view as a payback with a person. The status cue (`accountsStatus`) also shows on the group's payment rows. Entries carry `yourTransaction` (the user's own linked transaction: description, account, date) to show on your row; other members' transactions stay private ("In their accounts").
 - **Net worth** is `loadGroupEvents` over every ledger.
 - **Notifications:** group notices cover `kind = 'group'` only.
 

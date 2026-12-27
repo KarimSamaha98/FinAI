@@ -1717,6 +1717,20 @@ dialog::backdrop {
   color: var(--text-muted);
 }
 
+/* Real view: the amount is the user's part; under it, the whole transaction ("of $90.00", "$75.00 paid back · not income"). */
+.txn-amount.has-full {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.05rem;
+}
+
+.txn-amount-full {
+  font: var(--type-footnote);
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
 /* The trailing "more" affordance: shown on hover/focus (always on touch). */
 .txn-more {
   display: inline-flex;

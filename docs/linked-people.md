@@ -467,7 +467,7 @@ Migration `20261225120000_people_as_direct_ledgers.sql`; drizzle in
 - **Links.** Each person links **their own** transaction to an entry
   (`expense_group_links`, one per entry and user): the payer their money
   out, the payee their money in, now or later. A payback with both people's
-  transactions is *Confirmed by both*. A transaction can be on several
+  transactions is *In both accounts*. A transaction can be on several
   entries (a split with several people), so `expense_group_links` lost its
   unique `transaction_id`.
 - **Who writes what.** An entry is written only by whoever recorded it; a
@@ -516,6 +516,15 @@ Migration `20261225120000_people_as_direct_ledgers.sql`; drizzle in
 | **Person page** | **Record payment** is always in the hero, as in a group. The wizard asks **Who paid?**, then **Match a transaction**, **Add a new transaction** or **Just record it**. A payment with no transaction of yours is a card ("Not in your accounts"). The person's own paybacks you haven't linked are "Only *name* recorded it". |
 | **Any payback** (`PaymentRecordModal`) | One view, whoever recorded it. **You**: your transaction, "Recorded here · not in your accounts", or "Not in your accounts yet". **Them**: in their accounts, recorded, or not yet. **Link your transaction** (`LinkTransactionSection`) or **Unlink transaction**. **Edit payment** / **Delete** only for whoever recorded it. Opening a payback from Transactions shows the same view. |
 | **Someone paid you back / You paid someone back** | Step 2 offers the payments already in the ledger of the same money: "Link to the payment you recorded" or "Link to *name*'s record". Both link your transaction to that entry. Step 1 also lists **Recorded in a group**: payments of the same money in a group you paid or received ("Priya paid you · Lisbon trip"). Picking one links the transaction to that group entry straight away (2026-12-26). |
+
+### One workflow for people and groups (2026-12-27)
+
+| Where | What |
+| --- | --- |
+| **Someone paid you back / You paid someone back** | One step. **Already recorded** lists every payment of the same money: with a person (recorded by you or them) or in a group you paid or received. Each card is the same: "Priya paid you", then where (the group, or "With Sam"), who recorded it, the date, note and amount. The closest likely one is picked to start with, and **Link** puts this transaction on it. **Or a new payback** lists the people the balance runs the right way with. |
+| **Opening any reimbursement** (`PaymentView`) | The same popup for a person's payback and a group's payment. **Title**: who paid whom. **Subtitle**: date, where, who recorded it. Then the status. **Who paid** / **Who got it** show each side: your own transaction (description, account, date) or "Not in your accounts yet"; for the other side, "In their accounts", "Not in their accounts yet" or "Not on Frugal". Their transaction itself is never shown: it's theirs, and RLS keeps it private. Then **Link your transaction** or **Unlink transaction**, and **Edit** / **Delete** for whoever recorded it. A group's costs keep *Who paid / How it's split*, with your own transaction on your row. |
+| **The cue** (`accountsStatus`) | "In both accounts", "Only in your accounts", "Only in Sam's accounts", "Not in anyone's accounts yet". Someone not on Frugal can't link, so only the other side counts ("In your accounts"). The same words appear in the popup, on a person's payback cards and on a group's payment rows. |
+| **Transactions → Real** | A shared transaction shows your part with the whole amount under it: "of $90.00". A reimbursement you received isn't income (Insights leave it out), so instead of disappearing it shows **$0.00**, "$75.00 paid back · not income". A cost paid wholly for someone shows $0.00, "of $40.00 · all theirs". Only the Transactions list asks for these rows (`?uncounted=true`); Insights, charts and the flagged count are unchanged. |
 
 ### Trade-offs and not done
 

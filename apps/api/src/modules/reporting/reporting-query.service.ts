@@ -36,6 +36,7 @@ function toPlainDisplayRow(
     people: null,
     transfer: null,
     group: null,
+    fullAmount: null,
   }
 }
 
@@ -72,6 +73,13 @@ export interface ListTransactionsFilter {
    * when any of its transactions is (a linked group's member, a split's original).
    */
   flaggedOnly?: boolean
+  /**
+   * Real view: keep rows whose part for the user is 0 (a reimbursement they
+   * received, a cost paid wholly for others), at 0 with `fullAmount`, so the
+   * Transactions list can say why. Off for Insights and charts, which only
+   * count what's the user's.
+   */
+  includeUncounted?: boolean
 }
 
 @Injectable()
@@ -151,7 +159,7 @@ export class ReportingQueryService {
           if (view === 'nominal') return { ...display, group }
           // Their own part of an expense they paid; all of a payment they made; nothing of one they received.
           const mine = entryUserPart(amount, inGroup.entry, inGroup.memberId)
-          return Math.abs(mine) < 0.005 ? null : { ...withAmount(display, mine, amount), group }
+          return partRow(display, mine, amount, { group })
         }
         const withPerson = links.flatMap((l) => {
           const person = people.get(l.groupId)
@@ -167,7 +175,20 @@ export class ReportingQueryService {
         if (view === 'nominal') return { ...display, people: sharedWith }
         // The user's part: their portion of a split, all of a payback they made, nothing of one they received.
         const mine = directUserPart(amount, withPerson.map(({ link }) => ({ entry: link.entry, me: link.memberId })))
-        return Math.abs(mine) < 0.005 ? null : { ...withAmount(display, mine, amount), people: sharedWith }
+        return partRow(display, mine, amount, { people: sharedWith })
+      }
+
+      /**
+       * The real view's row for the user's part of a shared transaction:
+       * their part as the amount, the whole transaction as fullAmount. A part
+       * of 0 is left out (Insights, charts), or kept at 0 for the
+       * Transactions list (includeUncounted).
+       */
+      function partRow(display: DisplayRow, mine: number, amount: number, extra: Partial<DisplayRow>): DisplayRow | null {
+        const zero = Math.abs(mine) < 0.005
+        if (zero && !filter.includeUncounted) return null
+        const part = zero ? 0 : mine
+        return { ...withAmount(display, part, amount), ...(zero ? { convertedValue: 0 } : {}), ...extra, fullAmount: Math.abs(part - amount) < 0.005 ? null : amount }
       }
 
       if (view === 'nominal') {
@@ -208,6 +229,7 @@ export class ReportingQueryService {
           flagged: loaded.members.some((t) => t.flaggedAt != null),
           people: null,
           group: null,
+          fullAmount: null,
         }
 
         // A transfer only moved money between the user's accounts: what's
@@ -271,6 +293,7 @@ export class ReportingQueryService {
             people: null,
             transfer: null,
             group: null,
+            fullAmount: null,
           })
         }
       }
