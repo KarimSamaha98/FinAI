@@ -29,7 +29,7 @@ export function GroupsList({ groups, selectedId, onSelect }: GroupsListProps) {
       </h2>
       {shown.length === 0 ? (
         <p className="shared-section-hint">
-          {archived.length ? 'All your groups are archived.' : 'For a trip or an event: everyone adds what they paid, and Frugal works out who owes whom.'}
+          {archived.length ? 'All your groups are archived.' : 'For a trip or an event you share costs for.'}
         </p>
       ) : (
         <ul className="shared-list">

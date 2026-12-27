@@ -131,7 +131,7 @@ export function GroupView({ group, onBack }: { group: ExpenseGroupDetail; onBack
               <EmptyState
                 icon={<SplitIcon />}
                 title="No transactions yet"
-                description="Add what each of you paid, and who it was for. Frugal works out who owes whom. You can also add one of your own transactions from Transactions: Shared… → Split."
+                description="Add what each of you paid. Frugal works out who owes whom."
                 action={
                   <Button variant="primary" onClick={() => setEditing({ kind: 'cost' })}>
                     Add transaction
@@ -152,7 +152,7 @@ export function GroupView({ group, onBack }: { group: ExpenseGroupDetail; onBack
 
         {tab === 'balances' && (
           <>
-            <Card title="Who owes whom" description="Each person’s balance in the group: what they paid, minus their share.">
+            <Card title="Who owes whom">
               <ul className="group-balance-list" aria-label="Balances">
                 {members.map((m) => (
                   <li key={m.id} className="group-balance-row">

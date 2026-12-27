@@ -115,13 +115,12 @@ export function SettleUpWizard({ summary, onClose }: SettleUpWizardProps) {
               <ChoiceCard
                 icon={<PeopleIcon />}
                 title="Just record it"
-                detail="Cash, or money that isn’t in your accounts yet. Link the transaction later."
+                detail="Cash, or not in your accounts yet"
                 selected={false}
                 onSelect={() => setStep('record')}
               />
             </div>
             <OtherCurrencies className="wizard-hint" balances={summary.balances} homeCurrencyCode={summary.homeCurrencyCode} />
-            <p className="wizard-hint">To let {name} off instead, edit the split of what they owe for.</p>
           </section>
         </WizardStep>
       )}
@@ -314,7 +313,7 @@ function RecordStep({ summary, theyPaid, back, onSaved }: { summary: PersonSumma
         </div>
         {value > 0 && (
           <p className="wizard-hint">
-            {formatCurrency(value, values.currencyCode)} comes off what {values.from === 'them' ? `${name} owes you` : `you owe ${name}`}. It isn’t in your accounts: link the transaction from the payment when it shows up.
+            {formatCurrency(value, values.currencyCode)} comes off what {values.from === 'them' ? `${name} owes you` : `you owe ${name}`}.
           </p>
         )}
       </section>

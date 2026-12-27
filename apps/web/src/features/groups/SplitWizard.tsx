@@ -173,9 +173,6 @@ function SplitFlow({ main, split, onClose }: SplitFlowProps) {
           <section className="wizard-question">
             <h2>Who’s in on it?</h2>
             <ContactPicker multiple selectedIds={people.map((p) => p.contactId)} onChange={setSelected} />
-            <p className="wizard-hint">
-              Each person’s part adds to what they owe you. When they pay you back, use Shared… on that money.
-            </p>
           </section>
           {error && <Alert variant="error">{error}</Alert>}
         </WizardStep>

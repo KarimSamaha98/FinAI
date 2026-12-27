@@ -168,7 +168,7 @@ export function PayBackWizard({ transaction, currentContactId, onClose }: PayBac
             {matches.length > 0 && (
               <>
                 <h3 className="sheet-section-title">Already recorded</h3>
-                <p className="wizard-hint">The same {formatCurrency(Math.abs(transaction.amount), currency)}, recorded with a person or in a group. Link this transaction to it, so it counts once.</p>
+                <p className="wizard-hint">Link this transaction to one, so it counts once.</p>
                 <div className="option-list" role="radiogroup" aria-label="Already recorded">
                   {matches.map((m) => (
                     <RecordedMatchCard key={m.shareId} match={m} contactName={contactName(m.contactId)} incoming={incoming} checked={match?.shareId === m.shareId} onSelect={() => setPicked({ kind: 'match', id: m.shareId })} />

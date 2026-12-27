@@ -174,7 +174,7 @@ export function EntryEditor({ group, kind, entry, prefill = {}, onClose, onSaved
       </label>
     </div>
   )
-  const fromTransactionHint = fromTransaction && <p className="wizard-hint">It’s your transaction, so the amount and currency come from it. In Insights only your own part counts.</p>
+  const fromTransactionHint = fromTransaction && <p className="wizard-hint">The amount comes from your transaction. Only your part counts in Insights.</p>
 
   if (isCost) {
     return (

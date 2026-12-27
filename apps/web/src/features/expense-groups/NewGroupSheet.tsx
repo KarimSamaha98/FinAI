@@ -41,7 +41,7 @@ export function NewGroupSheet({ onClose, onCreated }: { onClose: () => void; onC
   }
 
   return (
-    <Modal open onClose={onClose} title="New group" description="A trip or an event you share costs for. Everyone in it sees the same transactions and balances.">
+    <Modal open onClose={onClose} title="New group" description="A trip or an event you share costs for.">
       <form
         className="group-new-form"
         onSubmit={(e) => {
@@ -65,7 +65,7 @@ export function NewGroupSheet({ onClose, onCreated }: { onClose: () => void; onC
             <ContactPicker multiple selectedIds={memberIds} onChange={setMemberIds} />
           </div>
         </div>
-        <p className="add-person-hint">You’re in it too. People connected with you on Frugal see it right away; anyone else can join with the group’s link.</p>
+        <p className="add-person-hint">Anyone not connected with you can join with the group’s link.</p>
         {error && <Alert variant="error">{error}</Alert>}
         <div className="sheet-actions">
           <Button variant="secondary" onClick={onClose}>
